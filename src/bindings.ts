@@ -953,6 +953,18 @@ async unloadModelManually() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Every transcription in the log made at or after `since` (Unix seconds),
+ * oldest first. `None` returns the whole log.
+ */
+async getDashboardEvents(since: number | null) : Promise<Result<DashboardEvent[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_dashboard_events", { since }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1213,6 +1225,30 @@ export type ChineseScript =
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+/**
+ * One transcription, as the dashboard sees it.
+ */
+export type DashboardEvent = { 
+/**
+ * The history entry's id.
+ */
+entry_id: number; 
+/**
+ * Unix seconds, when the transcription was made.
+ */
+timestamp: number; 
+/**
+ * `"dictation"` or `"file"`.
+ */
+kind: string; 
+/**
+ * Length of the audio, when its recording could be read.
+ */
+duration_ms: number | null; words: number; chars: number; language: string | null; post_processed: boolean; 
+/**
+ * The start of the text; `None` once the entry is deleted from history.
+ */
+preview: string | null }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**

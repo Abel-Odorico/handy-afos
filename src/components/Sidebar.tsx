@@ -1,6 +1,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
+import { LayoutDashboard } from "lucide-react"; // Fork
+import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
 import HandyHand from "./icons/HandyHand";
 import { useSettings } from "../hooks/useSettings";
@@ -42,6 +44,13 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.history",
     icon: History,
     component: HistorySettings,
+    enabled: () => true,
+  },
+  // Fork: Dashboard tab (src/fork/dashboard)
+  dashboard: {
+    labelKey: "sidebar.dashboard",
+    icon: LayoutDashboard,
+    component: DashboardSection,
     enabled: () => true,
   },
   models: {

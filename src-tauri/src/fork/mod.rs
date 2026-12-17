@@ -1,0 +1,5 @@
+//! Fork-only features, kept apart from upstream Handy code so that syncing
+//! with upstream stays a clean merge. Upstream files only gain the few lines
+//! that register what lives here (see `FORK.md` at the repository root).
+
+pub mod dashboard;
