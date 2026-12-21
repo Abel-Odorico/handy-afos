@@ -43,7 +43,7 @@ jobs:
           ln -s debug src-tauri/target/Resources
           bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &
           sleep 5
-          HANDY_FORK_FAKE_CALL=zoom ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
+          RUST_LOG=info,handy_app_lib::fork=debug HANDY_FORK_FAKE_CALL=zoom ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
           APP=$!
           sleep 25
           screencapture -x "$RUNNER_TEMP/card.png" || true
@@ -51,15 +51,19 @@ jobs:
           # the runner lacks; the window list tells whether the card is up.
           cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
           import CoreGraphics
-          let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
-          for w in all {
-            print("WINDOW", w["kCGWindowOwnerName"] ?? "?", w["kCGWindowLayer"]!, w["kCGWindowAlpha"]!, w["kCGWindowBounds"]!)
+          func list(_ label: String, _ option: CGWindowListOption) {
+            for w in CGWindowListCopyWindowInfo(option, kCGNullWindowID) as! [[String: Any]] {
+              let b = w["kCGWindowBounds"] as! [String: Any]
+              print(label, w["kCGWindowOwnerName"] ?? "?", w["kCGWindowOwnerPID"]!, w["kCGWindowLayer"]!, b["X"]!, b["Y"]!, b["Width"]!, b["Height"]!)
+            }
           }
+          list("ONSCREEN", .optionOnScreenOnly)
+          list("ALL", .optionAll)
           print("SCREEN", CGDisplayBounds(CGMainDisplayID()))
           SWIFT
+          echo "HANDY PID $APP"
           swift "$RUNNER_TEMP/windows.swift"
           head -c 6000 "$RUNNER_TEMP/handy.log"
-          sample $APP 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Thread_.*:/p' | head -60 || true
           kill -0 $APP
           kill $APP
           sips -s format jpeg -s formatOptions 50 -Z 1200 "$RUNNER_TEMP/card.png" --out "$RUNNER_TEMP/card.jpg" >/dev/null

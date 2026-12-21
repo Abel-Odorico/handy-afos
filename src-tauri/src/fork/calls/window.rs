@@ -29,7 +29,13 @@ pub fn update(app: &AppHandle, height: Option<f64>) {
         if let Some((x, y)) = corner(&handle) {
             let _ = window.set_position(LogicalPosition::new(x, y));
         }
-        let _ = window.show();
+        let shown = window.show();
+        log::debug!(
+            "Call card: show {shown:?}, visible {:?}, at {:?}, size {:?}",
+            window.is_visible(),
+            window.outer_position(),
+            window.outer_size()
+        );
     });
 }
 
