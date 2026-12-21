@@ -9,6 +9,7 @@ oficiais continue sendo um merge simples.
 | Recurso | Arquivos do fork |
 | --- | --- |
 | Aba **Painel** (dashboard) | `src/fork/dashboard/`, `src/fork/i18n.ts`, `src-tauri/src/fork/` |
+| Instaladores do fork | `.github/workflows/fork-release.yml`, `src-tauri/tauri.fork.conf.json` |
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
@@ -46,3 +47,29 @@ git push origin main
 ```
 
 O GitHub também oferece o botão **Sync fork** na página do seu fork.
+
+## Gerar instaladores
+
+Em **Actions > Fork Release > Run workflow** (ou enviando uma tag que comece
+com `abel-v`), o GitHub compila o app para macOS (Apple Silicon) e Windows e
+publica os arquivos na página **Releases**.
+
+- A versão é a do Handy oficial com o número da execução no patch
+  (0.10.3, execução 7 = 0.10.3007), para cada build ser mais nova que a anterior.
+- `src-tauri/tauri.fork.conf.json` é somado ao `tauri.conf.json` só nesse build:
+  aponta o atualizador para as Releases deste repositório (assim o app nunca se
+  "atualiza" para o Handy oficial e perde o Painel) e tira a assinatura do
+  Windows, que usa credenciais do autor original.
+- O app de Mac não é notarizado pela Apple: na primeira vez, clique com o botão
+  direito no Handy > Abrir, ou libere em Ajustes do Sistema > Privacidade e
+  Segurança.
+- Atualização automática ainda está desligada (`createUpdaterArtifacts: false`).
+  Para ligar: o repositório precisa ser público (o atualizador não baixa de
+  repositório privado) e é preciso uma chave de assinatura do atualizador nos
+  segredos do repositório (`TAURI_SIGNING_PRIVATE_KEY` e
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), com a chave pública no
+  `tauri.fork.conf.json`.
+
+O workflow "Main Branch Build" do upstream falha neste repositório porque
+depende dos certificados do autor original; pode ser desativado em
+Actions > Main Branch Build > Disable workflow.

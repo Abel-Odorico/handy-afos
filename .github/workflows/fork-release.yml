@@ -1,0 +1,158 @@
+# Fork-only: builds the installers of this fork and publishes them on the
+# Releases page. Kept apart from upstream's release.yml/build.yml, which need
+# upstream's signing secrets. See FORK.md.
+#
+# Run it from Actions > "Fork Release" > Run workflow, or push a tag that
+# starts with "abel-v".
+name: "Fork Release"
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["abel-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release-id: ${{ steps.release.outputs.result }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Upstream's version with this run's number folded into the patch
+      # (0.10.3, run 7 -> 0.10.3007), so every fork build is newer than the
+      # last and still a plain numeric version, which the Windows bundlers need.
+      - name: Compute version
+        id: version
+        shell: bash
+        run: |
+          BASE=$(jq -r .version src-tauri/tauri.conf.json)
+          IFS=. read -r MAJOR MINOR PATCH <<< "$BASE"
+          VERSION="$MAJOR.$MINOR.$((PATCH * 1000 + GITHUB_RUN_NUMBER % 1000))"
+          echo "Upstream $BASE -> fork $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        id: release
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const version = "${{ steps.version.outputs.version }}";
+            const { data } = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: context.ref.startsWith("refs/tags/")
+                ? context.ref.replace("refs/tags/", "")
+                : `abel-v${version}`,
+              target_commitish: context.sha,
+              name: `Handy (fork) ${version}`,
+              body: [
+                "Build of this fork with the Painel tab.",
+                "",
+                "- macOS (Apple Silicon): `.dmg`",
+                "- Windows: `-setup.exe`",
+                "",
+                "The macOS build is not notarized: the first time, right-click the app > Open, or allow it in System Settings > Privacy & Security.",
+              ].join("\n"),
+              draft: true,
+            });
+            return data.id;
+
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-26 # Apple Silicon; macOS 26 SDK for Apple Intelligence
+            target: aarch64-apple-darwin
+            args: "--target aarch64-apple-darwin --bundles app,dmg"
+          - platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: "--bundles nsis"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Enable long paths (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+            -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+          git config --system core.longpaths true
+
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Fork config with this build's version
+        shell: bash
+        run: |
+          jq --arg v "${{ needs.create-release.outputs.version }}" '. + {version: $v}' \
+            src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/tauri.fork.conf.json"
+          cat "$RUNNER_TEMP/tauri.fork.conf.json"
+
+      # The Windows steps below mirror upstream's build.yml.
+      - name: Install Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
+      - name: Locate VC++ runtime redist (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsRoot = & $vswhere -latest -products * -property installationPath
+          $versionFile = Join-Path $vsRoot "VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt"
+          $redistVersion = (Get-Content $versionFile).Trim()
+          $archDir = Join-Path $vsRoot "VC\Redist\MSVC\$redistVersion\x64"
+          $crt = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.CRT" | Sort-Object Name | Select-Object -Last 1
+          $omp = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.OpenMP" | Sort-Object Name | Select-Object -Last 1
+          $dirs = "$($crt.FullName);$($omp.FullName)"
+          Write-Host "HANDY_VC_REDIST_DIRS=$dirs"
+          Add-Content -Path $env:GITHUB_ENV -Value "HANDY_VC_REDIST_DIRS=$dirs"
+
+      - name: Install SPIRV-Headers (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+
+      - run: bun install
+
+      - name: Build and upload to the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release-id }}
+          args: ${{ matrix.args }} --config ${{ runner.temp }}/tauri.fork.conf.json
+
+  publish:
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: ${{ needs.create-release.outputs.release-id }},
+              draft: false,
+            });
