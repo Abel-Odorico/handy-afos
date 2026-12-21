@@ -28,6 +28,13 @@ jobs:
           echo "::error::FORK_KEYS is already set. Delete it first only if you really want new keys; installed apps would then need a manual reinstall."
           exit 1
 
+      # Anyone can download a public repository's artifacts.
+      - name: Refuse in a public repository
+        if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error::This repository is public: its downloads are visible to anyone. Run this while it is private."
+          exit 1
+
       - uses: oven-sh/setup-bun@v2
 
       - name: Create the keys

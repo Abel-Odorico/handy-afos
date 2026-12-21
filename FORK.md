@@ -160,7 +160,8 @@ Para funcionar, uma vez só:
    um arquivo `FORK_KEYS` para baixar na página da execução (some em 1 dia).
 2. **Segredo.** Em Settings > Secrets and variables > Actions > New repository
    secret, crie o segredo `FORK_KEYS` e cole o conteúdo inteiro do arquivo.
-   Depois apague o arquivo baixado.
+   Depois apague o arquivo baixado e, na página da execução, o artifact
+   (ícone de lixeira). Faça isso antes de deixar o repositório público.
 3. **Downloads públicos.** O app baixa a atualização sem login, então as
    Releases precisam estar num repositório público.
 
