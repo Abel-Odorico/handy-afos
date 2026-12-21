@@ -15,14 +15,15 @@ Instaladores prontos ficam em
 
 ## O que o fork acrescenta
 
-| Aba               | O que faz                                                                                                                                                                                                                                                                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Painel**        | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                           |
-| **Transcrições**  | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
-| **Participantes** | Separa as vozes de uma gravação, transcreve cada fala, linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                |
+| Aba                 | O que faz                                                                                                                                                                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                           |
+| **Transcrições**    | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
+| **Participantes**   | Separa as vozes de uma gravação, transcreve cada fala, linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                |
+| **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                      |
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
-[Participantes](docs/fork/participantes.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
+[Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md).
 
 ## Estrutura do repositório
@@ -41,6 +42,7 @@ handy-abel/
 │   │   ├── dashboard/              aba Painel + exportar/importar dados
 │   │   ├── transcriptions/         aba Transcrições (lista, player, exportação)
 │   │   ├── participants/           aba Participantes
+│   │   ├── iphone/                 Painel > iPhone
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
 │   └── bindings.ts                 (gerado) inclui os comandos do fork
@@ -54,13 +56,16 @@ handy-abel/
             ├── dashboard.rs        registro de cada transcrição (texto completo)
             ├── speakers.rs         separação de vozes (sherpa-onnx)
             ├── voices.rs           memória de vozes (reconhecer a mesma pessoa)
+            ├── iphone.rs           pasta do iPhone: acha, transcreve, separa vozes
+            ├── iphone_export.rs    transcrições em texto numa pasta do iCloud
             ├── files.rs            salvar exportação, achar a gravação
             └── backup.rs           exportar/importar dados
 ```
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
-- `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)` e os
+- `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
+  `fork::iphone::init(...)` e os
   comandos `fork::...` na lista de comandos.
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
@@ -110,6 +115,30 @@ falando.
   disponível.
 - Para rodar em desenvolvimento no Mac: `scripts/fork-fetch-diarization-models.sh`
   uma vez, depois `bun run tauri dev`.
+
+## Usar com o iPhone
+
+Fica em **Painel > iPhone**. São duas chaves, desligadas de fábrica:
+
+- **Transcrever gravações do iPhone**: o Handy olha uma pasta do iCloud Drive a
+  cada 15 segundos (sugestão: `Handy/Gravações`), transcreve cada áudio novo e
+  separa as vozes, um por vez. Nunca move nem apaga o original.
+- **Salvar transcrições para o iPhone**: cada arquivo transcrito ou gravação com
+  vozes separadas vira um `.txt` em `Handy/Transcrições`, com data, título e
+  nomes das pessoas no nome do arquivo. Os ditados só entram se a terceira
+  chave for ligada (um arquivo por dia).
+
+No iPhone: Gravador > ⋯ na gravação > **Salvar em Arquivos** > iCloud Drive >
+Handy > Gravações.
+
+Regras que vale saber:
+
+- O Mac precisa estar ligado, com o Handy aberto e um modelo escolhido.
+- Arquivo editado no iPhone não é sobrescrito; arquivo apagado lá não volta;
+  apagar a transcrição no Histórico do Handy apaga a cópia (se não foi editada).
+- Áudio que o Handy não lê é convertido pelo `afconvert` do próprio macOS.
+- As pastas ficam em `iphone.json`, fora da exportação de dados: ligue em um
+  Mac só, senão os dois transcrevem o mesmo áudio.
 
 ## Puxar atualizações do Handy oficial
 

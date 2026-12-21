@@ -1036,7 +1036,8 @@ async forkGetSpeakers(entryId: number) : Promise<Result<SpeakerResult | null, st
 }
 },
 /**
- * Name a voice; an empty name goes back to "Pessoa N".
+ * Name a voice (or confirm a recognized name) and remember its voice print
+ * under that name; an empty name goes back to "Pessoa N".
  */
 async forkRenameSpeaker(entryId: number, speaker: number, name: string) : Promise<Result<null, string>> {
     try {
@@ -1063,6 +1064,37 @@ async forkPeopleOverview() : Promise<Result<PeopleOverview, string>> {
 async forkForgetVoice(name: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fork_forget_voice", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkIphoneStatus() : Promise<Result<IphoneStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_iphone_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save the folders and switches. A direction turned on without a folder gets
+ * one in iCloud Drive; `"no_icloud"` is returned when that isn't possible.
+ */
+async forkIphoneConfigure(config: IphoneConfig) : Promise<Result<IphoneStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_iphone_configure", { config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Try a failed or cancelled file again.
+ */
+async forkIphoneRetry(id: number) : Promise<Result<IphoneStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_iphone_retry", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1401,6 +1433,45 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type IphoneConfig = { watch_enabled: boolean; watch_folder: string | null; export_enabled: boolean; export_folder: string | null; 
+/**
+ * Also save dictations, one file per day.
+ */
+export_dictations: boolean }
+/**
+ * An audio file found in the watched folder.
+ */
+export type IphoneFile = { id: number; name: string; 
+/**
+ * `"reading"`, `"transcribing"`, `"separating"`, `"done"`, `"failed"` or
+ * `"cancelled"`.
+ */
+status: string; 
+/**
+ * Why it failed; on a `"done"` file, why its voices weren't separated.
+ */
+error: string | null; entry_id: number | null }
+export type IphoneStatus = { config: IphoneConfig; 
+/**
+ * Whether iCloud Drive is on, so folders can be suggested in it.
+ */
+icloud_available: boolean; 
+/**
+ * The latest files, newest first.
+ */
+files: IphoneFile[]; 
+/**
+ * Files still arriving from iCloud.
+ */
+waiting: number; 
+/**
+ * `"folder_missing"`, `"no_model"` or a system error.
+ */
+watch_problem: string | null; export_problem: string | null; 
+/**
+ * Text files kept in the export folder.
+ */
+exported: number }
 export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_pid: number | null; culprit_name: string | null; 
 /**
  * Counts only — key identity is deliberately never captured.
@@ -1547,6 +1618,7 @@ export type PeopleOverview = { appearances: PersonAppearance[];
  * Names the fork can recognize in new recordings.
  */
 remembered: string[] }
+export type PermissionAccess = "allowed" | "denied" | "unknown"
 /**
  * One named person in one separated recording.
  */
@@ -1559,7 +1631,6 @@ timestamp: number; talk_ms: number; turns: number; words: number;
  * Named by voice memory and not yet confirmed by the user.
  */
 recognized: boolean }
-export type PermissionAccess = "allowed" | "denied" | "unknown"
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
  * fixed format; only the custom provider lets the user change it.

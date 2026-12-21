@@ -72,6 +72,24 @@ pub fn open(path: &Path) -> Result<Connection> {
             embedding BLOB NOT NULL,
             samples INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS iphone_files (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            found_at INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            error TEXT,
+            entry_id INTEGER,
+            attempts INTEGER NOT NULL,
+            UNIQUE (name, size)
+        );
+        CREATE TABLE IF NOT EXISTS iphone_exports (
+            folder TEXT NOT NULL,
+            key TEXT NOT NULL,
+            file_name TEXT NOT NULL,
+            hash TEXT NOT NULL,
+            PRIMARY KEY (folder, key)
         );",
     )?;
     for (table, column, kind) in ADDED_COLUMNS {
