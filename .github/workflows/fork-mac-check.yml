@@ -25,12 +25,6 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Run the fork's tests
-        working-directory: src-tauri
-        run: |
-          mkdir -p ../dist
-          cargo test --lib fork:: -- --nocapture
-
       # The call card is a native macOS panel, so look at a real one. The
       # picture goes to the log, in base64, as well as to the artifacts.
       - uses: oven-sh/setup-bun@v2
@@ -39,6 +33,7 @@ jobs:
         timeout-minutes: 10
         run: |
           bun install --frozen-lockfile
+          mkdir -p dist
           (cd src-tauri && cargo build)
           # Outside an app bundle nothing puts the resources where Tauri looks:
           # beside the binary, or in ../Resources.
@@ -57,17 +52,24 @@ jobs:
           cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
           import CoreGraphics
           let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
-          for w in all where (w["kCGWindowOwnerName"] as? String ?? "").lowercased().contains("handy") {
-            print("WINDOW", w["kCGWindowLayer"]!, w["kCGWindowAlpha"]!, w["kCGWindowBounds"]!)
+          for w in all {
+            print("WINDOW", w["kCGWindowOwnerName"] ?? "?", w["kCGWindowLayer"]!, w["kCGWindowAlpha"]!, w["kCGWindowBounds"]!)
           }
           print("SCREEN", CGDisplayBounds(CGMainDisplayID()))
           SWIFT
           swift "$RUNNER_TEMP/windows.swift"
-          grep -iE "call|panic|error" "$RUNNER_TEMP/handy.log" | head -20 || true
+          head -c 6000 "$RUNNER_TEMP/handy.log"
+          sample $APP 1 -mayDie 2>/dev/null | sed -n '/Call graph/,/Thread_.*:/p' | head -60 || true
           kill -0 $APP
           kill $APP
           sips -s format jpeg -s formatOptions 50 -Z 1200 "$RUNNER_TEMP/card.png" --out "$RUNNER_TEMP/card.jpg" >/dev/null
           echo "CARD-BEGIN"; base64 -i "$RUNNER_TEMP/card.jpg" | fold -w 200; echo "CARD-END"
+
+      # After the card: these leave macOS' permission question on screen.
+      - name: Run the fork's tests
+        working-directory: src-tauri
+        run: |
+          cargo test --lib fork:: -- --nocapture
 
       - uses: actions/upload-artifact@v4
         if: always()
