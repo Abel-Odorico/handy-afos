@@ -20,7 +20,13 @@ use tauri_plugin_store::StoreExt;
 const MANIFEST: &str = "handy-backup.json";
 const BACKUPS_DIR: &str = "backups-before-import";
 /// Entries of the app data folder that are never exported or replaced.
-const SKIPPED: &[&str] = &["models", "logs", BACKUPS_DIR, MANIFEST];
+const SKIPPED: &[&str] = &[
+    "models",
+    "logs",
+    BACKUPS_DIR,
+    MANIFEST,
+    super::iphone::CONFIG_FILE,
+];
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Manifest {
