@@ -6,10 +6,10 @@ oficiais continue sendo um merge simples.
 
 ## Onde fica cada coisa
 
-| Recurso | Arquivos do fork |
-| --- | --- |
-| Aba **Painel** (dashboard) | `src/fork/dashboard/`, `src/fork/i18n.ts`, `src-tauri/src/fork/` |
-| Instaladores do fork | `.github/workflows/fork-release.yml`, `src-tauri/tauri.fork.conf.json` |
+| Recurso                    | Arquivos do fork                                                       |
+| -------------------------- | ---------------------------------------------------------------------- |
+| Aba **Painel** (dashboard) | `src/fork/dashboard/`, `src/fork/i18n.ts`, `src-tauri/src/fork/`       |
+| Instaladores do fork       | `.github/workflows/fork-release.yml`, `src-tauri/tauri.fork.conf.json` |
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
@@ -50,8 +50,8 @@ O GitHub também oferece o botão **Sync fork** na página do seu fork.
 
 ## Gerar instaladores
 
-Em **Actions > Fork Release > Run workflow** (ou enviando uma tag que comece
-com `abel-v`), o GitHub compila o app para macOS (Apple Silicon) e Windows e
+Em **Actions > Fork Release > Run workflow** (ou enviando commits para a
+branch `fork-release`), o GitHub compila o app para macOS (Apple Silicon) e Windows e
 publica os arquivos na página **Releases**.
 
 - A versão é a do Handy oficial com o número da execução no patch

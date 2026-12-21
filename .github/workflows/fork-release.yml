@@ -2,14 +2,14 @@
 # Releases page. Kept apart from upstream's release.yml/build.yml, which need
 # upstream's signing secrets. See FORK.md.
 #
-# Run it from Actions > "Fork Release" > Run workflow, or push a tag that
-# starts with "abel-v".
+# Run it from Actions > "Fork Release" > Run workflow, or push to the
+# "fork-release" branch.
 name: "Fork Release"
 
 on:
   workflow_dispatch:
   push:
-    tags: ["abel-v*"]
+    branches: ["fork-release"]
 
 permissions:
   contents: write
@@ -45,9 +45,7 @@ jobs:
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              tag_name: context.ref.startsWith("refs/tags/")
-                ? context.ref.replace("refs/tags/", "")
-                : `abel-v${version}`,
+              tag_name: `abel-v${version}`,
               target_commitish: context.sha,
               name: `Handy (fork) ${version}`,
               body: [
