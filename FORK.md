@@ -178,12 +178,38 @@ publica os arquivos na página **Releases**.
 - O app de Mac não é notarizado pela Apple: na primeira vez, clique com o botão
   direito no Handy > Abrir, ou libere em Ajustes do Sistema > Privacidade e
   Segurança.
-- Atualização automática ainda está desligada (`createUpdaterArtifacts: false`).
-  Para ligar: o repositório precisa ser público (o atualizador não baixa de
-  repositório privado) e é preciso uma chave de assinatura do atualizador nos
-  segredos do repositório (`TAURI_SIGNING_PRIVATE_KEY` e
-  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), com a chave pública no
-  `tauri.fork.conf.json`.
+- Atualização automática: veja a seção abaixo.
+
+## Atualização automática
+
+Quando sai uma versão nova em Releases, o Handy mostra um aviso com o que
+mudou e os botões **Atualizar e reiniciar** e **Depois**. Aceitando, ele
+baixa, instala e abre de novo sozinho (`src/fork/update/UpdatePrompt.tsx`).
+Ele confere ao abrir e a cada 4 horas, e respeita a opção do Handy de procurar
+atualizações.
+
+Para funcionar, uma vez só:
+
+1. **Chaves.** O workflow `Fork Keys` (`.github/workflows/fork-keys.yml`)
+   cria as chaves dentro do GitHub, sem passar por ninguém: a chave que assina
+   as atualizações e um certificado próprio para o app de Mac. Elas saem como
+   um arquivo `FORK_KEYS` para baixar na página da execução (some em 1 dia).
+2. **Segredo.** Em Settings > Secrets and variables > Actions > New repository
+   secret, crie o segredo `FORK_KEYS` e cole o conteúdo inteiro do arquivo.
+   Depois apague o arquivo baixado e, na página da execução, o artifact
+   (ícone de lixeira). Faça isso antes de deixar o repositório público.
+3. **Downloads públicos.** O app baixa a atualização sem login, então as
+   Releases precisam estar num repositório público.
+
+Com o segredo, o próximo build de `fork-release` assina tudo e publica o
+`latest.json` que o app consulta. O certificado do Mac não é da Apple (o
+primeiro uso ainda pede "Abrir" com o botão direito), mas mantém a mesma
+identidade do app entre versões, então o macOS **não** pede de novo
+Microfone e Acessibilidade a cada atualização. Sem ele, o app é assinado
+"ad-hoc" e o macOS trata cada versão como um app novo.
+
+Não gere chaves novas depois que estiver em uso: apps já instalados só aceitam
+atualizações assinadas pela chave atual.
 
 O workflow "Main Branch Build" do upstream falha neste repositório porque
 depende dos certificados do autor original; pode ser desativado em

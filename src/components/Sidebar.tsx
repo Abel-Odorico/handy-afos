@@ -6,6 +6,7 @@ import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
 import { TranscriptionsSection } from "../fork/transcriptions/TranscriptionsSection"; // Fork
 import { ParticipantsSection } from "../fork/participants/ParticipantsSection"; // Fork
 import { NAVIGATE_EVENT } from "../fork/shared/navigation"; // Fork
+import { UpdatePrompt } from "../fork/update/UpdatePrompt"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
 import HandyHand from "./icons/HandyHand";
 import { useSettings } from "../hooks/useSettings";
@@ -127,6 +128,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <div className="flex flex-col w-40 h-full border-e border-line items-center px-2">
       <HandyTextLogo width={120} className="m-4" />
+      {/* Fork: offers new versions of this fork */}
+      <UpdatePrompt />
       <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line">
         {availableSections.map((section) => {
           const Icon = section.icon;

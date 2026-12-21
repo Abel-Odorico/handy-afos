@@ -22,6 +22,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       # Upstream's version with this run's number folded into the patch
       # (0.10.3, run 7 -> 0.10.3007), so every fork build is newer than the
@@ -36,6 +38,21 @@ jobs:
           echo "Upstream $BASE -> fork $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      # What changed since the last fork release, shown in the app's update
+      # prompt (the updater reads the release text).
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          git fetch --tags --quiet || true
+          PREV=$(git tag --list 'abel-v*' --sort=-creatordate | head -n1)
+          RANGE=${PREV:+$PREV..}HEAD
+          {
+            echo "notes<<EOF_NOTES"
+            git log $RANGE --no-merges --format='- %s' -- src src-tauri .github | head -n 15
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Create draft release
         id: release
         uses: actions/github-script@v9
@@ -49,6 +66,9 @@ jobs:
               target_commitish: context.sha,
               name: `Handy (fork) ${version}`,
               body: [
+                "Novidades:",
+                ${{ toJSON(steps.notes.outputs.notes) }},
+                "",
                 "Build of this fork with the Painel, Transcrições and Participantes tabs.",
                 "Voice separation (Participantes) works on macOS only; on Windows that tab says so.",
                 "",
@@ -78,6 +98,10 @@ jobs:
             target: x86_64-pc-windows-msvc
             args: "--bundles nsis"
     runs-on: ${{ matrix.platform }}
+    env:
+      # One secret, FORK_KEYS, made by the "Fork Keys" workflow (see FORK.md):
+      # the updater's key pair and the macOS signing certificate.
+      HAS_KEYS: ${{ secrets.FORK_KEYS != '' }}
     steps:
       - name: Enable long paths (Windows)
         if: runner.os == 'Windows'
@@ -95,10 +119,33 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      - name: Read FORK_KEYS
+        if: env.HAS_KEYS == 'true'
+        shell: bash
+        env:
+          FORK_KEYS: ${{ secrets.FORK_KEYS }}
+        run: |
+          get() { printf '%s\n' "$FORK_KEYS" | tr -d '\r' | sed -n "s/^$1=//p" | head -n1; }
+          PRIV=$(get UPDATER_PRIVATE_KEY); PUB=$(get UPDATER_PUBKEY); CERT=$(get MAC_CERT)
+          test -n "$PRIV" && test -n "$PUB" && test -n "$CERT"
+          echo "::add-mask::$PRIV"
+          echo "::add-mask::$CERT"
+          {
+            echo "TAURI_SIGNING_PRIVATE_KEY=$PRIV"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD="
+            echo "FORK_UPDATER_PUBKEY=$PUB"
+            echo "FORK_MAC_CERT=$CERT"
+          } >> "$GITHUB_ENV"
+
       - name: Fork config with this build's version
         shell: bash
         run: |
-          jq --arg v "${{ needs.create-release.outputs.version }}" '. + {version: $v}' \
+          # Updater files (and the in-app update prompt) need the key pair.
+          jq --arg v "${{ needs.create-release.outputs.version }}" \
+            --argjson updater "$HAS_KEYS" \
+            --arg pub "${FORK_UPDATER_PUBKEY:-}" \
+            '. + {version: $v} | .bundle.createUpdaterArtifacts = $updater
+             | if $pub != "" then .plugins.updater.pubkey = $pub else . end' \
             src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/tauri.fork.conf.json"
           cat "$RUNNER_TEMP/tauri.fork.conf.json"
 
@@ -136,6 +183,27 @@ jobs:
           $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
           Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
 
+      # A self-signed certificate (not Apple's): the app keeps the same
+      # identity from one version to the next, so macOS keeps its Microphone
+      # and Accessibility permissions across updates. Without it the app is
+      # ad-hoc signed and macOS asks for them again after every update.
+      - name: Import signing certificate (macOS)
+        if: runner.os == 'macOS' && env.HAS_KEYS == 'true'
+        run: |
+          KC=fork-build.keychain
+          KC_PASS=$(openssl rand -hex 16)
+          echo "$FORK_MAC_CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PASS" $KC
+          security default-keychain -s $KC
+          security unlock-keychain -p "$KC_PASS" $KC
+          security set-keychain-settings -t 7200 -u $KC
+          security import "$RUNNER_TEMP/cert.p12" -k $KC -P handy-fork -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" $KC
+          rm "$RUNNER_TEMP/cert.p12"
+          ID=$(security find-identity -p codesigning $KC | awk '/"Handy Abel"/ {print $2; exit}')
+          test -n "$ID"
+          echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
+
       - run: bun install
 
       # Voice separation (Participants tab) runs on macOS only; its models
@@ -159,6 +227,8 @@ jobs:
       - uses: actions/github-script@v9
         with:
           script: |
+            // Published last, so the app only sees a version once every
+            // installer (and latest.json) is there.
             await github.rest.repos.updateRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,

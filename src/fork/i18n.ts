@@ -108,6 +108,14 @@ const bundles: Record<string, Record<string, unknown>> = {
         open: "Open",
         entryTitle: "Call",
         entryTitleIn: "Call on {{app}}",
+      update: {
+        title: "A new version of Handy is available",
+        versions: "You have {{current}}; the new one is {{next}}.",
+        install: "Update and restart",
+        installing: "Downloading… {{percent}}%",
+        later: "Later",
+        hint: "Handy downloads it, installs it and opens again by itself. Your history, recordings and settings stay.",
+        failed: "The update failed: {{error}}",
       },
       participants: {
         title: "Participants",
@@ -354,6 +362,14 @@ const bundles: Record<string, Record<string, unknown>> = {
         open: "Abrir",
         entryTitle: "Chamada",
         entryTitleIn: "Chamada em {{app}}",
+      update: {
+        title: "Nova versão do Handy disponível",
+        versions: "Você está na {{current}}; a nova é a {{next}}.",
+        install: "Atualizar e reiniciar",
+        installing: "Baixando… {{percent}}%",
+        later: "Depois",
+        hint: "O Handy baixa, instala e abre de novo sozinho. Seu histórico, gravações e configurações continuam.",
+        failed: "A atualização falhou: {{error}}",
       },
       participants: {
         title: "Participantes",
