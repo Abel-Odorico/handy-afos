@@ -3,6 +3,7 @@
 //! that register what lives here (see `FORK.md` at the repository root).
 
 pub mod backup;
+pub mod calls;
 pub mod dashboard;
 pub mod db;
 pub mod files;

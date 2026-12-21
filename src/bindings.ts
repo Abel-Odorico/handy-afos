@@ -1036,11 +1036,68 @@ async forkGetSpeakers(entryId: number) : Promise<Result<SpeakerResult | null, st
 }
 },
 /**
- * Name a voice; an empty name goes back to "Pessoa N".
+ * Name a voice (or confirm a recognized name) and remember its voice print
+ * under that name; an empty name goes back to "Pessoa N".
  */
 async forkRenameSpeaker(entryId: number, speaker: number, name: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fork_rename_speaker", { entryId, speaker, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkCallState() : Promise<CallState> {
+    return await TAURI_INVOKE("fork_call_state");
+},
+/**
+ * Start recording: the call on offer or going on, or whatever is playing.
+ * `title` names it in the history, in the user's language.
+ */
+async forkCallStart(title: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_start", { title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop recording and transcribe.
+ */
+async forkCallStop() : Promise<void> {
+    await TAURI_INVOKE("fork_call_stop");
+},
+/**
+ * Close the card. An offer is declined for this call; a recording's card
+ * stays, so recording is always visible.
+ */
+async forkCallDismiss() : Promise<void> {
+    await TAURI_INVOKE("fork_call_dismiss");
+},
+/**
+ * Show the finished call in the main window.
+ */
+async forkCallOpen() : Promise<void> {
+    await TAURI_INVOKE("fork_call_open");
+},
+/**
+ * Whether to offer when a call starts.
+ */
+async forkCallSetEnabled(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_enabled", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop asking about an app, or ask again.
+ */
+async forkCallSetIgnored(appId: string, ignored: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_ignored", { appId, ignored }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1144,10 +1201,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1309,6 +1364,52 @@ export type AutoUnavailableReason =
 { kind: "no_match" }
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type CallAppInfo = { id: string; name: string }
+export type CallPhase = "idle" | 
+/**
+ * A call started and the user hasn't answered.
+ */
+"offer" | "recording" | 
+/**
+ * Separating voices and transcribing.
+ */
+"processing" | "done" | "failed"
+/**
+ * What the card and the Participants tab show.
+ */
+export type CallState = { 
+/**
+ * Whether this computer can detect calls and record its own sound.
+ */
+supported: boolean; 
+/**
+ * Whether to offer when a call starts.
+ */
+enabled: boolean; 
+/**
+ * Apps never to ask about.
+ */
+ignored: CallAppInfo[]; phase: CallPhase; 
+/**
+ * The call `phase` is about; `None` when started by hand.
+ */
+app: CallAppInfo | null; 
+/**
+ * The call going on now, answered or not.
+ */
+current: CallAppInfo | null; 
+/**
+ * Unix milliseconds, while recording.
+ */
+started_at: number | null; 
+/**
+ * The call's history entry, once recorded.
+ */
+entry_id: number | null; 
+/**
+ * Done, but only the microphone was heard.
+ */
+mic_only: boolean; error: string | null }
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
@@ -1547,6 +1648,7 @@ export type PeopleOverview = { appearances: PersonAppearance[];
  * Names the fork can recognize in new recordings.
  */
 remembered: string[] }
+export type PermissionAccess = "allowed" | "denied" | "unknown"
 /**
  * One named person in one separated recording.
  */
@@ -1559,7 +1661,6 @@ timestamp: number; talk_ms: number; turns: number; words: number;
  * Named by voice memory and not yet confirmed by the user.
  */
 recognized: boolean }
-export type PermissionAccess = "allowed" | "denied" | "unknown"
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
  * fixed format; only the custom provider lets the user change it.

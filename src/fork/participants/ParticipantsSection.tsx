@@ -9,6 +9,7 @@ import { useForkEvents } from "../shared/useForkEvents";
 import { openTranscription, useForkSelection } from "../shared/navigation";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { PeopleList } from "./PeopleList";
+import { CallsPanel } from "../calls/CallsPanel";
 import {
   countWords,
   formatClock,
@@ -179,6 +180,8 @@ export const ParticipantsSection: React.FC = () => {
           {t("fork.participants.unavailable")}
         </p>
       )}
+
+      <CallsPanel />
 
       {peopleList.length > 0 && (
         <SettingsGroup

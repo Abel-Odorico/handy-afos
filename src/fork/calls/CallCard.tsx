@@ -1,0 +1,135 @@
+// The card in the corner of the screen. Its heights are set in Rust
+// (`card_height` in src-tauri/src/fork/calls/mod.rs).
+import React from "react";
+import { useTranslation } from "react-i18next";
+import { X } from "lucide-react";
+import { commands } from "@/bindings";
+import { Button } from "@/components/ui/Button";
+import { formatClock } from "../shared/format";
+import { useCallState, useElapsed, useStartCall } from "./useCallState";
+
+export const CallCard: React.FC = () => {
+  const { t } = useTranslation();
+  const state = useCallState();
+  const start = useStartCall();
+  const elapsed = useElapsed(state?.started_at ?? null);
+  if (!state || state.phase === "idle") return null;
+  const app = state.app;
+
+  const close = (
+    <button
+      onClick={() => commands.forkCallDismiss()}
+      aria-label={t("fork.calls.close")}
+      className="p-1 rounded text-ink-3 hover:text-ink hover:bg-line cursor-pointer"
+    >
+      <X size={14} />
+    </button>
+  );
+
+  return (
+    <div
+      role="status"
+      className="h-full flex flex-col justify-center gap-2 px-4 rounded-xl border border-line bg-background text-ink select-none"
+    >
+      {state.phase === "offer" && (
+        <>
+          <div>
+            <p className="text-sm font-semibold">
+              {t("fork.calls.offerTitle")}
+            </p>
+            <p className="text-sm text-ink-2">
+              {t("fork.calls.offerText", { app: app?.name })}
+            </p>
+          </div>
+          <p className="text-xs text-ink-3">
+            {t("fork.calls.consent")} {t("fork.calls.micNote")}
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => start(app?.name)}>
+              {t("fork.calls.accept")}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => commands.forkCallDismiss()}
+            >
+              {t("fork.calls.decline")}
+            </Button>
+          </div>
+          {app && (
+            <button
+              onClick={() => commands.forkCallSetIgnored(app.id, true)}
+              className="self-start text-xs text-ink-3 underline hover:text-ink cursor-pointer"
+            >
+              {t("fork.calls.neverFor", { app: app.name })}
+            </button>
+          )}
+        </>
+      )}
+
+      {state.phase === "recording" && (
+        <div className="flex items-center gap-3">
+          <span className="w-2.5 h-2.5 rounded-full bg-error animate-pulse shrink-0" />
+          <p className="flex-1 min-w-0 truncate text-sm font-medium">
+            {app
+              ? t("fork.calls.recordingIn", { app: app.name })
+              : t("fork.calls.recording")}
+          </p>
+          <span className="text-sm tabular-nums text-ink-2">
+            {formatClock(elapsed)}
+          </span>
+          <Button size="sm" onClick={() => commands.forkCallStop()}>
+            {t("fork.calls.stop")}
+          </Button>
+        </div>
+      )}
+
+      {state.phase === "processing" && (
+        <div className="flex items-center gap-3">
+          <p className="flex-1 text-sm font-medium">
+            {t("fork.calls.processing")}
+          </p>
+          {close}
+        </div>
+      )}
+
+      {(state.phase === "done" || state.phase === "failed") && (
+        <>
+          <div className="flex items-start gap-2">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold">
+                {t(
+                  state.phase === "done"
+                    ? "fork.calls.done"
+                    : "fork.calls.failed",
+                )}
+              </p>
+              <p
+                className="text-xs text-ink-3 line-clamp-3"
+                title={state.error ?? undefined}
+              >
+                {state.phase === "failed"
+                  ? state.error
+                  : t(
+                      state.mic_only
+                        ? "fork.calls.micOnly"
+                        : "fork.calls.doneHint",
+                    )}
+              </p>
+            </div>
+            {close}
+          </div>
+          {state.entry_id !== null && (
+            <Button
+              size="sm"
+              className="self-start"
+              onClick={() => commands.forkCallOpen()}
+            >
+              {t("fork.calls.open")}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

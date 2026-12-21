@@ -1,0 +1,672 @@
+//! Calls: notices when a call starts, offers to transcribe it, and records
+//! only after the user accepts. When the call ends the recording joins Handy's
+//! history as a file, separated by voice (see `speakers.rs`).
+//!
+//! `tracker.rs` decides what is a call, `recorder.rs` and `mixer.rs` record,
+//! `macos.rs` talks to CoreAudio, and `window.rs` shows the card.
+
+use anyhow::{anyhow, bail, Result};
+use log::{info, warn};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::time::Duration;
+#[cfg(target_os = "macos")]
+use std::time::Instant;
+use tauri::{AppHandle, Emitter, Manager};
+
+use super::{db, speakers};
+use crate::managers::history::HistoryManager;
+use crate::managers::transcription::TranscriptionManager;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod mixer;
+mod recorder;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod tracker;
+mod window;
+
+use tracker::CallApp;
+
+/// Carries a [`CallState`] whenever it changes.
+const STATE_EVENT: &str = "fork-call-state";
+/// Asks the main window to show a finished call.
+const OPEN_EVENT: &str = "fork-open-entry";
+
+#[cfg(target_os = "macos")]
+const POLL: Duration = Duration::from_secs(2);
+/// An unanswered offer goes away; the Participants tab still has it.
+const OFFER_FOR: Duration = Duration::from_secs(60);
+/// How long "it's ready" stays up.
+const DONE_FOR: Duration = Duration::from_secs(30);
+/// Shorter recordings are a misclick, not a call.
+const MIN_RECORDING_MS: i64 = 1500;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum CallPhase {
+    Idle,
+    /// A call started and the user hasn't answered.
+    Offer,
+    Recording,
+    /// Separating voices and transcribing.
+    Processing,
+    Done,
+    Failed,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct CallAppInfo {
+    pub id: String,
+    pub name: String,
+}
+
+impl From<CallApp> for CallAppInfo {
+    fn from(app: CallApp) -> Self {
+        Self {
+            id: app.id.into(),
+            name: app.name.into(),
+        }
+    }
+}
+
+/// What the card and the Participants tab show.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct CallState {
+    /// Whether this computer can detect calls and record its own sound.
+    pub supported: bool,
+    /// Whether to offer when a call starts.
+    pub enabled: bool,
+    /// Apps never to ask about.
+    pub ignored: Vec<CallAppInfo>,
+    pub phase: CallPhase,
+    /// The call `phase` is about; `None` when started by hand.
+    pub app: Option<CallAppInfo>,
+    /// The call going on now, answered or not.
+    pub current: Option<CallAppInfo>,
+    /// Unix milliseconds, while recording.
+    pub started_at: Option<i64>,
+    /// The call's history entry, once recorded.
+    pub entry_id: Option<i64>,
+    /// Done, but only the microphone was heard.
+    pub mic_only: bool,
+    pub error: Option<String>,
+}
+
+struct Inner {
+    enabled: bool,
+    ignored: Vec<CallApp>,
+    phase: CallPhase,
+    app: Option<CallApp>,
+    /// Calls going on, oldest first.
+    current: Vec<CallApp>,
+    started_at: Option<i64>,
+    entry_id: Option<i64>,
+    separated: bool,
+    mic_only: bool,
+    error: Option<String>,
+    /// The user closed the card for this phase.
+    dismissed: bool,
+    /// Ends the recording under way.
+    stop: Option<Arc<AtomicBool>>,
+    /// Bumped on every phase change, so a timeout only ends its own phase.
+    generation: u64,
+}
+
+static STATE: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
+    Mutex::new(Inner {
+        enabled: true,
+        ignored: Vec::new(),
+        phase: CallPhase::Idle,
+        app: None,
+        current: Vec::new(),
+        started_at: None,
+        entry_id: None,
+        separated: false,
+        mic_only: false,
+        error: None,
+        dismissed: false,
+        stop: None,
+        generation: 0,
+    })
+});
+
+fn state() -> MutexGuard<'static, Inner> {
+    STATE.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+fn supported() -> bool {
+    #[cfg(target_os = "macos")]
+    return macos::supported();
+    #[cfg(not(target_os = "macos"))]
+    false
+}
+
+impl Inner {
+    fn enter(&mut self, phase: CallPhase, app: Option<CallApp>) -> u64 {
+        self.phase = phase;
+        self.app = app;
+        self.started_at = None;
+        self.entry_id = None;
+        self.separated = false;
+        self.mic_only = false;
+        self.error = None;
+        self.dismissed = false;
+        self.generation += 1;
+        self.generation
+    }
+
+    /// An offer or a recording keeps the card from an older call's progress.
+    fn card_is_free(&self) -> bool {
+        !matches!(self.phase, CallPhase::Offer | CallPhase::Recording)
+    }
+
+    fn snapshot(&self) -> CallState {
+        CallState {
+            supported: supported(),
+            enabled: self.enabled,
+            ignored: self.ignored.iter().map(|a| (*a).into()).collect(),
+            phase: self.phase,
+            app: self.app.map(Into::into),
+            current: self.current.first().map(|a| (*a).into()),
+            started_at: self.started_at,
+            entry_id: self.entry_id,
+            mic_only: self.mic_only,
+            error: self.error.clone(),
+        }
+    }
+
+    /// The card's height, or `None` to hide it. Matches `CallCard.tsx`.
+    fn card_height(&self) -> Option<f64> {
+        if self.dismissed {
+            return None;
+        }
+        match self.phase {
+            CallPhase::Idle => None,
+            CallPhase::Offer => Some(176.0),
+            CallPhase::Recording | CallPhase::Processing => Some(64.0),
+            CallPhase::Done | CallPhase::Failed => Some(120.0),
+        }
+    }
+}
+
+/// Tell the windows about the state, and show or hide the card.
+fn publish(app: &AppHandle) {
+    let (snapshot, height) = {
+        let s = state();
+        (s.snapshot(), s.card_height())
+    };
+    let _ = app.emit(STATE_EVENT, snapshot);
+    window::update(app, height);
+}
+
+/// Go back to idle after `delay` if nothing else happened meanwhile.
+fn expire(app: &AppHandle, generation: u64, delay: Duration) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(delay);
+        {
+            let mut s = state();
+            if s.generation != generation {
+                return;
+            }
+            s.enter(CallPhase::Idle, None);
+        }
+        publish(&app);
+    });
+}
+
+fn read_setting(app: &AppHandle, key: &str) -> Result<Option<String>> {
+    use rusqlite::OptionalExtension;
+    Ok(db::open(&db::path(app)?)?
+        .query_row(
+            "SELECT value FROM fork_settings WHERE key = ?1",
+            [key],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+fn write_setting(app: &AppHandle, key: &str, value: &str) -> Result<()> {
+    db::open(&db::path(app)?)?.execute(
+        "INSERT OR REPLACE INTO fork_settings (key, value) VALUES (?1, ?2)",
+        [key, value],
+    )?;
+    Ok(())
+}
+
+/// Load the settings, finish what a sudden quit left behind, and start
+/// watching for calls. Call once, after the history manager is set up.
+pub fn init(app: &AppHandle) {
+    {
+        let mut s = state();
+        if let Ok(Some(enabled)) = read_setting(app, "calls_enabled") {
+            s.enabled = enabled == "1";
+        }
+        if let Ok(Some(ignored)) = read_setting(app, "calls_ignored") {
+            s.ignored = ignored.split(',').filter_map(tracker::by_id).collect();
+        }
+    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(10));
+        if let Err(e) = recover(&handle) {
+            warn!("Could not recover interrupted calls: {e}");
+        }
+    });
+    #[cfg(target_os = "macos")]
+    if supported() {
+        let handle = app.clone();
+        std::thread::spawn(move || watch(&handle));
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn watch(app: &AppHandle) {
+    let mut tracker = tracker::CallTracker::default();
+    let mut warned = false;
+    loop {
+        std::thread::sleep(POLL);
+        let uses = match macos::audio_uses() {
+            Ok(uses) => uses,
+            Err(e) => {
+                if !std::mem::replace(&mut warned, true) {
+                    warn!("Can't tell which apps are in a call: {e}");
+                }
+                continue;
+            }
+        };
+        for event in tracker.tick(Instant::now(), &uses) {
+            on_event(app, event);
+        }
+    }
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn on_event(app: &AppHandle, event: tracker::CallEvent) {
+    info!("Call: {event:?}");
+    let offer = apply_event(&mut state(), event);
+    publish(app);
+    if let Some(generation) = offer {
+        expire(app, generation, OFFER_FOR);
+    }
+}
+
+/// Returns the offer's generation when the event calls for one.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn apply_event(s: &mut Inner, event: tracker::CallEvent) -> Option<u64> {
+    match event {
+        tracker::CallEvent::Started(call) => {
+            s.current.push(call);
+            let ask = s.enabled && !s.ignored.contains(&call) && s.card_is_free();
+            ask.then(|| s.enter(CallPhase::Offer, Some(call)))
+        }
+        tracker::CallEvent::Ended(call) => {
+            s.current.retain(|c| *c != call);
+            if s.app == Some(call) {
+                match s.phase {
+                    CallPhase::Offer => {
+                        s.enter(CallPhase::Idle, None);
+                    }
+                    CallPhase::Recording => {
+                        if let Some(stop) = &s.stop {
+                            stop.store(true, Ordering::Release);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+    }
+}
+
+/// Record until stopped, then hand the recording to the history. Runs on its
+/// own thread for the whole call.
+fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
+    let result = (|| -> Result<(i64, bool)> {
+        let (_, recordings) = db::history_paths(app)?;
+        let file_name = format!("call-{}.wav", chrono::Utc::now().timestamp_millis());
+        let path = recordings.join(&file_name);
+        db::open(&db::path(app)?)?.execute(
+            "INSERT INTO call_recordings (file_name, title) VALUES (?1, ?2)",
+            [&file_name, &title],
+        )?;
+        let mic = crate::settings::get_settings(app).selected_microphone;
+        let recorded = recorder::record(&path, mic.as_deref(), stop);
+        let recorded = match recorded {
+            Ok(r) => r,
+            Err(e) => {
+                forget(app, &file_name)?;
+                return Err(e);
+            }
+        };
+        let entry_id = keep(app, &file_name, &title)?;
+        Ok((entry_id, !recorded.system_heard))
+    })();
+    match result {
+        Ok((entry_id, mic_only)) => {
+            {
+                let mut s = state();
+                let call = s.app;
+                s.stop = None;
+                s.enter(CallPhase::Processing, call);
+                s.entry_id = Some(entry_id);
+                s.mic_only = mic_only;
+            }
+            publish(app);
+            finish(app, entry_id, mic_only);
+        }
+        Err(e) => {
+            warn!("Recording the call failed: {e}");
+            {
+                let mut s = state();
+                let call = s.app;
+                s.stop = None;
+                s.enter(CallPhase::Failed, call);
+                s.error = Some(e.to_string());
+            }
+            publish(app);
+        }
+    }
+}
+
+fn forget(app: &AppHandle, file_name: &str) -> Result<()> {
+    db::open(&db::path(app)?)?.execute(
+        "DELETE FROM call_recordings WHERE file_name = ?1",
+        [file_name],
+    )?;
+    Ok(())
+}
+
+/// Move a finished recording into Handy's history, where it stays until the
+/// user deletes it, even if transcribing it fails.
+fn keep(app: &AppHandle, file_name: &str, title: &str) -> Result<i64> {
+    let (_, recordings) = db::history_paths(app)?;
+    let path = recordings.join(file_name);
+    if super::dashboard::audio_duration_ms(&path).unwrap_or(0) < MIN_RECORDING_MS {
+        let _ = std::fs::remove_file(&path);
+        forget(app, file_name)?;
+        bail!("The recording was too short");
+    }
+    let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
+    let entry = hm.save_file_entry(file_name.into(), title.into())?;
+    forget(app, file_name)?;
+    Ok(entry.id)
+}
+
+/// Separate and transcribe a kept call, then say it's ready.
+fn finish(app: &AppHandle, entry_id: i64, mic_only: bool) {
+    let result = transcribe(app, entry_id);
+    let done = {
+        let mut s = state();
+        // Another call may own the card by now; this one is in the history.
+        let mine = s.phase == CallPhase::Processing && s.entry_id == Some(entry_id);
+        if !mine && !(s.phase == CallPhase::Idle && result.is_ok()) {
+            None
+        } else {
+            let call = s.app;
+            match result {
+                Ok(separated) => {
+                    let generation = s.enter(CallPhase::Done, call);
+                    s.entry_id = Some(entry_id);
+                    s.separated = separated;
+                    s.mic_only = mic_only;
+                    Some(generation)
+                }
+                Err(e) => {
+                    warn!("Transcribing the call failed: {e}");
+                    s.enter(CallPhase::Failed, call);
+                    s.entry_id = Some(entry_id);
+                    s.error = Some(e.to_string());
+                    None
+                }
+            }
+        }
+    };
+    publish(app);
+    if let Some(generation) = done {
+        expire(app, generation, DONE_FOR);
+    }
+}
+
+/// Returns whether the voices were separated.
+fn transcribe(app: &AppHandle, entry_id: i64) -> Result<bool> {
+    let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
+    let (text, language, separated) = match speakers::run_when_free(app, entry_id) {
+        Ok(result) if !result.segments.is_empty() => {
+            let lines: Vec<_> = result.segments.into_iter().map(|s| s.text).collect();
+            (lines.join("\n"), None, true)
+        }
+        other => {
+            // The text is worth having even without who said it.
+            if let Err(e) = other {
+                warn!("Could not separate the call's voices: {e}");
+            }
+            let entry = tauri::async_runtime::block_on(hm.get_entry_by_id(entry_id))?
+                .ok_or_else(|| anyhow!("The recording was deleted"))?;
+            let samples =
+                crate::audio_toolkit::decode_audio_file(&hm.get_audio_file_path(&entry.file_name))?;
+            let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
+            tm.set_job_active(true);
+            let transcribed = tm.transcribe_in_chunks(samples, &speakers::YieldToDictation { app });
+            tm.set_job_active(false);
+            if !crate::tray::dictation_in_progress(app) {
+                tm.maybe_unload_immediately("call transcription");
+            }
+            let transcription = transcribed?.ok_or_else(|| anyhow!("Cancelled"))?;
+            (transcription.text, transcription.language, false)
+        }
+    };
+    if text.trim().is_empty() {
+        bail!("No speech was found in the recording");
+    }
+    hm.update_transcription(entry_id, text, None, None, language)?;
+    Ok(separated)
+}
+
+/// Finish calls that were being recorded when Handy quit.
+fn recover(app: &AppHandle) -> Result<()> {
+    let (_, recordings) = db::history_paths(app)?;
+    let rows = {
+        let conn = db::open(&db::path(app)?)?;
+        let mut stmt = conn.prepare("SELECT file_name, title FROM call_recordings")?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        rows
+    };
+    for (file_name, title) in rows {
+        // A call accepted in these first seconds is not a leftover.
+        if state().stop.is_some() {
+            return Ok(());
+        }
+        if !recordings.join(&file_name).is_file() {
+            forget(app, &file_name)?;
+            continue;
+        }
+        info!("Recovering the interrupted call {file_name}");
+        match keep(app, &file_name, &title) {
+            Ok(entry_id) => finish(app, entry_id, false),
+            Err(e) => warn!("Could not recover {file_name}: {e}"),
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_state() -> CallState {
+    state().snapshot()
+}
+
+/// Start recording: the call on offer or going on, or whatever is playing.
+/// `title` names it in the history, in the user's language.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_start(app: AppHandle, title: String) -> Result<(), String> {
+    if !supported() {
+        return Err("Recording calls needs macOS 14.2 or newer".into());
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut s = state();
+        if s.stop.is_some() {
+            return Err("A call is already being recorded".into());
+        }
+        let call = match s.phase {
+            CallPhase::Offer => s.app,
+            _ => s.current.first().copied(),
+        };
+        s.enter(CallPhase::Recording, call);
+        s.started_at = Some(chrono::Utc::now().timestamp_millis());
+        s.stop = Some(Arc::clone(&stop));
+    }
+    publish(&app);
+    std::thread::spawn(move || run_call(&app, title, &stop));
+    Ok(())
+}
+
+/// Stop recording and transcribe.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_stop() {
+    if let Some(stop) = &state().stop {
+        stop.store(true, Ordering::Release);
+    }
+}
+
+/// Close the card. An offer is declined for this call; a recording's card
+/// stays, so recording is always visible.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_dismiss(app: AppHandle) {
+    {
+        let mut s = state();
+        match s.phase {
+            CallPhase::Recording => return,
+            CallPhase::Processing => s.dismissed = true,
+            _ => {
+                s.enter(CallPhase::Idle, None);
+            }
+        }
+    }
+    publish(&app);
+}
+
+/// Show the finished call in the main window.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_open(app: AppHandle) {
+    let (entry_id, separated) = {
+        let s = state();
+        (s.entry_id, s.separated)
+    };
+    crate::show_main_window(&app);
+    if let Some(entry_id) = entry_id {
+        let _ = app.emit_to("main", OPEN_EVENT, (entry_id, separated));
+    }
+    fork_call_dismiss(app);
+}
+
+/// Whether to offer when a call starts.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    write_setting(&app, "calls_enabled", if enabled { "1" } else { "0" })
+        .map_err(|e| e.to_string())?;
+    {
+        let mut s = state();
+        s.enabled = enabled;
+        if !enabled && s.phase == CallPhase::Offer {
+            s.enter(CallPhase::Idle, None);
+        }
+    }
+    publish(&app);
+    Ok(())
+}
+
+/// Stop asking about an app, or ask again.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_set_ignored(app: AppHandle, app_id: String, ignored: bool) -> Result<(), String> {
+    let call = tracker::by_id(&app_id).ok_or("Unknown app")?;
+    let ids = {
+        let mut s = state();
+        s.ignored.retain(|a| *a != call);
+        if ignored {
+            s.ignored.push(call);
+            if s.phase == CallPhase::Offer && s.app == Some(call) {
+                s.enter(CallPhase::Idle, None);
+            }
+        }
+        s.ignored.iter().map(|a| a.id).collect::<Vec<_>>().join(",")
+    };
+    publish(&app);
+    write_setting(&app, "calls_ignored", &ids).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tracker::{by_id, CallEvent};
+
+    fn idle() -> Inner {
+        Inner {
+            enabled: true,
+            ignored: Vec::new(),
+            phase: CallPhase::Idle,
+            app: None,
+            current: Vec::new(),
+            started_at: None,
+            entry_id: None,
+            separated: false,
+            mic_only: false,
+            error: None,
+            dismissed: false,
+            stop: None,
+            generation: 0,
+        }
+    }
+
+    #[test]
+    fn offers_only_when_on_and_not_ignored() {
+        let zoom = by_id("zoom").unwrap();
+        let mut s = idle();
+        assert!(apply_event(&mut s, CallEvent::Started(zoom)).is_some());
+        assert_eq!(s.phase, CallPhase::Offer);
+        // Never records on its own.
+        assert!(s.stop.is_none());
+        apply_event(&mut s, CallEvent::Ended(zoom));
+        assert_eq!(s.phase, CallPhase::Idle);
+
+        s.ignored.push(zoom);
+        assert!(apply_event(&mut s, CallEvent::Started(zoom)).is_none());
+        assert_eq!(s.phase, CallPhase::Idle);
+        assert_eq!(s.current, vec![zoom]);
+
+        let mut off = idle();
+        off.enabled = false;
+        assert!(apply_event(&mut off, CallEvent::Started(zoom)).is_none());
+    }
+
+    #[test]
+    fn a_recording_stops_with_its_own_call_and_ignores_others() {
+        let (zoom, teams) = (by_id("zoom").unwrap(), by_id("teams").unwrap());
+        let mut s = idle();
+        apply_event(&mut s, CallEvent::Started(zoom));
+        let stop = Arc::new(AtomicBool::new(false));
+        s.enter(CallPhase::Recording, Some(zoom));
+        s.stop = Some(Arc::clone(&stop));
+
+        assert!(apply_event(&mut s, CallEvent::Started(teams)).is_none());
+        apply_event(&mut s, CallEvent::Ended(teams));
+        assert!(!stop.load(Ordering::Acquire));
+        assert_eq!(s.phase, CallPhase::Recording);
+        apply_event(&mut s, CallEvent::Ended(zoom));
+        assert!(stop.load(Ordering::Acquire));
+    }
+}

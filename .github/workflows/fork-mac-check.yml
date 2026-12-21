@@ -1,0 +1,44 @@
+# Fork-only: checks the parts of the fork that exist only on macOS (calls,
+# voice separation), which upstream's Linux tests never compile. macOS minutes
+# are expensive in a private repository, so it runs by hand or when this file
+# changes, not on every push.
+name: "Fork Mac Check"
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/fork-mac-check.yml"]
+
+concurrency:
+  group: fork-mac-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Run the fork's tests
+        working-directory: src-tauri
+        run: |
+          mkdir -p ../dist
+          cargo test --lib fork:: -- --nocapture
+
+      # Virtual machines may lack a sound output or the permission, so this one
+      # only informs.
+      - name: Try recording the computer's sound
+        working-directory: src-tauri
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          (while true; do afplay /System/Library/Sounds/Submarine.aiff; done) &
+          PLAYER=$!
+          cargo test --lib the_tap_hears -- --ignored --nocapture
+          kill $PLAYER

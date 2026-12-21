@@ -253,8 +253,8 @@ fn tidy(raw: &[(f32, f32, i32)], total_ms: i64) -> Vec<(i64, i64, i32)> {
 }
 
 /// Waits out dictation, like Handy's own background transcriptions.
-struct YieldToDictation<'a> {
-    app: &'a AppHandle,
+pub(super) struct YieldToDictation<'a> {
+    pub(super) app: &'a AppHandle,
 }
 
 impl ChunkControl for YieldToDictation<'_> {
@@ -312,6 +312,16 @@ fn run(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<Spea
     let _guard = RUNNING
         .try_lock()
         .map_err(|_| anyhow!("Another recording is being separated; try again when it finishes"))?;
+    separate(app, entry_id, num_speakers)
+}
+
+/// Like the command, but waits for its turn: for recorded calls.
+pub(super) fn run_when_free(app: &AppHandle, entry_id: i64) -> Result<SpeakerResult> {
+    let _guard = RUNNING.lock().unwrap_or_else(|p| p.into_inner());
+    separate(app, entry_id, None)
+}
+
+fn separate(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<SpeakerResult> {
     let models = model_paths(app)?;
     let path = recording_of(app, entry_id)?;
     let samples = crate::audio_toolkit::decode_audio_file(&path)?;

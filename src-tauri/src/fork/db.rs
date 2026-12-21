@@ -72,6 +72,15 @@ pub fn open(path: &Path) -> Result<Connection> {
             embedding BLOB NOT NULL,
             samples INTEGER NOT NULL,
             updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS fork_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        -- Calls being recorded; a row left over means Handy quit mid-call.
+        CREATE TABLE IF NOT EXISTS call_recordings (
+            file_name TEXT PRIMARY KEY,
+            title TEXT NOT NULL
         );",
     )?;
     for (table, column, kind) in ADDED_COLUMNS {

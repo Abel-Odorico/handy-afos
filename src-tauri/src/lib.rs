@@ -223,6 +223,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
     fork::dashboard::init(app_handle); // Fork: Dashboard usage log
+    fork::calls::init(app_handle); // Fork: call detection
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -822,6 +823,13 @@ pub fn run(cli_args: CliArgs) {
             fork::speakers::fork_separate_speakers, // Fork: participants
             fork::speakers::fork_get_speakers,     // Fork: participants
             fork::speakers::fork_rename_speaker,   // Fork: participants
+            fork::calls::fork_call_state,          // Fork: calls
+            fork::calls::fork_call_start,          // Fork: calls
+            fork::calls::fork_call_stop,           // Fork: calls
+            fork::calls::fork_call_dismiss,        // Fork: calls
+            fork::calls::fork_call_open,           // Fork: calls
+            fork::calls::fork_call_set_enabled,    // Fork: calls
+            fork::calls::fork_call_set_ignored,    // Fork: calls
             fork::voices::fork_people_overview,    // Fork: voice memory
             fork::voices::fork_forget_voice,       // Fork: voice memory
             commands::history::get_history_entries,

@@ -4,5 +4,8 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Request microphone access to transcribe audio locally</string>
+  <!-- Fork: recording the computer's sound in calls (src/fork/calls) -->
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>O Handy grava o som do Mac só nas chamadas que você aceitar transcrever, para incluir a voz dos outros participantes. Tudo fica neste computador.</string>
 </dict>
 </plist>

@@ -1,6 +1,7 @@
 // Moving between the fork's tabs. The sidebar listens for NAVIGATE_EVENT and
 // switches section; the selection travels in this small store.
 import { create } from "zustand";
+import { listen } from "@tauri-apps/api/event";
 
 export const NAVIGATE_EVENT = "fork:navigate";
 
@@ -39,3 +40,9 @@ export function openParticipants(entryId: number) {
   useForkSelection.getState().selectForParticipants(entryId);
   navigate("participants");
 }
+
+// The call card (src/fork/calls), a window of its own, asks to show a finished
+// call: [entry id, whether its voices were separated].
+listen<[number, boolean]>("fork-open-entry", ({ payload: [id, separated] }) =>
+  separated ? openParticipants(id) : openTranscription(id),
+).catch(() => {});
