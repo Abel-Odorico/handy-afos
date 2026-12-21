@@ -260,13 +260,7 @@ pub fn init(app: &AppHandle) {
             HistoryUpdatePayload::Added { entry } | HistoryUpdatePayload::Updated { entry } => {
                 record_entry(&conn, &recordings_dir, entry)
             }
-            HistoryUpdatePayload::Deleted { id } => {
-                conn.execute(
-                    "UPDATE dashboard_events SET preview = NULL, text = NULL WHERE entry_id = ?1",
-                    params![id],
-                )?;
-                Ok(())
-            }
+            HistoryUpdatePayload::Deleted { id } => forget_text(&conn, *id),
             HistoryUpdatePayload::Toggled { .. } => Ok(()),
         });
         if let Err(e) = result {
@@ -317,8 +311,63 @@ pub fn get_dashboard_events(
     run().map_err(|e| e.to_string())
 }
 
+/// An entry deleted from Handy's history: keep its numbers for the
+/// dashboard, but drop everything that holds what was said.
+fn forget_text(conn: &rusqlite::Connection, id: i64) -> anyhow::Result<()> {
+    conn.execute(
+        "UPDATE dashboard_events SET preview = NULL, text = NULL WHERE entry_id = ?1",
+        params![id],
+    )?;
+    for table in [
+        "speaker_segments",
+        "speaker_names",
+        "speaker_embeddings",
+        "speaker_runs",
+    ] {
+        conn.execute(
+            &format!("DELETE FROM {table} WHERE entry_id = ?1"),
+            params![id],
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn deleting_an_entry_drops_its_text_and_separated_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = super::super::db::open(&dir.path().join("d.db")).unwrap();
+        conn.execute_batch(
+            "INSERT INTO dashboard_events (entry_id, timestamp, kind, words, chars, preview, text)
+               VALUES (5, 1, 'file', 3, 10, 'oi', 'oi tudo bem');
+             INSERT INTO speaker_runs VALUES (5, 1, 1, 1000);
+             INSERT INTO speaker_segments VALUES (5, 0, 0, 1000, 0, 'oi tudo bem');
+             INSERT INTO speaker_names VALUES (5, 0, 'Ana', 0);
+             INSERT INTO speaker_embeddings VALUES (5, 0, x'00');",
+        )
+        .unwrap();
+        forget_text(&conn, 5).unwrap();
+        let (words, text): (i64, Option<String>) = conn
+            .query_row(
+                "SELECT words, text FROM dashboard_events WHERE entry_id = 5",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((words, text), (3, None));
+        for table in [
+            "speaker_runs",
+            "speaker_segments",
+            "speaker_names",
+            "speaker_embeddings",
+        ] {
+            let n: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 0, "{table}");
+        }
+    }
     use super::*;
 
     fn row<'a>(id: i64, text: &'a str, post: Option<&'a str>) -> Row<'a> {
