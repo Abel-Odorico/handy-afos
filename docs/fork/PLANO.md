@@ -20,6 +20,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala         | Pronto no Mac                                                   |
 | Participantes: renomear vozes e reconhecer a mesma pessoa nas próximas gravações       | Pronto no Mac                                                   |
 | Participantes: pessoas com tempo de fala total em todas as gravações                   | Pronto no Mac                                                   |
+| Chamadas: perceber, propor, gravar microfone e som do Mac, separar por pessoa          | Pronto no Mac, falta testar numa chamada real                   |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                 | Pronto                                                          |
 | Separação de vozes no Windows                                                          | Fora: bibliotecas incompatíveis                                 |
 | Atualização automática                                                                 | Desligada: precisa de repositório público e chave de assinatura |

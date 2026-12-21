@@ -1201,8 +1201,10 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Stub implementation for non-macOS platforms
- * Always returns false since laptop detection is macOS-specific
+ * Checks if the Mac is a laptop by detecting battery presence
+ * 
+ * This uses pmset to check for battery information.
+ * Returns true if a battery is detected (laptop), false otherwise (desktop)
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1406,6 +1408,10 @@ started_at: number | null;
  * The call's history entry, once recorded.
  */
 entry_id: number | null; 
+/**
+ * Done, with who said what; otherwise only the text.
+ */
+separated: boolean; 
 /**
  * Done, but only the microphone was heard.
  */

@@ -21,6 +21,10 @@ Instaladores prontos ficam em
 | **Transcrições**  | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
 | **Participantes** | Separa as vozes de uma gravação, transcreve cada fala, linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                |
 
+**Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
+começa, propõe transcrever e só grava se você aceitar. Veja
+[Chamadas](#chamadas).
+
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
 [Participantes](docs/fork/participantes.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md).
@@ -41,6 +45,7 @@ handy-abel/
 │   │   ├── dashboard/              aba Painel + exportar/importar dados
 │   │   ├── transcriptions/         aba Transcrições (lista, player, exportação)
 │   │   ├── participants/           aba Participantes
+│   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
 │   └── bindings.ts                 (gerado) inclui os comandos do fork
@@ -54,18 +59,24 @@ handy-abel/
             ├── dashboard.rs        registro de cada transcrição (texto completo)
             ├── speakers.rs         separação de vozes (sherpa-onnx)
             ├── voices.rs           memória de vozes (reconhecer a mesma pessoa)
+            ├── calls/                  chamadas: detectar, propor e gravar
             ├── files.rs            salvar exportação, achar a gravação
             └── backup.rs           exportar/importar dados
 ```
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
-- `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)` e os
+- `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
+  `fork::calls::init(...)` e os
   comandos `fork::...` na lista de comandos.
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
   (só no macOS). `Cargo.lock` muda junto.
+  As dependências das chamadas ficam no mesmo bloco.
+- `src-tauri/Info.plist`: o texto do pedido de permissão para gravar o som do Mac.
+- `vite.config.ts`: a página do aviso de chamada. A permissão dela fica em
+  `src-tauri/capabilities/fork.json` (arquivo do fork).
 - `.gitignore`: ignora `src-tauri/resources/fork/` (modelos de voz).
 - `src/bindings.ts`: gerado automaticamente pelo `tauri dev`; inclui os
   comandos `getDashboardEvents`, `fork...` e seus tipos.
@@ -110,6 +121,31 @@ falando.
   disponível.
 - Para rodar em desenvolvimento no Mac: `scripts/fork-fetch-diarization-models.sh`
   uma vez, depois `bun run tauri dev`.
+
+## Chamadas
+
+- **Detectar:** a cada 2 segundos o fork pergunta ao macOS quais apps estão
+  usando o microfone (não precisa de permissão e não ouve nada). Se um app de
+  chamada usa microfone e som juntos por 4 segundos, aparece o aviso no canto
+  da tela. Só microfone pode ser uma mensagem de voz, então espera 45 segundos.
+  A lista de apps está em `calls/tracker.rs`. No navegador não dá para saber o
+  site: qualquer página que use microfone e som conta como chamada.
+- **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
+  Participantes). Grava o microfone escolhido no Handy e tudo o que o Mac toca,
+  inclusive música e notificações. O aviso fica na tela enquanto grava. O
+  microfone é gravado mesmo se você se silenciar no app da chamada.
+- **Parar:** pelo botão, ou sozinho 15 segundos depois que o app solta o
+  microfone. A gravação entra no Histórico como arquivo, fica até você apagar
+  (~115 MB por hora) e é separada por voz. Se o Handy fechar no meio, o que foi
+  gravado é recuperado na próxima vez que abrir.
+- **Requisitos:** macOS 14.2 ou mais novo. Na primeira gravação o macOS pede a
+  permissão de gravar o áudio do sistema; sem ela, só o seu microfone é gravado,
+  e o aviso do fim diz isso.
+- **Avise os participantes** de que a conversa será gravada.
+- Em desenvolvimento, `HANDY_FORK_FAKE_CALL=zoom bun run tauri dev` finge uma
+  chamada, para ver o aviso.
+- O workflow **Fork Mac Check** compila e testa esta parte num Mac do GitHub.
+  Roda só à mão ou quando o próprio arquivo dele muda, para gastar poucos minutos.
 
 ## Puxar atualizações do Handy oficial
 

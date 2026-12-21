@@ -158,7 +158,12 @@ pub struct SystemTap {
     pub rate: usize,
 }
 
+// SAFETY: `shared` belongs to the audio thread until Drop, whichever thread
+// that runs on; CoreAudio's calls work from any thread.
+unsafe impl Send for SystemTap {}
+
 impl SystemTap {
+    /// May block for as long as macOS shows its permission question.
     pub fn open() -> Result<Self> {
         if !supported() {
             bail!("Recording the computer's sound needs macOS 14.2 or newer");
@@ -386,6 +391,7 @@ mod tests {
         println!("rate {}", tap.rate);
         std::thread::sleep(std::time::Duration::from_secs(5));
         println!("uses {:?}", audio_uses().unwrap());
+        println!("own process {:?}", own_process());
         let samples = tap.read();
         let peak = samples.iter().fold(0.0f32, |a, s| a.max(s.abs()));
         println!(

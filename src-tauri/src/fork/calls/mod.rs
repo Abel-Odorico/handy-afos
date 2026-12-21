@@ -91,6 +91,8 @@ pub struct CallState {
     pub started_at: Option<i64>,
     /// The call's history entry, once recorded.
     pub entry_id: Option<i64>,
+    /// Done, with who said what; otherwise only the text.
+    pub separated: bool,
     /// Done, but only the microphone was heard.
     pub mic_only: bool,
     pub error: Option<String>,
@@ -174,6 +176,7 @@ impl Inner {
             current: self.current.first().map(|a| (*a).into()),
             started_at: self.started_at,
             entry_id: self.entry_id,
+            separated: self.separated,
             mic_only: self.mic_only,
             error: self.error.clone(),
         }
@@ -257,6 +260,18 @@ pub fn init(app: &AppHandle) {
             warn!("Could not recover interrupted calls: {e}");
         }
     });
+    // Development only: pretend a call started, to see the card.
+    #[cfg(debug_assertions)]
+    if let Some(call) = std::env::var("HANDY_FORK_FAKE_CALL")
+        .ok()
+        .and_then(|id| tracker::by_id(&id))
+    {
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(5));
+            on_event(&handle, tracker::CallEvent::Started(call));
+        });
+    }
     #[cfg(target_os = "macos")]
     if supported() {
         let handle = app.clone();

@@ -113,7 +113,9 @@ export const CallCard: React.FC = () => {
                   : t(
                       state.mic_only
                         ? "fork.calls.micOnly"
-                        : "fork.calls.doneHint",
+                        : state.separated
+                          ? "fork.calls.doneHint"
+                          : "fork.calls.doneTextOnly",
                     )}
               </p>
             </div>

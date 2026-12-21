@@ -31,14 +31,31 @@ jobs:
           mkdir -p ../dist
           cargo test --lib fork:: -- --nocapture
 
-      # Virtual machines may lack a sound output or the permission, so this one
-      # only informs.
-      - name: Try recording the computer's sound
-        working-directory: src-tauri
-        continue-on-error: true
-        timeout-minutes: 3
+      # The call card is a native macOS panel, so look at a real one. The
+      # picture goes to the log, in base64, as well as to the artifacts.
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Show the call card
+        timeout-minutes: 10
         run: |
-          (while true; do afplay /System/Library/Sounds/Submarine.aiff; done) &
-          PLAYER=$!
-          cargo test --lib the_tap_hears -- --ignored --nocapture
-          kill $PLAYER
+          bun install --frozen-lockfile
+          (cd src-tauri && cargo build)
+          bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &
+          sleep 5
+          HANDY_FORK_FAKE_CALL=zoom ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
+          APP=$!
+          sleep 25
+          screencapture -x "$RUNNER_TEMP/card.png" || true
+          grep -iE "call|panic|error" "$RUNNER_TEMP/handy.log" | head -20 || true
+          kill -0 $APP
+          kill $APP
+          sips -s format jpeg -s formatOptions 50 -Z 1200 "$RUNNER_TEMP/card.png" --out "$RUNNER_TEMP/card.jpg" >/dev/null
+          echo "CARD-BEGIN"; base64 -i "$RUNNER_TEMP/card.jpg" | fold -w 200; echo "CARD-END"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: call-card
+          path: ${{ runner.temp }}/card.png
+          if-no-files-found: ignore
+          retention-days: 7

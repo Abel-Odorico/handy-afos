@@ -2,12 +2,14 @@
 //! in a stream of its own so dictation keeps working, plus the computer's
 //! sound. Either source can fail and come back without ending the recording.
 
-use anyhow::{anyhow, Result};
+#[cfg(not(target_os = "macos"))]
+use anyhow::anyhow;
+use anyhow::Result;
 use handy_recorder::{AudioChunk, Recorder, RecorderConfig, Sink};
 use log::{info, warn};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::mixer::{Mixer, RATE};
@@ -105,7 +107,7 @@ impl System {
     /// opened before the user allows it stays silent, so until then it is
     /// opened again now and then.
     fn needs_reopen(&self, heard: bool) -> bool {
-        self.last_callback.elapsed() > Duration::from_secs(5)
+        (self.callbacks > 0 && self.last_callback.elapsed() > Duration::from_secs(5))
             || (!heard && self.opened.elapsed() > Duration::from_secs(15))
             || self.tap.rate_changed()
     }
@@ -127,6 +129,66 @@ impl System {
     }
 }
 
+/// Opens and closes the computer's sound away from the recording loop: macOS
+/// can hold the call for minutes while it asks for permission, and the
+/// microphone must not wait for that.
+#[derive(Default)]
+struct SystemSource {
+    system: Option<System>,
+    opening: Option<mpsc::Receiver<Result<System>>>,
+    last_try: Option<Instant>,
+}
+
+impl SystemSource {
+    /// `heard`: any sound came through since the recording started.
+    fn read(&mut self, heard: bool) -> Vec<f32> {
+        if let Some(opening) = &self.opening {
+            match opening.try_recv() {
+                Err(mpsc::TryRecvError::Empty) => return Vec::new(),
+                Ok(Ok(system)) => self.system = Some(system),
+                Ok(Err(e)) => warn!("Call recording has no computer sound: {e}"),
+                Err(mpsc::TryRecvError::Disconnected) => {}
+            }
+            self.opening = None;
+        }
+        let samples = match self.system.as_mut().map(System::read) {
+            Some(Ok(samples)) => samples,
+            Some(Err(e)) => {
+                warn!("Call recording lost the computer's sound: {e}");
+                self.close();
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
+        let due = self.last_try.is_none_or(|t| t.elapsed() >= REOPEN_EVERY);
+        if due && self.system.as_ref().is_none_or(|s| s.needs_reopen(heard)) {
+            self.close();
+            self.last_try = Some(Instant::now());
+            let (sender, receiver) = mpsc::channel();
+            self.opening = Some(receiver);
+            // If the recording ends first, the send fails and drops the tap.
+            std::thread::spawn(move || {
+                let _ = sender.send(System::open());
+            });
+        }
+        samples
+    }
+
+    fn close(&mut self) {
+        if let Some(system) = self.system.take() {
+            std::thread::spawn(move || {
+                let _closed_here = system;
+            });
+        }
+    }
+}
+
+impl Drop for SystemSource {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 pub struct Recorded {
     /// Whether the computer's sound was ever heard, or only the microphone.
     pub system_heard: bool,
@@ -134,15 +196,8 @@ pub struct Recorded {
 
 /// Records into `path` until `stop`. An error means nothing was recorded.
 pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<Recorded> {
-    let mut mic = Mic::open(mic_name)
-        .map_err(|e| warn!("Call recording has no microphone: {e}"))
-        .ok();
-    let mut system = System::open()
-        .map_err(|e| warn!("Call recording has no computer sound: {e}"))
-        .ok();
-    if mic.is_none() && system.is_none() {
-        return Err(anyhow!("Could not open the microphone"));
-    }
+    let mut mic = Some(Mic::open(mic_name)?);
+    let mut system = SystemSource::default();
     let mut wav = hound::WavWriter::create(
         path,
         hound::WavSpec {
@@ -167,14 +222,8 @@ pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<
                 .unwrap_or_default();
             mixer.push_mic(&samples);
         }
-        match system.as_mut().map(System::read) {
-            Some(Ok(samples)) => mixer.push_system(&samples),
-            Some(Err(e)) => {
-                warn!("Call recording lost the computer's sound: {e}");
-                system = None;
-            }
-            None => {}
-        }
+        let samples = system.read(mixer.system_heard());
+        mixer.push_system(&samples);
         let written = mixer
             .take_until(started.elapsed().as_millis() as u64)
             .into_iter()
@@ -204,13 +253,6 @@ pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<
                 drop(mic.take());
                 mic = Mic::open(mic_name).ok();
             }
-            if system.as_ref().map_or(cfg!(target_os = "macos"), |s| {
-                s.needs_reopen(mixer.system_heard())
-            }) {
-                last_open = Instant::now();
-                drop(system.take());
-                system = System::open().ok();
-            }
         }
         std::thread::sleep(TICK);
     }
@@ -223,4 +265,22 @@ pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<
         started.elapsed()
     );
     Ok(Recorded { system_heard })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// macOS may hold the first tap for minutes; the recording loop calls
+    /// this ten times a second and must never wait for it.
+    #[test]
+    fn reading_the_computers_sound_never_blocks() {
+        let mut source = SystemSource::default();
+        for _ in 0..5 {
+            let before = Instant::now();
+            source.read(false);
+            assert!(before.elapsed() < Duration::from_millis(500));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
 }

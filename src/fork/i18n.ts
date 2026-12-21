@@ -100,6 +100,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         processing: "Transcribing the call…",
         done: "The conversation is ready",
         doneHint: "Separated by person, in Participants.",
+        doneTextOnly:
+          "The voices couldn't be separated; the text is in Transcriptions.",
         micOnly:
           "Only your microphone was heard. Allow Handy in System Settings > Privacy & Security > Screen & System Audio Recording.",
         failed: "Couldn't transcribe the call",
@@ -344,6 +346,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         processing: "Transcrevendo a chamada…",
         done: "A conversa está pronta",
         doneHint: "Separada por pessoa, em Participantes.",
+        doneTextOnly:
+          "Não deu para separar as vozes; o texto está em Transcrições.",
         micOnly:
           "Só o seu microfone foi ouvido. Libere o Handy em Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela e de Áudio do Sistema.",
         failed: "Não foi possível transcrever a chamada",
