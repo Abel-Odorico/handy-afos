@@ -52,6 +52,17 @@ jobs:
           APP=$!
           sleep 25
           screencapture -x "$RUNNER_TEMP/card.png" || true
+          # screencapture leaves out other apps' windows without a permission
+          # the runner lacks; the window list tells whether the card is up.
+          cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
+          for w in all where (w["kCGWindowOwnerName"] as? String ?? "").lowercased().contains("handy") {
+            print("WINDOW", w["kCGWindowLayer"]!, w["kCGWindowAlpha"]!, w["kCGWindowBounds"]!)
+          }
+          print("SCREEN", CGDisplayBounds(CGMainDisplayID()))
+          SWIFT
+          swift "$RUNNER_TEMP/windows.swift"
           grep -iE "call|panic|error" "$RUNNER_TEMP/handy.log" | head -20 || true
           kill -0 $APP
           kill $APP
