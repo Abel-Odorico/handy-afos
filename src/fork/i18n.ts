@@ -108,6 +108,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         open: "Open",
         entryTitle: "Call",
         entryTitleIn: "Call on {{app}}",
+      },
       update: {
         title: "A new version of Handy is available",
         versions: "You have {{current}}; the new one is {{next}}.",
@@ -362,6 +363,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         open: "Abrir",
         entryTitle: "Chamada",
         entryTitleIn: "Chamada em {{app}}",
+      },
       update: {
         title: "Nova versão do Handy disponível",
         versions: "Você está na {{current}}; a nova é a {{next}}.",
