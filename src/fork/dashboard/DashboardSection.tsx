@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { commands, events, type DashboardEvent } from "@/bindings";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "../i18n";
+import { openTranscription } from "../shared/navigation";
 import { DataTransfer } from "./DataTransfer";
 import {
   formatDuration,
@@ -293,7 +294,10 @@ export const DashboardSection: React.FC = () => {
             </div>
           </SettingsGroup>
 
-          <SettingsGroup title={t("fork.dashboard.recent.title")}>
+          <SettingsGroup
+            title={t("fork.dashboard.recent.title")}
+            description={t("fork.dashboard.recent.hint")}
+          >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -319,7 +323,8 @@ export const DashboardSection: React.FC = () => {
                   {recent.map((e) => (
                     <tr
                       key={e.entry_id}
-                      className="border-t border-line align-top"
+                      onClick={() => openTranscription(e.entry_id)}
+                      className="border-t border-line align-top cursor-pointer hover:bg-line/60"
                     >
                       <td className="px-4 py-2 whitespace-nowrap text-ink-2">
                         {dateTimeFormat.format(e.timestamp * 1000)}

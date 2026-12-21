@@ -987,6 +987,65 @@ async forkImportData(source: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Write `contents` to `path` (a file the user picked in a save dialog).
+ */
+async forkWriteTextFile(path: string, contents: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_write_text_file", { path, contents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The full path of a recording in Handy's recordings folder, or `None` once
+ * Handy has deleted it.
+ */
+async forkRecordingPath(fileName: string) : Promise<string | null> {
+    return await TAURI_INVOKE("fork_recording_path", { fileName });
+},
+/**
+ * Whether this build can separate voices.
+ */
+async forkSpeakersAvailable() : Promise<boolean> {
+    return await TAURI_INVOKE("fork_speakers_available");
+},
+/**
+ * Separate a transcription's recording by voice and transcribe each voice's
+ * lines. `num_speakers` fixes how many voices to find; `None` guesses.
+ * Progress arrives as `fork-speakers-progress` events.
+ */
+async forkSeparateSpeakers(entryId: number, numSpeakers: number | null) : Promise<Result<SpeakerResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_separate_speakers", { entryId, numSpeakers }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A transcription's separated voices, if it has been separated.
+ */
+async forkGetSpeakers(entryId: number) : Promise<Result<SpeakerResult | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_get_speakers", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Name a voice; an empty name goes back to "Pessoa N".
+ */
+async forkRenameSpeaker(entryId: number, speaker: number, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_rename_speaker", { entryId, speaker, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1270,7 +1329,24 @@ duration_ms: number | null; words: number; chars: number; language: string | nul
 /**
  * The start of the text; `None` once the entry is deleted from history.
  */
-preview: string | null }
+preview: string | null; 
+/**
+ * The whole text; `None` once the entry is deleted from history, and for
+ * entries logged before the fork kept it.
+ */
+text: string | null; 
+/**
+ * The recording's file name in Handy's recordings folder.
+ */
+file_name: string | null; 
+/**
+ * The name of the file it was transcribed from; `None` for a dictation.
+ */
+source_name: string | null; 
+/**
+ * Whether its voices have been separated (see the Participants tab).
+ */
+has_speakers: boolean }
 /**
  * What an export wrote, for the UI to show.
  */
@@ -1539,6 +1615,24 @@ export type ShortcutActivation =
 "hold_or_toggle"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type SpeakerName = { speaker: number; name: string }
+/**
+ * A separated recording.
+ */
+export type SpeakerResult = { entry_id: number; 
+/**
+ * Unix seconds, when the separation ran.
+ */
+created_at: number; num_speakers: number; duration_ms: number; segments: SpeakerSegment[]; 
+/**
+ * Names the user gave; voices without one show as "Pessoa N".
+ */
+names: SpeakerName[] }
+export type SpeakerSegment = { start_ms: number; end_ms: number; 
+/**
+ * 0-based voice number, in order of first appearance.
+ */
+speaker: number; text: string }
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */

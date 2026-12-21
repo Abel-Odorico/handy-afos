@@ -1,8 +1,11 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
-import { LayoutDashboard } from "lucide-react"; // Fork
+import { FileText, LayoutDashboard, Users } from "lucide-react"; // Fork
 import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
+import { TranscriptionsSection } from "../fork/transcriptions/TranscriptionsSection"; // Fork
+import { ParticipantsSection } from "../fork/participants/ParticipantsSection"; // Fork
+import { NAVIGATE_EVENT } from "../fork/shared/navigation"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
 import HandyHand from "./icons/HandyHand";
 import { useSettings } from "../hooks/useSettings";
@@ -53,6 +56,18 @@ export const SECTIONS_CONFIG = {
     component: DashboardSection,
     enabled: () => true,
   },
+  transcriptions: {
+    labelKey: "sidebar.transcriptions",
+    icon: FileText,
+    component: TranscriptionsSection,
+    enabled: () => true,
+  },
+  participants: {
+    labelKey: "sidebar.participants",
+    icon: Users,
+    component: ParticipantsSection,
+    enabled: () => true,
+  },
   models: {
     labelKey: "sidebar.models",
     icon: Cpu,
@@ -96,6 +111,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const { settings } = useSettings();
+
+  // Fork: the fork's tabs open each other (src/fork/shared/navigation.ts).
+  React.useEffect(() => {
+    const go = (e: Event) =>
+      onSectionChange((e as CustomEvent<SidebarSection>).detail);
+    window.addEventListener(NAVIGATE_EVENT, go);
+    return () => window.removeEventListener(NAVIGATE_EVENT, go);
+  }, [onSectionChange]);
 
   const availableSections = Object.entries(SECTIONS_CONFIG)
     .filter(([_, config]) => config.enabled(settings))

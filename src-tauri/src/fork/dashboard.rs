@@ -4,18 +4,21 @@
 //! dashboard keeps its own log in `dashboard.db`, next to `history.db`: one
 //! row per transcription with its length, duration and language. Rows are
 //! written from the history's own update events, so nothing in the history
-//! manager changes, and they survive the history's cleanup. Deleting an entry
-//! from the history clears its text preview here but keeps its numbers.
+//! manager changes, and they survive the history's cleanup, which is also why
+//! the full text is kept: the Transcriptions tab searches and shows it after
+//! Handy has dropped the entry. Deleting an entry from the history on purpose
+//! clears its text here too but keeps its numbers.
 
 use anyhow::Result;
 use log::{debug, error, info, warn};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tauri::AppHandle;
 use tauri_specta::Event;
 
+use super::db::{self, history_paths, open};
 use crate::managers::history::{HistoryEntry, HistoryUpdatePayload};
 
 const PREVIEW_CHARS: usize = 140;
@@ -37,46 +40,47 @@ pub struct DashboardEvent {
     pub post_processed: bool,
     /// The start of the text; `None` once the entry is deleted from history.
     pub preview: Option<String>,
+    /// The whole text; `None` once the entry is deleted from history, and for
+    /// entries logged before the fork kept it.
+    pub text: Option<String>,
+    /// The recording's file name in Handy's recordings folder.
+    pub file_name: Option<String>,
+    /// The name of the file it was transcribed from; `None` for a dictation.
+    pub source_name: Option<String>,
+    /// Whether its voices have been separated (see the Participants tab).
+    pub has_speakers: bool,
 }
 
-fn dashboard_db_path(app: &AppHandle) -> Result<PathBuf> {
-    Ok(crate::portable::app_data_dir(app)?.join("dashboard.db"))
-}
-
-fn history_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf)> {
-    let dir = crate::portable::app_data_dir(app)?;
-    Ok((dir.join("history.db"), dir.join("recordings")))
-}
-
-fn open(path: &Path) -> Result<Connection> {
-    let conn = Connection::open(path)?;
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS dashboard_events (
-            entry_id INTEGER PRIMARY KEY,
-            timestamp INTEGER NOT NULL,
-            kind TEXT NOT NULL,
-            duration_ms INTEGER,
-            words INTEGER NOT NULL,
-            chars INTEGER NOT NULL,
-            language TEXT,
-            post_processed INTEGER NOT NULL DEFAULT 0,
-            preview TEXT
-        );
-        CREATE INDEX IF NOT EXISTS dashboard_events_timestamp
-            ON dashboard_events (timestamp);",
-    )?;
-    Ok(conn)
-}
-
-/// Length of a WAV recording, if it is still on disk and readable.
-fn wav_duration_ms(path: &Path) -> Option<i64> {
-    let reader = hound::WavReader::open(path).ok()?;
-    let spec = reader.spec();
-    if spec.sample_rate == 0 {
-        return None;
+/// Length of a recording, if it is still on disk and readable: WAV headers
+/// directly, other formats from their container's frame count.
+pub fn audio_duration_ms(path: &Path) -> Option<i64> {
+    if let Ok(reader) = hound::WavReader::open(path) {
+        let spec = reader.spec();
+        if spec.sample_rate == 0 {
+            return None;
+        }
+        // `duration()` counts frames: samples per channel.
+        return Some(reader.duration() as i64 * 1000 / spec.sample_rate as i64);
     }
-    // `duration()` counts frames: samples per channel.
-    Some(reader.duration() as i64 * 1000 / spec.sample_rate as i64)
+    use symphonia::core::{
+        formats::FormatOptions, io::MediaSourceStream, meta::MetadataOptions, probe::Hint,
+    };
+    let file = std::fs::File::open(path).ok()?;
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let probed = symphonia::default::get_probe()
+        .format(
+            &hint,
+            MediaSourceStream::new(Box::new(file), Default::default()),
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
+        .ok()?;
+    let params = &probed.format.default_track()?.codec_params;
+    let (frames, rate) = (params.n_frames?, params.sample_rate?);
+    (rate > 0).then(|| frames as i64 * 1000 / rate as i64)
 }
 
 /// The text the user got: the post-processed text when there is one.
@@ -119,7 +123,7 @@ fn upsert(conn: &Connection, recordings_dir: &Path, row: Row<'_>, overwrite: boo
     } else {
         "dictation"
     };
-    let duration_ms = wav_duration_ms(&recordings_dir.join(row.file_name));
+    let duration_ms = audio_duration_ms(&recordings_dir.join(row.file_name));
     let words = text.split_whitespace().count() as i64;
     let chars = text.chars().filter(|c| !c.is_whitespace()).count() as i64;
 
@@ -130,15 +134,24 @@ fn upsert(conn: &Connection, recordings_dir: &Path, row: Row<'_>, overwrite: boo
             language = COALESCE(excluded.language, dashboard_events.language),
             post_processed = excluded.post_processed,
             preview = excluded.preview,
+            text = excluded.text,
+            file_name = excluded.file_name,
+            source_name = excluded.source_name,
             duration_ms = COALESCE(excluded.duration_ms, dashboard_events.duration_ms)"
     } else {
-        "DO NOTHING"
+        // A backfill only fills in what older versions of the log lacked.
+        "DO UPDATE SET
+            text = COALESCE(dashboard_events.text, excluded.text),
+            file_name = COALESCE(dashboard_events.file_name, excluded.file_name),
+            source_name = COALESCE(dashboard_events.source_name, excluded.source_name),
+            duration_ms = COALESCE(dashboard_events.duration_ms, excluded.duration_ms)"
     };
     conn.execute(
         &format!(
             "INSERT INTO dashboard_events
-                (entry_id, timestamp, kind, duration_ms, words, chars, language, post_processed, preview)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                (entry_id, timestamp, kind, duration_ms, words, chars, language, post_processed,
+                 preview, text, file_name, source_name)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
              ON CONFLICT(entry_id) {conflict}"
         ),
         params![
@@ -151,6 +164,9 @@ fn upsert(conn: &Connection, recordings_dir: &Path, row: Row<'_>, overwrite: boo
             row.language,
             post_processed,
             preview(text),
+            text.trim(),
+            row.file_name,
+            row.source_name,
         ],
     )?;
     Ok(())
@@ -219,8 +235,7 @@ fn backfill(conn: &Connection, history_db: &Path, recordings_dir: &Path) -> Resu
 /// Start the log: import the existing history, then follow its updates.
 /// Call once, after the history manager is set up.
 pub fn init(app: &AppHandle) {
-    let (db_path, (history_db, recordings_dir)) = match (dashboard_db_path(app), history_paths(app))
-    {
+    let (db_path, (history_db, recordings_dir)) = match (db::path(app), history_paths(app)) {
         (Ok(db), Ok(history)) => (db, history),
         (Err(e), _) | (_, Err(e)) => {
             error!("Dashboard disabled: no app data directory: {e}");
@@ -247,7 +262,7 @@ pub fn init(app: &AppHandle) {
             }
             HistoryUpdatePayload::Deleted { id } => {
                 conn.execute(
-                    "UPDATE dashboard_events SET preview = NULL WHERE entry_id = ?1",
+                    "UPDATE dashboard_events SET preview = NULL, text = NULL WHERE entry_id = ?1",
                     params![id],
                 )?;
                 Ok(())
@@ -271,10 +286,11 @@ pub fn get_dashboard_events(
     since: Option<i64>,
 ) -> Result<Vec<DashboardEvent>, String> {
     let run = || -> Result<Vec<DashboardEvent>> {
-        let conn = open(&dashboard_db_path(&app)?)?;
+        let conn = open(&db::path(&app)?)?;
         let mut stmt = conn.prepare(
             "SELECT entry_id, timestamp, kind, duration_ms, words, chars, language,
-                    post_processed, preview
+                    post_processed, preview, text, file_name, source_name,
+                    EXISTS (SELECT 1 FROM speaker_runs s WHERE s.entry_id = dashboard_events.entry_id)
              FROM dashboard_events
              WHERE timestamp >= ?1
              ORDER BY timestamp ASC",
@@ -290,6 +306,10 @@ pub fn get_dashboard_events(
                 language: r.get(6)?,
                 post_processed: r.get(7)?,
                 preview: r.get(8)?,
+                text: r.get(9)?,
+                file_name: r.get(10)?,
+                source_name: r.get(11)?,
+                has_speakers: r.get(12)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

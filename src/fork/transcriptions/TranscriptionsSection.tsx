@@ -1,0 +1,438 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { save } from "@tauri-apps/plugin-dialog";
+import { Search, Users } from "lucide-react";
+import { commands, type DashboardEvent, type SpeakerResult } from "@/bindings";
+import { Button } from "@/components/ui/Button";
+import { copyToClipboard } from "@/components/settings/history/clipboard";
+import "../i18n";
+import { useForkEvents } from "../shared/useForkEvents";
+import { openParticipants, useForkSelection } from "../shared/navigation";
+import {
+  formatClock,
+  formatDuration,
+  linesOf,
+  normalize,
+  speakerColor,
+  speakerName,
+} from "../shared/format";
+import { Player } from "./Player";
+import {
+  EXPORT_FORMATS,
+  formatExport,
+  type ExportFormat,
+} from "./exportFormats";
+
+type Kind = "all" | "dictation" | "file";
+const LIST_LIMIT = 200;
+
+/** `text` with every match of `query` (accent-insensitive) wrapped in <mark>. */
+function highlight(text: string, query: string): React.ReactNode {
+  const q = normalize(query.trim());
+  if (!q) return text;
+  const hay = normalize(text);
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (let i = hay.indexOf(q); i !== -1; i = hay.indexOf(q, i + q.length)) {
+    parts.push(text.slice(at, i));
+    parts.push(
+      <mark key={i} className="bg-logo-primary/40 text-inherit rounded-sm">
+        {text.slice(i, i + q.length)}
+      </mark>,
+    );
+    at = i + q.length;
+  }
+  parts.push(text.slice(at));
+  return parts;
+}
+
+const fullText = (e: DashboardEvent) => e.text ?? e.preview ?? "";
+
+export const TranscriptionsSection: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const { data, error } = useForkEvents(null);
+  const { entryId, seekMs, select } = useForkSelection();
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<Kind>("all");
+  const [speakers, setSpeakers] = useState<SpeakerResult | null>(null);
+  const [position, setPosition] = useState(0);
+  const [seek, setSeek] = useState<{ ms: number; nonce: number } | null>(null);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("txt");
+  const [status, setStatus] = useState<string | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  const dateTime = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    [locale],
+  );
+  const fullDate = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    [locale],
+  );
+  const number = (n: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
+
+  const results = useMemo(() => {
+    if (!data) return [];
+    const q = normalize(query.trim());
+    return [...data]
+      .reverse()
+      .filter(
+        (e) =>
+          (kind === "all" || e.kind === kind) &&
+          (!q ||
+            normalize(`${fullText(e)} ${e.source_name ?? ""}`).includes(q)),
+      );
+  }, [data, query, kind]);
+
+  const selected =
+    data?.find((e) => e.entry_id === entryId) ?? results[0] ?? null;
+
+  // Follow a selection made elsewhere (Dashboard, Participants).
+  useEffect(() => {
+    if (entryId !== null) {
+      setSeek({ ms: seekMs, nonce: Date.now() });
+      detailRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [entryId, seekMs]);
+
+  useEffect(() => {
+    setSpeakers(null);
+    setPosition(0);
+    setStatus(null);
+    if (!selected?.has_speakers) return;
+    let cancelled = false;
+    commands.forkGetSpeakers(selected.entry_id).then((r) => {
+      if (!cancelled && r.status === "ok") setSpeakers(r.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.entry_id, selected?.has_speakers]);
+
+  const { lines, estimated } = useMemo(
+    () =>
+      selected ? linesOf(selected, speakers) : { lines: [], estimated: true },
+    [selected, speakers],
+  );
+
+  const titleOf = (e: DashboardEvent) =>
+    e.source_name ??
+    t("fork.transcriptions.dictationOf", {
+      date: dateTime.format(e.timestamp * 1000),
+    });
+
+  const nameOf = (speaker: number) =>
+    speakerName(speakers, speaker, (n) => t("fork.participants.person", { n }));
+
+  const exportText = (format: ExportFormat) =>
+    selected
+      ? formatExport(format, {
+          title: titleOf(selected),
+          timestamp: selected.timestamp,
+          durationMs: selected.duration_ms,
+          words: selected.words,
+          language: selected.language,
+          lines,
+          estimated,
+          speakerName: nameOf,
+          dateLabel: fullDate.format(selected.timestamp * 1000),
+          labels: {
+            date: t("fork.transcriptions.export.date"),
+            duration: t("fork.dashboard.recent.duration"),
+            words: t("fork.dashboard.stats.words"),
+            language: t("fork.dashboard.breakdown.languages"),
+          },
+        })
+      : "";
+
+  const copy = async () => {
+    const ok = await copyToClipboard(exportText("txt"));
+    setStatus(
+      ok
+        ? t("fork.transcriptions.copied")
+        : t("fork.transcriptions.copyFailed"),
+    );
+  };
+
+  const doExport = async () => {
+    if (!selected) return;
+    const stamp = new Date(selected.timestamp * 1000)
+      .toISOString()
+      .slice(0, 16)
+      .replace(/[:T]/g, "-");
+    const path = await save({
+      defaultPath: `handy-${stamp}.${exportFormat}`,
+      filters: [
+        { name: exportFormat.toUpperCase(), extensions: [exportFormat] },
+      ],
+    });
+    if (!path) return;
+    const r = await commands.forkWriteTextFile(path, exportText(exportFormat));
+    setStatus(
+      r.status === "ok" ? t("fork.transcriptions.exported", { path }) : r.error,
+    );
+  };
+
+  const hits = query.trim()
+    ? lines.filter((l) => normalize(l.text).includes(normalize(query.trim())))
+        .length
+    : 0;
+
+  return (
+    <div className="max-w-3xl w-full mx-auto space-y-4">
+      <div className="flex items-center justify-between px-4 gap-3 flex-wrap">
+        <h1 className="text-lg font-semibold">
+          {t("fork.transcriptions.title")}
+        </h1>
+        <div className="flex gap-1 bg-background border border-line rounded-lg p-0.5">
+          {(["all", "dictation", "file"] as Kind[]).map((k) => (
+            <button
+              key={k}
+              onClick={() => setKind(k)}
+              className={`px-2.5 py-1 text-xs rounded-md cursor-pointer transition-colors ${
+                kind === k
+                  ? "bg-logo-primary/80 font-medium"
+                  : "text-ink-2 hover:bg-line"
+              }`}
+            >
+              {t(`fork.transcriptions.kind.${k}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <label className="flex items-center gap-2 mx-4 px-3 py-2 bg-background border border-line rounded-lg focus-within:border-logo-primary">
+        <Search size={16} className="text-ink-3 shrink-0" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("fork.transcriptions.searchPlaceholder")}
+          aria-label={t("fork.transcriptions.search")}
+          className="flex-1 bg-transparent outline-none text-sm"
+        />
+      </label>
+
+      {error && <p className="px-4 text-sm text-error">{error}</p>}
+
+      <div className="space-y-2">
+        <p className="px-4 text-xs text-ink-3">
+          {t("fork.transcriptions.results", { count: results.length })}
+        </p>
+        <div className="bg-background border border-line rounded-lg max-h-72 overflow-y-auto divide-y divide-line">
+          {results.length === 0 && (
+            <p className="px-4 py-6 text-sm text-ink-3 text-center">
+              {data && data.length === 0
+                ? t("fork.dashboard.empty")
+                : t("fork.transcriptions.nothingFound", { query })}
+            </p>
+          )}
+          {results.slice(0, LIST_LIMIT).map((e) => {
+            const text = fullText(e);
+            const q = normalize(query.trim());
+            const i = q ? normalize(text).indexOf(q) : -1;
+            const snippet = i > 50 ? `…${text.slice(i - 40)}` : text;
+            return (
+              <button
+                key={e.entry_id}
+                onClick={() => select(e.entry_id)}
+                className={`w-full text-start px-4 py-2 cursor-pointer transition-colors ${
+                  selected?.entry_id === e.entry_id
+                    ? "bg-logo-primary/20"
+                    : "hover:bg-line/60"
+                }`}
+              >
+                <p className="text-xs text-ink-3">
+                  {dateTime.format(e.timestamp * 1000)} ·{" "}
+                  {t(
+                    `fork.transcriptions.kindOne.${e.kind === "file" ? "file" : "dictation"}`,
+                  )}{" "}
+                  ·{" "}
+                  {t("fork.dashboard.stats.avgLengthValue", {
+                    value: number(e.words),
+                  })}
+                  {e.has_speakers &&
+                    ` · ${t("fork.transcriptions.voicesSeparated")}`}
+                </p>
+                {e.source_name && (
+                  <p className="text-sm font-medium truncate">
+                    {highlight(e.source_name, query)}
+                  </p>
+                )}
+                <p className="text-sm text-ink-2 line-clamp-2">
+                  {text ? (
+                    highlight(snippet, query)
+                  ) : (
+                    <span className="italic text-ink-3">
+                      {t("fork.dashboard.recent.deleted")}
+                    </span>
+                  )}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {selected && (
+        <div
+          ref={detailRef}
+          className="bg-background border border-line rounded-lg scroll-mt-4"
+        >
+          <div className="px-4 py-3 space-y-3 border-b border-line">
+            <h2 className="text-base font-semibold">{titleOf(selected)}</h2>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
+              <span>{fullDate.format(selected.timestamp * 1000)}</span>
+              {selected.duration_ms !== null && (
+                <span>{formatDuration(selected.duration_ms)}</span>
+              )}
+              <span>
+                {t("fork.dashboard.stats.avgLengthValue", {
+                  value: number(selected.words),
+                })}
+              </span>
+              {selected.duration_ms ? (
+                <span>
+                  {t("fork.dashboard.stats.paceValue", {
+                    value: number(
+                      selected.words / (selected.duration_ms / 60000),
+                    ),
+                  })}
+                </span>
+              ) : null}
+              {selected.language && <span>{selected.language}</span>}
+              {selected.post_processed && (
+                <span>{t("fork.dashboard.breakdown.postProcessed")}</span>
+              )}
+              {speakers && (
+                <span>
+                  {t("fork.participants.voices", {
+                    count: speakers.num_speakers,
+                  })}
+                </span>
+              )}
+            </div>
+            <Player
+              fileName={selected.file_name}
+              durationMs={selected.duration_ms}
+              seek={seek}
+              onTime={setPosition}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={copy}
+                disabled={!lines.length}
+              >
+                {t("fork.transcriptions.copy")}
+              </Button>
+              <select
+                value={exportFormat}
+                onChange={(e) =>
+                  setExportFormat(e.target.value as ExportFormat)
+                }
+                className="text-sm bg-background border border-line rounded-md px-2 py-1"
+                aria-label={t("fork.transcriptions.export.format")}
+              >
+                {EXPORT_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {t(`fork.transcriptions.export.formats.${f}`)}
+                  </option>
+                ))}
+              </select>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={doExport}
+                disabled={!lines.length}
+              >
+                {t("fork.transcriptions.export.action")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openParticipants(selected.entry_id)}
+              >
+                <span className="flex items-center gap-1">
+                  <Users size={14} />
+                  {selected.has_speakers
+                    ? t("fork.transcriptions.seeParticipants")
+                    : t("fork.transcriptions.separateVoices")}
+                </span>
+              </Button>
+              {query.trim() && (
+                <span className="text-xs text-ink-3">
+                  {t("fork.transcriptions.hits", {
+                    count: hits,
+                    query: query.trim(),
+                  })}
+                </span>
+              )}
+            </div>
+            {status && <p className="text-xs text-ink-2 break-all">{status}</p>}
+          </div>
+
+          {estimated && lines.length > 1 && (
+            <p className="px-4 pt-3 text-xs text-ink-3">
+              {t("fork.transcriptions.estimatedTimes")}
+            </p>
+          )}
+          <div className="divide-y divide-line">
+            {lines.length === 0 && (
+              <p className="px-4 py-6 text-sm text-ink-3 italic">
+                {t("fork.dashboard.recent.deleted")}
+              </p>
+            )}
+            {lines.map((l, i) => {
+              const current = position >= l.startMs && position < l.endMs;
+              return (
+                <button
+                  key={i}
+                  onClick={() =>
+                    setSeek({ ms: l.startMs + 10, nonce: Date.now() })
+                  }
+                  className={`w-full text-start px-4 py-2 flex gap-3 cursor-pointer transition-colors ${
+                    current ? "bg-logo-primary/20" : "hover:bg-line/60"
+                  }`}
+                >
+                  <span className="text-xs text-ink-3 tabular-nums w-12 shrink-0 pt-0.5">
+                    {formatClock(l.startMs)}
+                  </span>
+                  <span className="flex-1">
+                    {l.speaker !== null && (
+                      <span className="flex items-center gap-1.5 text-xs font-medium">
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ background: speakerColor(l.speaker) }}
+                        />
+                        {nameOf(l.speaker)}
+                      </span>
+                    )}
+                    <span className="text-sm">{highlight(l.text, query)}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

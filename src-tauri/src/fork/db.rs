@@ -1,0 +1,74 @@
+//! The fork's own database, `dashboard.db`, next to Handy's `history.db`.
+//! Handy's tables are never touched; everything the fork keeps lives here.
+
+use anyhow::Result;
+use rusqlite::Connection;
+use std::path::{Path, PathBuf};
+use tauri::AppHandle;
+
+pub fn path(app: &AppHandle) -> Result<PathBuf> {
+    Ok(crate::portable::app_data_dir(app)?.join("dashboard.db"))
+}
+
+/// Handy's history database and recordings folder.
+pub fn history_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf)> {
+    let dir = crate::portable::app_data_dir(app)?;
+    Ok((dir.join("history.db"), dir.join("recordings")))
+}
+
+/// Columns added to `dashboard_events` after its first release.
+const ADDED_EVENT_COLUMNS: &[&str] = &["text", "file_name", "source_name"];
+
+pub fn open(path: &Path) -> Result<Connection> {
+    let conn = Connection::open(path)?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS dashboard_events (
+            entry_id INTEGER PRIMARY KEY,
+            timestamp INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            duration_ms INTEGER,
+            words INTEGER NOT NULL,
+            chars INTEGER NOT NULL,
+            language TEXT,
+            post_processed INTEGER NOT NULL DEFAULT 0,
+            preview TEXT
+        );
+        CREATE INDEX IF NOT EXISTS dashboard_events_timestamp
+            ON dashboard_events (timestamp);
+        CREATE TABLE IF NOT EXISTS speaker_runs (
+            entry_id INTEGER PRIMARY KEY,
+            created_at INTEGER NOT NULL,
+            num_speakers INTEGER NOT NULL,
+            duration_ms INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS speaker_segments (
+            entry_id INTEGER NOT NULL,
+            idx INTEGER NOT NULL,
+            start_ms INTEGER NOT NULL,
+            end_ms INTEGER NOT NULL,
+            speaker INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            PRIMARY KEY (entry_id, idx)
+        );
+        CREATE TABLE IF NOT EXISTS speaker_names (
+            entry_id INTEGER NOT NULL,
+            speaker INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            PRIMARY KEY (entry_id, speaker)
+        );",
+    )?;
+    for column in ADDED_EVENT_COLUMNS {
+        let exists: bool = conn.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('dashboard_events') WHERE name = ?1",
+            [column],
+            |r| r.get(0),
+        )?;
+        if !exists {
+            conn.execute(
+                &format!("ALTER TABLE dashboard_events ADD COLUMN {column} TEXT"),
+                [],
+            )?;
+        }
+    }
+    Ok(conn)
+}

@@ -1,5 +1,14 @@
 # Handy
 
+<!-- Fork: aviso deste fork (FORK.md) -->
+
+> **Este é o Handy do Abel**, com as abas **Painel**, **Transcrições** e
+> **Participantes**. Instaladores em
+> [Releases](https://github.com/Abel-Odorico/handy-abel/releases/latest);
+> estrutura, o que mudou e como atualizar em [FORK.md](FORK.md).
+
+<!-- /Fork -->
+
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/WVBeWsNXK4)
 
 **A free, open source, and extensible speech-to-text application that works completely offline.**

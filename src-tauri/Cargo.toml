@@ -220,3 +220,8 @@ lto = true
 codegen-units = 1
 strip = true
 panic = "unwind"
+
+# Fork: voice separation for the Participants tab (see FORK.md). Its own
+# cfg string, so it never collides with upstream's macOS table.
+[target.'cfg(all(target_os = "macos"))'.dependencies]
+sherpa-onnx = "2.0.4"

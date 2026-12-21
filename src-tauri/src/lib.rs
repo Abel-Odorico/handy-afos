@@ -816,6 +816,12 @@ pub fn run(cli_args: CliArgs) {
             fork::dashboard::get_dashboard_events, // Fork: Dashboard
             fork::backup::fork_export_data,        // Fork: data export
             fork::backup::fork_import_data,        // Fork: data import
+            fork::files::fork_write_text_file,     // Fork: transcription export
+            fork::files::fork_recording_path,      // Fork: transcription player
+            fork::speakers::fork_speakers_available, // Fork: participants
+            fork::speakers::fork_separate_speakers, // Fork: participants
+            fork::speakers::fork_get_speakers,     // Fork: participants
+            fork::speakers::fork_rename_speaker,   // Fork: participants
             commands::history::get_history_entries,
             commands::history::toggle_history_entry_saved,
             commands::history::get_audio_file_path,

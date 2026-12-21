@@ -49,7 +49,8 @@ jobs:
               target_commitish: context.sha,
               name: `Handy (fork) ${version}`,
               body: [
-                "Build of this fork with the Painel tab.",
+                "Build of this fork with the Painel, Transcrições and Participantes tabs.",
+                "Voice separation (Participantes) works on macOS only; on Windows that tab says so.",
                 "",
                 "- macOS with Apple chip (M1 or newer): `aarch64.dmg`",
                 "- macOS with Intel chip: `x64.dmg`",
@@ -136,6 +137,12 @@ jobs:
           Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
 
       - run: bun install
+
+      # Voice separation (Participants tab) runs on macOS only; its models
+      # are bundled as app resources.
+      - name: Download voice separation models (macOS)
+        if: runner.os == 'macOS'
+        run: scripts/fork-fetch-diarization-models.sh
 
       - name: Build and upload to the release
         uses: tauri-apps/tauri-action@v0

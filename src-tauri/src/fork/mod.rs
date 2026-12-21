@@ -4,3 +4,6 @@
 
 pub mod backup;
 pub mod dashboard;
+pub mod db;
+pub mod files;
+pub mod speakers;

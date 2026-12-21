@@ -4,35 +4,105 @@ Fork pessoal do [Handy](https://github.com/cjpais/Handy) com recursos extras.
 Tudo o que é do fork mora em pastas próprias, para que puxar as atualizações
 oficiais continue sendo um merge simples.
 
-## Onde fica cada coisa
+## Baixar e instalar
 
-| Recurso                    | Arquivos do fork                                                       |
-| -------------------------- | ---------------------------------------------------------------------- |
-| Aba **Painel** (dashboard) | `src/fork/dashboard/`, `src/fork/i18n.ts`, `src-tauri/src/fork/`       |
-| Exportar/importar dados    | `src-tauri/src/fork/backup.rs`, `src/fork/dashboard/DataTransfer.tsx`  |
-| Instaladores do fork       | `.github/workflows/fork-release.yml`, `src-tauri/tauri.fork.conf.json` |
+Instaladores prontos ficam em
+[Releases](https://github.com/Abel-Odorico/handy-abel/releases/latest):
+
+- Mac com chip Apple (M1 ou mais novo): arquivo `..._aarch64.dmg`
+- Mac com chip Intel: arquivo `..._x64.dmg`
+- Windows: arquivo `..._x64-setup.exe` (sem separação de vozes, veja abaixo)
+
+## O que o fork acrescenta
+
+| Aba               | O que faz                                                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Painel**        | Volumes do período (7, 30, 90 dias ou tudo), palavras por dia, uso por horário, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados |
+| **Transcrições**  | Busca em todo o texto (sem diferenciar acentos), filtro por tipo, detalhe com player da gravação, falas clicáveis que pulam o áudio, copiar, exportar em TXT, Markdown, SRT ou JSON       |
+| **Participantes** | Separa as vozes de uma gravação (Pessoa 1, 2...), transcreve cada fala, linha do tempo de quem falou quando, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz            |
+
+Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
+[Participantes](docs/fork/participantes.png). Plano e situação de cada item em
+[docs/fork/PLANO.md](docs/fork/PLANO.md).
+
+## Estrutura do repositório
+
+```text
+handy-abel/
+├── FORK.md                         este guia
+├── docs/fork/                      plano, telas e prévia (preview.html)
+├── scripts/
+│   └── fork-fetch-diarization-models.sh   baixa os modelos de voz (Mac)
+├── .github/workflows/
+│   └── fork-release.yml            gera os instaladores em Releases
+├── src/                            interface (React)
+│   ├── fork/                       tudo da interface do fork
+│   │   ├── i18n.ts                 textos do fork em português e inglês
+│   │   ├── dashboard/              aba Painel + exportar/importar dados
+│   │   ├── transcriptions/         aba Transcrições (lista, player, exportação)
+│   │   ├── participants/           aba Participantes
+│   │   └── shared/                 dados, formatos e navegação entre abas
+│   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
+│   └── bindings.ts                 (gerado) inclui os comandos do fork
+└── src-tauri/                      app nativo (Rust)
+    ├── tauri.fork.conf.json        ajustes do build do fork
+    ├── resources/fork/diarization/ modelos de voz (baixados, fora do git)
+    └── src/
+        ├── lib.rs                  (upstream) registra o fork, linhas "Fork"
+        └── fork/
+            ├── db.rs               banco próprio dashboard.db
+            ├── dashboard.rs        registro de cada transcrição (texto completo)
+            ├── speakers.rs         separação de vozes (sherpa-onnx)
+            ├── files.rs            salvar exportação, achar a gravação
+            └── backup.rs           exportar/importar dados
+```
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
-- `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)` e o comando
-  `fork::dashboard::get_dashboard_events` na lista de comandos.
-- `src/components/Sidebar.tsx`: dois imports e a entrada `dashboard`.
-- `src/bindings.ts`: gerado automaticamente pelo `tauri dev`; inclui
-  `getDashboardEvents` e o tipo `DashboardEvent`.
+- `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)` e os
+  comandos `fork::...` na lista de comandos.
+- `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
+  `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
+- `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
+  (só no macOS). `Cargo.lock` muda junto.
+- `.gitignore`: ignora `src-tauri/resources/fork/` (modelos de voz).
+- `src/bindings.ts`: gerado automaticamente pelo `tauri dev`; inclui os
+  comandos `getDashboardEvents`, `fork...` e seus tipos.
 
 As traduções do fork ficam em `src/fork/i18n.ts` (inglês e português), fora
 de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 
+Dados pessoais (gravações, histórico, `dashboard.db`) ficam só no computador,
+na pasta de dados do app, e nunca vão para o git.
+
 ## Como o Painel conta
 
 O histórico do Handy guarda só os últimos ditados (5 por padrão). Por isso o
-Painel mantém um registro próprio em `dashboard.db`, ao lado do `history.db`,
-alimentado pelos eventos do histórico: uma linha por transcrição com palavras,
-caracteres, duração do áudio (lida do WAV), idioma e o começo do texto. Apagar
-um item no Histórico apaga o texto do registro, mas mantém os números.
+fork mantém um registro próprio em `dashboard.db`, ao lado do `history.db`,
+alimentado pelos eventos do histórico: uma linha por transcrição com o texto
+completo, palavras, caracteres, duração do áudio, idioma e o nome do arquivo.
+Ao abrir, ele copia o que ainda estiver no histórico. Apagar um item no
+Histórico apaga o texto do registro, mas mantém os números.
 
 "Tempo economizado" compara com digitar a 40 palavras por minuto, menos o tempo
 falando.
+
+## Separação de vozes (Participantes)
+
+- Usa o [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) em Rust, offline,
+  com dois modelos: segmentação pyannote 3.0 e identificação de voz WeSpeaker
+  ResNet34 (~33 MB, empacotados no app de Mac).
+- Fluxo: lê a gravação, separa os trechos por voz (limiar 0,7; dá para dizer
+  quantas vozes há), junta falas seguidas da mesma pessoa, e transcreve cada
+  trecho com o modelo escolhido no Handy. Se você começar a ditar, a separação
+  pausa.
+- Só funciona em gravações que o Handy ainda guarda: em Histórico, ajuste a
+  retenção de gravações para mantê-las.
+- **Só no Mac.** No Windows as bibliotecas prontas do sherpa-onnx usam outro
+  tipo de runtime do C++ que o do Handy, então a aba mostra que não está
+  disponível.
+- Para rodar em desenvolvimento no Mac: `scripts/fork-fetch-diarization-models.sh`
+  uma vez, depois `bun run tauri dev`.
 
 ## Puxar atualizações do Handy oficial
 
@@ -47,7 +117,8 @@ git merge upstream/main
 git push origin main
 ```
 
-O GitHub também oferece o botão **Sync fork** na página do seu fork.
+Este repositório não é um fork do GitHub, então não há botão Sync fork:
+use os comandos acima.
 
 ## Gerar instaladores
 
