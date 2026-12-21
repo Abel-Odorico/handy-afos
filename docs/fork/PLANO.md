@@ -20,6 +20,9 @@ de um participante e um painel com volumes, histórico e tempos.
 | Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala         | Pronto no Mac                                                   |
 | Participantes: renomear vozes e reconhecer a mesma pessoa nas próximas gravações       | Pronto no Mac                                                   |
 | Participantes: pessoas com tempo de fala total em todas as gravações                   | Pronto no Mac                                                   |
+| Resumo de cada conversa, com assuntos, decisões e tarefas                              | Pronto; falta testar com a Apple Intelligence num Mac           |
+| Resumo da semana no Painel                                                             | Pronto; falta testar com a Apple Intelligence num Mac           |
+| Etiquetas por cliente ou projeto                                                       | Pronto                                                          |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                 | Pronto                                                          |
 | Separação de vozes no Windows                                                          | Fora: bibliotecas incompatíveis                                 |
 | Atualização automática                                                                 | Desligada: precisa de repositório público e chave de assinatura |
@@ -37,6 +40,11 @@ está no [FORK.md](../../FORK.md).
 - **Transcrever por trecho**: os modelos do Handy não devolvem tempo por
   palavra, então o fork separa as vozes primeiro e transcreve cada trecho.
   Sem separação, os tempos na aba Transcrições são estimados pelo texto.
+- **Resumos com os provedores do pós-processamento**: já existem no Handy, com
+  chave e modelo. A escolha e a autorização de envio são próprias dos resumos,
+  e a opção sem custo e sem envio (Apple Intelligence) aparece primeiro.
+- **Formato em linhas (`SUMMARY:`, `TASK:`…) em vez de JSON**: modelos pequenos
+  erram menos, e serve para todos os provedores.
 - **Limiar 0,7**: numa gravação de teste com 4 vozes, 0,5 achou 5; 0,6 a 0,8
   acharam 4.
 

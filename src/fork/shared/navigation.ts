@@ -11,16 +11,21 @@ interface Selection {
   seekMs: number;
   /** Transcription to show in the Participants tab. */
   participantsEntryId: number | null;
+  /** Tag to filter the Transcriptions tab by, until it picks it up. */
+  tagId: number | null;
   select: (entryId: number, seekMs?: number) => void;
   selectForParticipants: (entryId: number) => void;
+  selectTag: (tagId: number | null) => void;
 }
 
 export const useForkSelection = create<Selection>((set) => ({
   entryId: null,
   seekMs: 0,
   participantsEntryId: null,
+  tagId: null,
   select: (entryId, seekMs = 0) => set({ entryId, seekMs }),
   selectForParticipants: (entryId) => set({ participantsEntryId: entryId }),
+  selectTag: (tagId) => set({ tagId }),
 }));
 
 export type ForkSection = "dashboard" | "transcriptions" | "participants";
@@ -38,4 +43,10 @@ export function openTranscription(entryId: number, seekMs = 0) {
 export function openParticipants(entryId: number) {
   useForkSelection.getState().selectForParticipants(entryId);
   navigate("participants");
+}
+
+/** Open the Transcriptions tab with one tag's conversations. */
+export function openTag(tagId: number) {
+  useForkSelection.getState().selectTag(tagId);
+  navigate("transcriptions");
 }

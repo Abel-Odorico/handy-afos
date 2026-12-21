@@ -2,9 +2,12 @@
 //! with upstream stays a clean merge. Upstream files only gain the few lines
 //! that register what lives here (see `FORK.md` at the repository root).
 
+pub mod ai;
 pub mod backup;
 pub mod dashboard;
 pub mod db;
 pub mod files;
 pub mod speakers;
+pub mod summaries;
+pub mod tags;
 pub mod voices;

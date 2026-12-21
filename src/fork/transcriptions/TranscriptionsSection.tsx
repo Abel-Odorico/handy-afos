@@ -26,11 +26,17 @@ import {
   type ExportFormat,
 } from "./exportFormats";
 import { summarize, usePeople } from "../shared/usePeople";
+import { EntrySummary } from "../insights/EntrySummary";
+import { EntryTags, TagChip, TagManager } from "../insights/Tags";
+import { reportToMarkdown, useReports, useTags } from "../insights/stores";
 
 type Kind = "all" | "dictation" | "file";
 /** Days back; 0 = any time, 1 = today. */
 const PERIODS = [0, 1, 7, 30, 90];
 const LIST_LIMIT = 200;
+/** Tag filter: no filter, or conversations without tags; else a tag id. */
+const ANY_TAG = 0;
+const UNTAGGED = -1;
 
 /** `text` with every match of `query` (accent-insensitive) wrapped in <mark>. */
 function highlight(text: string, query: string): React.ReactNode {
@@ -58,13 +64,17 @@ export const TranscriptionsSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { data, error } = useForkEvents(null);
-  const { entryId, seekMs, select } = useForkSelection();
+  const { entryId, seekMs, select, tagId, selectTag } = useForkSelection();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [period, setPeriod] = useState(0);
   const [language, setLanguage] = useState("");
   const [person, setPerson] = useState("");
   const [withVoices, setWithVoices] = useState(false);
+  const [tag, setTag] = useState(ANY_TAG);
+  const [managingTags, setManagingTags] = useState(false);
+  const { tags, tagsOf } = useTags();
+  const reports = useReports();
   const [bulkFormat, setBulkFormat] = useState<BulkFormat>("csv");
   const people = usePeople();
   const peopleList = useMemo(() => summarize(people), [people]);
@@ -129,20 +139,45 @@ export const TranscriptionsSection: React.FC = () => {
           (!language || e.language === language) &&
           (!withVoices || e.has_speakers) &&
           (!person || (peopleByEntry.get(e.entry_id) ?? []).includes(person)) &&
+          (tag === ANY_TAG ||
+            (tag === UNTAGGED
+              ? tagsOf(e.entry_id).length === 0
+              : tagsOf(e.entry_id).some((x) => x.id === tag))) &&
           (!q ||
             normalize(
-              `${fullText(e)} ${e.source_name ?? ""} ${(peopleByEntry.get(e.entry_id) ?? []).join(" ")}`,
+              [
+                fullText(e),
+                e.source_name ?? "",
+                ...(peopleByEntry.get(e.entry_id) ?? []),
+                ...tagsOf(e.entry_id).map((x) => x.name),
+              ].join(" "),
             ).includes(q)),
       );
-  }, [data, query, kind, period, language, person, withVoices, peopleByEntry]);
+  }, [
+    data,
+    query,
+    kind,
+    period,
+    language,
+    person,
+    withVoices,
+    peopleByEntry,
+    tag,
+    tagsOf,
+  ]);
 
   const filtered =
-    period !== 0 || language !== "" || person !== "" || withVoices;
+    period !== 0 ||
+    language !== "" ||
+    person !== "" ||
+    withVoices ||
+    tag !== ANY_TAG;
   const clearFilters = () => {
     setPeriod(0);
     setLanguage("");
     setPerson("");
     setWithVoices(false);
+    setTag(ANY_TAG);
   };
   const totals = useMemo(
     () => ({
@@ -162,6 +197,23 @@ export const TranscriptionsSection: React.FC = () => {
       detailRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     }
   }, [entryId, seekMs]);
+
+  // Follow a tag opened from the Dashboard: only that filter counts.
+  useEffect(() => {
+    if (tagId === null) return;
+    setKind("all");
+    setQuery("");
+    clearFilters();
+    setTag(tagId);
+    selectTag(null);
+  }, [tagId, selectTag]);
+
+  // The tag being filtered by was deleted.
+  useEffect(() => {
+    if (tag > 0 && tags.length > 0 && !tags.some((x) => x.id === tag)) {
+      setTag(ANY_TAG);
+    }
+  }, [tag, tags]);
 
   useEffect(() => {
     setSpeakers(null);
@@ -204,11 +256,16 @@ export const TranscriptionsSection: React.FC = () => {
           estimated,
           speakerName: nameOf,
           dateLabel: fullDate.format(selected.timestamp * 1000),
+          tags: tagsOf(selected.entry_id).map((x) => x.name),
+          report: reports?.get(selected.entry_id) ?? null,
+          reportText: (r) => reportToMarkdown(t, r),
           labels: {
             date: t("fork.transcriptions.export.date"),
             duration: t("fork.dashboard.recent.duration"),
             words: t("fork.dashboard.stats.words"),
             language: t("fork.dashboard.breakdown.languages"),
+            tags: t("fork.insights.tags.title"),
+            summary: t("fork.insights.summary.title"),
           },
         })
       : "";
@@ -257,10 +314,13 @@ export const TranscriptionsSection: React.FC = () => {
         words: e.words,
         language: e.language,
         people: peopleByEntry.get(e.entry_id) ?? [],
+        tags: tagsOf(e.entry_id).map((x) => x.name),
+        report: reports?.get(e.entry_id) ?? null,
         text: fullText(e),
       })),
       (ts) => fullDate.format(ts * 1000),
       (n) => t("fork.dashboard.stats.avgLengthValue", { value: number(n) }),
+      (r) => reportToMarkdown(t, r),
     );
     const r = await commands.forkWriteTextFile(path, content);
     setStatus(
@@ -362,6 +422,22 @@ export const TranscriptionsSection: React.FC = () => {
             ))}
           </select>
         )}
+        {tags.length > 0 && (
+          <select
+            value={tag}
+            onChange={(e) => setTag(Number(e.target.value))}
+            className={selectClass}
+            aria-label={t("fork.insights.tags.filter")}
+          >
+            <option value={ANY_TAG}>{t("fork.insights.tags.any")}</option>
+            <option value={UNTAGGED}>{t("fork.insights.tags.untagged")}</option>
+            {tags.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
           <input
             type="checkbox"
@@ -378,7 +454,20 @@ export const TranscriptionsSection: React.FC = () => {
             {t("fork.transcriptions.filters.clear")}
           </button>
         )}
+        {tags.length > 0 && (
+          <button
+            onClick={() => setManagingTags(!managingTags)}
+            aria-expanded={managingTags}
+            className="text-xs text-ink-3 underline cursor-pointer"
+          >
+            {managingTags
+              ? t("fork.insights.tags.done")
+              : t("fork.insights.tags.manage")}
+          </button>
+        )}
       </div>
+
+      {managingTags && tags.length > 0 && <TagManager events={data ?? []} />}
 
       {error && <p className="px-4 text-sm text-error">{error}</p>}
 
@@ -471,6 +560,13 @@ export const TranscriptionsSection: React.FC = () => {
                     </span>
                   )}
                 </p>
+                {tagsOf(e.entry_id).length > 0 && (
+                  <span className="flex flex-wrap gap-1 mt-1">
+                    {tagsOf(e.entry_id).map((x) => (
+                      <TagChip key={x.id} tag={x} />
+                    ))}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -515,6 +611,7 @@ export const TranscriptionsSection: React.FC = () => {
                 </span>
               )}
             </div>
+            <EntryTags key={selected.entry_id} entryId={selected.entry_id} />
             <Player
               fileName={selected.file_name}
               durationMs={selected.duration_ms}
@@ -575,6 +672,16 @@ export const TranscriptionsSection: React.FC = () => {
             </div>
             {status && <p className="text-xs text-ink-2 break-all">{status}</p>}
           </div>
+
+          {selected.text && (
+            <div className="border-b border-line">
+              <EntrySummary
+                key={`${selected.entry_id}-${speakers?.created_at ?? 0}`}
+                entryId={selected.entry_id}
+                chars={selected.text.length}
+              />
+            </div>
+          )}
 
           {estimated && lines.length > 1 && (
             <p className="px-4 pt-3 text-xs text-ink-3">

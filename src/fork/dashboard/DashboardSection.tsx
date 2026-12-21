@@ -6,6 +6,8 @@ import "../i18n";
 import { openParticipants, openTranscription } from "../shared/navigation";
 import { SPEAKER_COLORS } from "../shared/format";
 import { summarize as summarizePeople, usePeople } from "../shared/usePeople";
+import { TagBreakdown } from "../insights/Tags";
+import { WeekSummary } from "../insights/WeekSummary";
 import { DataTransfer } from "./DataTransfer";
 import { WeekHeatmap } from "./WeekHeatmap";
 import {
@@ -297,6 +299,8 @@ export const DashboardSection: React.FC = () => {
             </p>
           )}
 
+          <WeekSummary revision={all} />
+
           <SettingsGroup title={t("fork.dashboard.charts.perDay")}>
             <BarChart
               bars={summary.perDay.map((d) => ({
@@ -391,6 +395,8 @@ export const DashboardSection: React.FC = () => {
               </div>
             </SettingsGroup>
           )}
+
+          {data && <TagBreakdown events={data} />}
 
           <SettingsGroup title={t("fork.dashboard.breakdown.title")}>
             <div className="px-4 py-3 grid grid-cols-2 gap-4 text-sm">
