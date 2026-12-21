@@ -1,0 +1,69 @@
+# Fork-only: creates, once, the keys that let this fork update itself (see
+# FORK.md, "Atualização automática"). Nothing is committed and nothing is
+# printed: the keys come out as a one-day download on the run's page, to be
+# pasted whole into the repository secret FORK_KEYS and then deleted.
+#
+# Runs when something is pushed to the "fork-keys" branch, or from
+# Actions > "Fork Keys" > Run workflow.
+name: "Fork Keys"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["fork-keys"]
+
+permissions:
+  contents: read
+
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYS: ${{ secrets.FORK_KEYS != '' }}
+    steps:
+      # New keys would stop installed apps from accepting updates.
+      - name: Refuse to replace existing keys
+        if: env.HAS_KEYS == 'true'
+        run: |
+          echo "::error::FORK_KEYS is already set. Delete it first only if you really want new keys; installed apps would then need a manual reinstall."
+          exit 1
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Create the keys
+        run: |
+          umask 077
+          mkdir -p out work && cd work
+          # Updater key pair (Tauri / minisign), no password.
+          bunx @tauri-apps/cli@2 signer generate --ci -p "" -w updater.key >/dev/null
+          # Self-signed code signing certificate for the macOS app: a stable
+          # identity, so macOS keeps Microphone/Accessibility across updates.
+          cat > cert.cnf <<'CNF'
+          [req]
+          distinguished_name = dn
+          x509_extensions = ext
+          prompt = no
+          [dn]
+          CN = Handy Abel
+          [ext]
+          basicConstraints = critical,CA:false
+          keyUsage = critical,digitalSignature
+          extendedKeyUsage = critical,codeSigning
+          CNF
+          openssl req -x509 -newkey rsa:2048 -nodes -days 7300 -config cert.cnf \
+            -keyout key.pem -out cert.pem 2>/dev/null
+          openssl pkcs12 -export -legacy -inkey key.pem -in cert.pem -name "Handy Abel" \
+            -passout pass:handy-fork -out cert.p12
+          {
+            echo "UPDATER_PUBKEY=$(tr -d '\n' < updater.key.pub)"
+            echo "UPDATER_PRIVATE_KEY=$(tr -d '\n' < updater.key)"
+            echo "MAC_CERT=$(base64 -w0 cert.p12)"
+          } > ../out/FORK_KEYS.txt
+          cd .. && rm -rf work
+          test "$(wc -l < out/FORK_KEYS.txt)" -eq 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FORK_KEYS
+          path: out/FORK_KEYS.txt
+          retention-days: 1
