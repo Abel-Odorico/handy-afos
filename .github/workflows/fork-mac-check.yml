@@ -40,7 +40,11 @@ jobs:
         run: |
           bun install --frozen-lockfile
           (cd src-tauri && cargo build)
-          # Outside an app bundle, macOS looks for resources beside the build.
+          # Outside an app bundle nothing puts the resources where Tauri looks:
+          # beside the binary, or in ../Resources.
+          ls src-tauri/target/debug
+          mkdir -p src-tauri/target/debug/resources
+          cp -R src-tauri/resources/ src-tauri/target/debug/resources/
           ln -s debug src-tauri/target/Resources
           bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &
           sleep 5
