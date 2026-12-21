@@ -1,3 +1,4 @@
+import type { Report } from "@/bindings";
 import type { Line } from "../shared/format";
 import { formatClock } from "../shared/format";
 
@@ -18,11 +19,17 @@ export interface ExportInput {
   speakerName: (speaker: number) => string;
   /** Formatted date for human-readable formats. */
   dateLabel: string;
+  tags: string[];
+  report: Report | null;
+  /** The report as Markdown. */
+  reportText: (report: Report) => string;
   labels: {
     date: string;
     duration: string;
     words: string;
     language: string;
+    tags: string;
+    summary: string;
   };
 }
 
@@ -53,13 +60,19 @@ export function formatExport(format: ExportFormat, input: ExportInput): string {
           : null,
         `- ${input.labels.words}: ${input.words}`,
         input.language ? `- ${input.labels.language}: ${input.language}` : null,
+        input.tags.length
+          ? `- ${input.labels.tags}: ${input.tags.join(", ")}`
+          : null,
       ].filter(Boolean);
+      const report = input.report
+        ? `## ${input.labels.summary}\n\n${input.reportText(input.report)}\n\n---\n\n`
+        : "";
       const body = hasVoices
         ? input.lines
             .map((l) => `**${who(l)}** (${formatClock(l.startMs)}): ${l.text}`)
             .join("\n\n")
         : input.lines.map((l) => l.text).join(" ");
-      return `# ${input.title}\n\n${meta.join("\n")}\n\n${body}\n`;
+      return `# ${input.title}\n\n${meta.join("\n")}\n\n${report}${body}\n`;
     }
     case "srt":
       return (
@@ -80,6 +93,8 @@ export function formatExport(format: ExportFormat, input: ExportInput): string {
           duration_ms: input.durationMs,
           words: input.words,
           language: input.language,
+          tags: input.tags,
+          summary: input.report,
           estimated_times: input.estimated,
           lines: input.lines.map((l) => ({
             start_ms: Math.round(l.startMs),
@@ -108,6 +123,8 @@ export interface BulkItem {
   language: string | null;
   /** Named people in it, if its voices were separated. */
   people: string[];
+  tags: string[];
+  report: Report | null;
   text: string;
 }
 
@@ -122,6 +139,7 @@ export function formatBulk(
   items: BulkItem[],
   dateLabel: (timestamp: number) => string,
   wordsLabel: (words: number) => string,
+  reportText: (report: Report) => string,
 ): string {
   switch (format) {
     case "csv": {
@@ -133,6 +151,8 @@ export function formatBulk(
         "words",
         "language",
         "people",
+        "tags",
+        "summary",
         "text",
       ];
       const rows = items.map((i) =>
@@ -144,6 +164,8 @@ export function formatBulk(
           i.words,
           i.language,
           i.people.join(", "),
+          i.tags.join(", "),
+          i.report ? reportText(i.report) : null,
           i.text,
         ]
           .map(csvCell)
@@ -162,10 +184,12 @@ export function formatBulk(
               wordsLabel(i.words),
               i.language,
               i.people.length ? i.people.join(", ") : null,
+              i.tags.length ? i.tags.join(", ") : null,
             ]
               .filter(Boolean)
               .join(" · ");
-            return `## ${i.title}\n\n_${meta}_\n\n${i.text}`;
+            const report = i.report ? `${reportText(i.report)}\n\n` : "";
+            return `## ${i.title}\n\n_${meta}_\n\n${report}${i.text}`;
           })
           .join("\n\n---\n\n") + "\n"
       );
@@ -185,6 +209,8 @@ export function formatBulk(
           words: i.words,
           language: i.language,
           people: i.people,
+          tags: i.tags,
+          summary: i.report,
           text: i.text,
         })),
         null,

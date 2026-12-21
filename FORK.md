@@ -26,6 +26,18 @@ Instaladores prontos ficam em
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
 
+Em cima disso, nas abas Painel e Transcrições:
+
+- **Resumo de cada conversa**, com assuntos, decisões e tarefas (Transcrições >
+  detalhe).
+- **Resumo da semana**, com os assuntos principais (Painel).
+- **Etiquetas** por cliente ou projeto: na conversa, como filtro, nas
+  exportações e como tempo por etiqueta no Painel.
+
+Veja [Resumos e etiquetas](#resumos-e-etiquetas)
+e as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png) e
+[da semana](docs/fork/resumo-semana.png).
+
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
 [Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md).
@@ -48,6 +60,7 @@ handy-abel/
 │   │   ├── participants/           aba Participantes
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── iphone/                 Painel > iPhone
+│   │   ├── insights/               resumos e etiquetas (com seus textos)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
 │   └── bindings.ts                 (gerado) inclui os comandos do fork
@@ -64,6 +77,9 @@ handy-abel/
             ├── calls/              chamadas: detectar, propor e gravar
             ├── iphone.rs           pasta do iPhone: acha, transcreve, separa vozes
             ├── iphone_export.rs    transcrições em texto numa pasta do iCloud
+            ├── ai.rs               modelo dos resumos e autorização de envio
+            ├── summaries.rs        resumos de conversa e de semana
+            ├── tags.rs             etiquetas
             ├── files.rs            salvar exportação, achar a gravação
             └── backup.rs           exportar/importar dados
 ```
@@ -71,8 +87,8 @@ handy-abel/
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
 - `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
-  `fork::calls::init(...)`, `fork::iphone::init(...)` e os
-  comandos `fork::...` na lista de comandos.
+  `fork::calls::init(...)`, `fork::iphone::init(...)`,
+  `fork::summaries::init(...)` e os comandos `fork::...` na lista de comandos.
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
@@ -85,11 +101,14 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src/bindings.ts`: gerado automaticamente pelo `tauri dev`; inclui os
   comandos `getDashboardEvents`, `fork...` e seus tipos.
 
-As traduções do fork ficam em `src/fork/i18n.ts` (inglês e português), fora
+As traduções do fork ficam em `src/fork/i18n.ts` e
+`src/fork/insights/i18n.ts` (inglês e português), fora
 de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 
-Dados pessoais (gravações, histórico, `dashboard.db`) ficam só no computador,
-na pasta de dados do app, e nunca vão para o git.
+Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
+do app e nunca vão para o git. O texto de uma conversa só sai do computador se
+você escolher um serviço externo para os resumos e autorizar o envio, ou se usar
+o pós-processamento do Handy com um serviço externo.
 
 ## Como o Painel conta
 
@@ -174,6 +193,38 @@ Regras que vale saber:
 - Áudio que o Handy não lê é convertido pelo `afconvert` do próprio macOS.
 - As pastas ficam em `iphone.json`, fora da exportação de dados: ligue em um
   Mac só, senão os dois transcrevem o mesmo áudio.
+
+## Resumos e etiquetas
+
+Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
+**Configurar**, ao lado do botão de resumir, você escolhe quem escreve:
+
+| Opção                                     | Para onde vai o texto                       | Custo                 |
+| ----------------------------------------- | ------------------------------------------- | --------------------- |
+| Apple Intelligence (chip Apple, macOS 26) | Fica no Mac                                 | Nenhum                |
+| Custom com um servidor local (Ollama…)    | Fica no computador                          | Nenhum                |
+| OpenAI, Anthropic, Groq, OpenRouter…      | Sai para o serviço escolhido, com sua chave | O que o serviço cobra |
+
+- A chave e o modelo são os mesmos do pós-processamento do Handy, mas a escolha
+  do provedor é separada: ligar um não liga o outro.
+- **Autorização.** Um serviço externo só recebe texto depois que você marca a
+  autorização para aquele endereço. A checagem fica em `ai.rs`, junto do envio:
+  se o endereço ou o provedor mudar, o app pede de novo. Modelos `-cloud` do
+  Ollama contam como externos, mesmo pelo endereço local.
+- **Gasto.** Nada roda sem você clicar. O app mostra uma estimativa de tokens
+  antes, e cada resumo diz quem o escreveu e se o texto saiu do computador. O
+  resumo da semana reaproveita os resumos das conversas; das que não têm, lê só
+  os primeiros 1.500 caracteres.
+- **Automático (opcional, desligado).** Resume sozinho as conversas novas com
+  150 palavras ou mais. Trocar de provedor desliga.
+- Textos longos vão em partes (6 mil caracteres na Apple Intelligence, 9 mil
+  num servidor local, 60 mil num serviço externo) e as partes são juntadas.
+- O resumo sai no idioma do app. Se a conversa mudar (texto, nomes das vozes),
+  ele aparece como desatualizado. Apagar a conversa no Histórico apaga o resumo
+  dela e o da semana em que ela está; as etiquetas ficam, com os números.
+
+Etiquetas não usam modelo nenhum e ficam em `dashboard.db`, então vão junto na
+exportação de dados para outro computador.
 
 ## Puxar atualizações do Handy oficial
 

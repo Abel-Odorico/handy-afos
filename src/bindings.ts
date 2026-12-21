@@ -1156,6 +1156,171 @@ async forkIphoneRetry(id: number) : Promise<Result<IphoneStatus, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * How summaries are set up, and what's missing for them to run.
+ */
+async forkAiStatus() : Promise<Result<AiStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Choose the provider for summaries; `None` turns them off.
+ */
+async forkAiSetProvider(providerId: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_set_provider", { providerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Allow sending conversations to `host`, or withdraw that with `None`.
+ */
+async forkAiAllowHost(host: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_allow_host", { host }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Summarize new long conversations without asking.
+ */
+async forkAiSetAuto(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_set_auto", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A conversation's summary, if it has one.
+ */
+async forkGetSummary(entryId: number) : Promise<Result<Summary | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_get_summary", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every conversation's report, for search and export.
+ */
+async forkListSummaries() : Promise<Result<EntryReport[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_list_summaries") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Write a conversation's summary, replacing the one it had. Fails with a
+ * code from `AiStatus::problem`, `no_text`, `busy`, `timeout`, `too_long` or
+ * `empty_answer`, or with the provider's own message.
+ */
+async forkSummarize(entryId: number) : Promise<Result<Summary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_summarize", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkDeleteSummary(entryId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_summary", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A week's summary and what a new one would read. `week` is the date of its
+ * first day; `start` and `end` are Unix seconds.
+ */
+async forkGetWeek(week: string, start: number, end: number) : Promise<Result<WeekOverview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_get_week", { week, start, end }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Write a week's summary. Fails like `fork_summarize`.
+ */
+async forkSummarizeWeek(week: string, start: number, end: number) : Promise<Result<Summary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_summarize_week", { week, start, end }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every tag, and which conversations carry them.
+ */
+async forkTags() : Promise<Result<TagsOverview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_tags") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Tag a conversation, creating the tag if there's none with that name.
+ */
+async forkTagEntry(entryId: number, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_tag_entry", { entryId, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Take a tag off a conversation. The tag itself stays.
+ */
+async forkUntagEntry(entryId: number, tagId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_untag_entry", { entryId, tagId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Rename a tag; fails with `name_taken` if another one has that name.
+ */
+async forkRenameTag(tagId: number, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_rename_tag", { tagId, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Delete a tag from every conversation. The conversations stay.
+ */
+async forkDeleteTag(tagId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_tag", { tagId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1290,6 +1455,32 @@ transcriptionJob: "transcription-job"
 
 /** user-defined types **/
 
+/**
+ * A provider the user can choose for summaries.
+ */
+export type AiProviderOption = { id: string; label: string; model: string; 
+/**
+ * Where the text would be sent; `None` when it stays on this computer.
+ */
+external_host: string | null; has_key: boolean }
+export type AiStatus = { 
+/**
+ * The chosen provider; `None` while summaries are off.
+ */
+provider: AiProviderOption | null; options: AiProviderOption[]; 
+/**
+ * Why summaries can't run yet: `not_configured`, `no_model`, `no_key`,
+ * `needs_consent` or `apple_unavailable`. `None` when they can.
+ */
+problem: string | null; 
+/**
+ * Summarize new long conversations without asking.
+ */
+auto: boolean; 
+/**
+ * What went wrong the last time that happened, if it did.
+ */
+auto_error: string | null }
 /**
  * The container-level `serde(default)` (backed by the `Default` impl below)
  * guarantees every field — including ones added in the future — falls back to
@@ -1507,6 +1698,11 @@ source_name: string | null;
  * Whether its voices have been separated (see the Participants tab).
  */
 has_speakers: boolean }
+export type EntryReport = { entry_id: number; report: Report }
+/**
+ * One tag on one conversation.
+ */
+export type EntryTag = { entry_id: number; tag_id: number }
 /**
  * What an export wrote, for the UI to show.
  */
@@ -1775,6 +1971,10 @@ export type RecordingPhase =
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase }
 /**
+ * What the model wrote.
+ */
+export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[] }
+/**
  * A retired ONNX model found on disk.
  */
 export type RetiredModel = { id: string; name: string; size_mb: number; replacement_repo: string }
@@ -1886,6 +2086,32 @@ export type StreamTextEvent = { committed: string; tentative: string }
  */
 export type StreamWorkKind = "transcribing" | "polishing"
 /**
+ * A saved report, with where it came from.
+ */
+export type Summary = { report: Report; 
+/**
+ * Unix seconds.
+ */
+created_at: number; 
+/**
+ * Provider and model that wrote it.
+ */
+author: string; 
+/**
+ * The service the text was sent to; `None` if it stayed on this computer.
+ */
+sent_to: string | null; 
+/**
+ * The conversation, or the week, has changed since.
+ */
+outdated: boolean }
+export type Tag = { id: number; name: string; 
+/**
+ * Index in the fork's color palette.
+ */
+color: number }
+export type TagsOverview = { tags: Tag[]; entries: EntryTag[] }
+/**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.
  */
@@ -1934,6 +2160,15 @@ export type TranscriptionOutcome =
 "failed"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type VadBackend = "silero" | "earshot"
+export type WeekOverview = { summary: Summary | null; 
+/**
+ * Conversations a summary of this week would read.
+ */
+conversations: number; 
+/**
+ * Characters it would read, to estimate the cost.
+ */
+chars: number }
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 
 /** tauri-specta globals **/

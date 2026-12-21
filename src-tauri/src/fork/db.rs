@@ -99,6 +99,26 @@ pub fn open(path: &Path) -> Result<Connection> {
             file_name TEXT NOT NULL,
             hash TEXT NOT NULL,
             PRIMARY KEY (folder, key)
+        );
+        CREATE TABLE IF NOT EXISTS summaries (
+            key TEXT PRIMARY KEY,
+            starts_at INTEGER NOT NULL,
+            ends_at INTEGER NOT NULL,
+            report TEXT NOT NULL,
+            source_hash TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            author TEXT NOT NULL,
+            sent_to TEXT
+        );
+        CREATE TABLE IF NOT EXISTS tags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            color INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS entry_tags (
+            entry_id INTEGER NOT NULL,
+            tag_id INTEGER NOT NULL,
+            PRIMARY KEY (entry_id, tag_id)
         );",
     )?;
     for (table, column, kind) in ADDED_COLUMNS {

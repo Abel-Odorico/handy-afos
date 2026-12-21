@@ -225,6 +225,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     fork::dashboard::init(app_handle); // Fork: Dashboard usage log
     fork::calls::init(app_handle); // Fork: call detection
     fork::iphone::init(app_handle); // Fork: iPhone folders
+    fork::summaries::init(app_handle); // Fork: automatic summaries
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -836,6 +837,21 @@ pub fn run(cli_args: CliArgs) {
             fork::iphone::fork_iphone_status,      // Fork: iPhone folders
             fork::iphone::fork_iphone_configure,   // Fork: iPhone folders
             fork::iphone::fork_iphone_retry,       // Fork: iPhone folders
+            fork::ai::fork_ai_status,              // Fork: summaries
+            fork::ai::fork_ai_set_provider,        // Fork: summaries
+            fork::ai::fork_ai_allow_host,          // Fork: summaries
+            fork::ai::fork_ai_set_auto,            // Fork: summaries
+            fork::summaries::fork_get_summary,     // Fork: summaries
+            fork::summaries::fork_list_summaries,  // Fork: summaries
+            fork::summaries::fork_summarize,       // Fork: summaries
+            fork::summaries::fork_delete_summary,  // Fork: summaries
+            fork::summaries::fork_get_week,        // Fork: summaries
+            fork::summaries::fork_summarize_week,  // Fork: summaries
+            fork::tags::fork_tags,                 // Fork: tags
+            fork::tags::fork_tag_entry,            // Fork: tags
+            fork::tags::fork_untag_entry,          // Fork: tags
+            fork::tags::fork_rename_tag,           // Fork: tags
+            fork::tags::fork_delete_tag,           // Fork: tags
             commands::history::get_history_entries,
             commands::history::toggle_history_entry_saved,
             commands::history::get_audio_file_path,
