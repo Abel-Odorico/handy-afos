@@ -7,6 +7,23 @@ const bundles: Record<string, Record<string, unknown>> = {
   en: {
     sidebar: { dashboard: "Dashboard" },
     fork: {
+      data: {
+        title: "Your data",
+        description:
+          "Take your history, recordings, dashboard and settings to another computer.",
+        export: "Export data…",
+        import: "Import data…",
+        importConfirm: "Import and restart",
+        cancel: "Cancel",
+        pickExportFolder: "Choose where to save the export",
+        pickImportFolder: "Choose a Handy data folder (Handy-dados-…)",
+        confirmImport:
+          "This replaces this computer's Handy history, recordings, dashboard and settings with the ones in the export, then restarts Handy. The current data is kept in the backups-before-import folder.",
+        working: "Working…",
+        exported: "Saved {{files}} files ({{size}} MB) to {{path}}",
+        howTo:
+          "On the other computer: install this Handy, copy the exported folder over (AirDrop, drive or cloud), open the Dashboard and choose Import data. Models are not exported; Handy downloads them again.",
+      },
       dashboard: {
         title: "Dashboard",
         empty:
@@ -61,6 +78,23 @@ const bundles: Record<string, Record<string, unknown>> = {
   pt: {
     sidebar: { dashboard: "Painel" },
     fork: {
+      data: {
+        title: "Seus dados",
+        description:
+          "Leve histórico, gravações, painel e configurações para outro computador.",
+        export: "Exportar dados…",
+        import: "Importar dados…",
+        importConfirm: "Importar e reiniciar",
+        cancel: "Cancelar",
+        pickExportFolder: "Escolha onde salvar a exportação",
+        pickImportFolder: "Escolha uma pasta de dados do Handy (Handy-dados-…)",
+        confirmImport:
+          "Isso substitui o histórico, as gravações, o painel e as configurações do Handy deste computador pelos da exportação e reinicia o Handy. Os dados atuais ficam guardados na pasta backups-before-import.",
+        working: "Trabalhando…",
+        exported: "{{files}} arquivos ({{size}} MB) salvos em {{path}}",
+        howTo:
+          "No outro computador: instale este Handy, copie a pasta exportada (AirDrop, pendrive ou nuvem), abra o Painel e escolha Importar dados. Os modelos não vão junto; o Handy baixa de novo.",
+      },
       dashboard: {
         title: "Painel",
         empty:

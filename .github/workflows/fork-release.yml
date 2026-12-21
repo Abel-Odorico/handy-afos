@@ -51,7 +51,8 @@ jobs:
               body: [
                 "Build of this fork with the Painel tab.",
                 "",
-                "- macOS (Apple Silicon): `.dmg`",
+                "- macOS with Apple chip (M1 or newer): `aarch64.dmg`",
+                "- macOS with Intel chip: `x64.dmg`",
                 "- Windows: `-setup.exe`",
                 "",
                 "The macOS build is not notarized: the first time, right-click the app > Open, or allow it in System Settings > Privacy & Security.",
@@ -69,6 +70,9 @@ jobs:
           - platform: macos-26 # Apple Silicon; macOS 26 SDK for Apple Intelligence
             target: aarch64-apple-darwin
             args: "--target aarch64-apple-darwin --bundles app,dmg"
+          - platform: macos-latest # Intel Macs, cross-compiled like upstream
+            target: x86_64-apple-darwin
+            args: "--target x86_64-apple-darwin --bundles app,dmg"
           - platform: windows-latest
             target: x86_64-pc-windows-msvc
             args: "--bundles nsis"

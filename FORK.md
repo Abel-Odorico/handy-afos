@@ -9,6 +9,7 @@ oficiais continue sendo um merge simples.
 | Recurso                    | Arquivos do fork                                                       |
 | -------------------------- | ---------------------------------------------------------------------- |
 | Aba **Painel** (dashboard) | `src/fork/dashboard/`, `src/fork/i18n.ts`, `src-tauri/src/fork/`       |
+| Exportar/importar dados    | `src-tauri/src/fork/backup.rs`, `src/fork/dashboard/DataTransfer.tsx`  |
 | Instaladores do fork       | `.github/workflows/fork-release.yml`, `src-tauri/tauri.fork.conf.json` |
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
@@ -51,7 +52,7 @@ O GitHub também oferece o botão **Sync fork** na página do seu fork.
 ## Gerar instaladores
 
 Em **Actions > Fork Release > Run workflow** (ou enviando commits para a
-branch `fork-release`), o GitHub compila o app para macOS (Apple Silicon) e Windows e
+branch `fork-release`), o GitHub compila o app para macOS (chip Apple e Intel) e Windows e
 publica os arquivos na página **Releases**.
 
 - A versão é a do Handy oficial com o número da execução no patch
@@ -73,3 +74,17 @@ publica os arquivos na página **Releases**.
 O workflow "Main Branch Build" do upstream falha neste repositório porque
 depende dos certificados do autor original; pode ser desativado em
 Actions > Main Branch Build > Disable workflow.
+
+## Levar o Handy para outro computador
+
+1. Instale o Handy deste fork no outro computador (página **Releases**).
+2. No computador atual: **Painel > Seus dados > Exportar dados…**. Isso cria
+   uma pasta `Handy-dados-<data>` com histórico, gravações, registro do Painel e
+   configurações (os modelos ficam de fora; o Handy baixa de novo).
+3. Leve a pasta (AirDrop, pendrive, iCloud Drive) e, no outro computador, use
+   **Painel > Seus dados > Importar dados…**. O Handy troca os dados e reinicia;
+   o que havia antes fica em `backups-before-import/` dentro da pasta de dados
+   do app (no Mac, `~/Library/Application Support/com.pais.handy`).
+
+As permissões do macOS (Microfone e Acessibilidade) são por computador: o
+Handy pede de novo na primeira vez.

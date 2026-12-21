@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { commands, events, type DashboardEvent } from "@/bindings";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "../i18n";
+import { DataTransfer } from "./DataTransfer";
 import {
   formatDuration,
   rangeStart,
@@ -358,6 +359,8 @@ export const DashboardSection: React.FC = () => {
           <p className="px-4 text-xs text-ink-3">{t("fork.dashboard.note")}</p>
         </>
       )}
+
+      <DataTransfer />
     </div>
   );
 };

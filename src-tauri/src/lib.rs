@@ -814,6 +814,8 @@ pub fn run(cli_args: CliArgs) {
             commands::transcription::get_language_status,
             commands::transcription::unload_model_manually,
             fork::dashboard::get_dashboard_events, // Fork: Dashboard
+            fork::backup::fork_export_data,        // Fork: data export
+            fork::backup::fork_import_data,        // Fork: data import
             commands::history::get_history_entries,
             commands::history::toggle_history_entry_saved,
             commands::history::get_audio_file_path,

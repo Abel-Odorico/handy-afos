@@ -2,4 +2,5 @@
 //! with upstream stays a clean merge. Upstream files only gain the few lines
 //! that register what lives here (see `FORK.md` at the repository root).
 
+pub mod backup;
 pub mod dashboard;

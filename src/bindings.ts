@@ -965,6 +965,28 @@ async getDashboardEvents(since: number | null) : Promise<Result<DashboardEvent[]
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Export the app's data into a new folder inside `destination`.
+ */
+async forkExportData(destination: string) : Promise<Result<ExportResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_export_data", { destination }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replace the app's data with an export, then restart the app.
+ */
+async forkImportData(source: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_import_data", { source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1249,6 +1271,14 @@ duration_ms: number | null; words: number; chars: number; language: string | nul
  * The start of the text; `None` once the entry is deleted from history.
  */
 preview: string | null }
+/**
+ * What an export wrote, for the UI to show.
+ */
+export type ExportResult = { 
+/**
+ * The folder that was created.
+ */
+path: string; files: number; bytes: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**
