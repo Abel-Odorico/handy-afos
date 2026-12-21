@@ -170,6 +170,52 @@ const bundles: Record<string, Record<string, unknown>> = {
         renameHintMemory:
           "Click a name to rename it. Named voices are recognized in the next recordings.",
       },
+      iphone: {
+        title: "iPhone",
+        description:
+          "Record on the iPhone and read the transcriptions there, through iCloud Drive. Audio and text pass through your iCloud only for what you turn on here.",
+        watch: "Transcribe recordings from the iPhone",
+        watchHint:
+          "Audio saved in this folder is transcribed and its voices are separated. The originals stay where they are.",
+        export: "Save transcriptions for the iPhone",
+        exportHint:
+          "Each transcribed recording or file becomes a text file in this folder, with the names of the people in it.",
+        dictations: "Dictations too",
+        dictationsHint:
+          "One file per day with everything you dictated. Leave it off if you dictate passwords or private things.",
+        changeFolder: "Change folder…",
+        pick: {
+          watch_folder: "Choose the folder with the iPhone's recordings",
+          export_folder: "Choose where to save the transcriptions",
+        },
+        problem: {
+          folder_missing:
+            "The folder wasn't found. Check that iCloud Drive is on, or choose the folder again.",
+          no_model:
+            "Choose a transcription model in Models; the recordings wait until then.",
+          no_icloud:
+            "iCloud Drive is off on this Mac. Turn it on in System Settings, or choose a folder.",
+          interrupted: "Interrupted too many times.",
+        },
+        waiting_one: "{{count}} file arriving…",
+        waiting_other: "{{count}} files arriving…",
+        exported_one: "{{count}} transcription in the folder",
+        exported_other: "{{count}} transcriptions in the folder",
+        latest: "Latest files",
+        status: {
+          reading: "Reading",
+          transcribing: "Transcribing",
+          separating: "Separating voices",
+          done: "Done",
+          failed: "Failed",
+          cancelled: "Cancelled",
+        },
+        noVoices: "Voices not separated: {{reason}}",
+        open: "Open",
+        retry: "Try again",
+        howTo:
+          "On the iPhone: in Voice Memos, tap ⋯ > Save to Files and choose the recordings folder above. The Mac needs to be on with Handy open. Turn this on in only one computer.",
+      },
       data: {
         title: "Your data",
         description:
@@ -424,6 +470,52 @@ const bundles: Record<string, Record<string, unknown>> = {
         confirm: "Confirmar",
         renameHintMemory:
           "Clique num nome para renomear. As vozes com nome são reconhecidas nas próximas gravações.",
+      },
+      iphone: {
+        title: "iPhone",
+        description:
+          "Grave no iPhone e leia as transcrições nele, pelo iCloud Drive. Áudio e texto só passam pelo seu iCloud no que você ligar aqui.",
+        watch: "Transcrever gravações do iPhone",
+        watchHint:
+          "O áudio salvo nesta pasta é transcrito e tem as vozes separadas. Os originais ficam onde estão.",
+        export: "Salvar transcrições para o iPhone",
+        exportHint:
+          "Cada gravação ou arquivo transcrito vira um arquivo de texto nesta pasta, com o nome das pessoas.",
+        dictations: "Incluir os ditados",
+        dictationsHint:
+          "Um arquivo por dia com tudo o que você ditou. Deixe desligado se dita senhas ou coisas privadas.",
+        changeFolder: "Trocar pasta…",
+        pick: {
+          watch_folder: "Escolha a pasta com as gravações do iPhone",
+          export_folder: "Escolha onde salvar as transcrições",
+        },
+        problem: {
+          folder_missing:
+            "A pasta não foi encontrada. Veja se o iCloud Drive está ligado ou escolha a pasta de novo.",
+          no_model:
+            "Escolha um modelo de transcrição em Modelos; as gravações esperam até lá.",
+          no_icloud:
+            "O iCloud Drive está desligado neste Mac. Ligue nos Ajustes do Sistema ou escolha uma pasta.",
+          interrupted: "Interrompido vezes demais.",
+        },
+        waiting_one: "{{count}} arquivo chegando…",
+        waiting_other: "{{count}} arquivos chegando…",
+        exported_one: "{{count}} transcrição na pasta",
+        exported_other: "{{count}} transcrições na pasta",
+        latest: "Últimos arquivos",
+        status: {
+          reading: "Lendo",
+          transcribing: "Transcrevendo",
+          separating: "Separando as vozes",
+          done: "Pronto",
+          failed: "Falhou",
+          cancelled: "Cancelado",
+        },
+        noVoices: "Vozes não separadas: {{reason}}",
+        open: "Abrir",
+        retry: "Tentar de novo",
+        howTo:
+          "No iPhone: no Gravador, toque em ⋯ > Salvar em Arquivos e escolha a pasta das gravações, acima. O Mac precisa estar ligado com o Handy aberto. Ligue isto em um computador só.",
       },
       data: {
         title: "Seus dados",

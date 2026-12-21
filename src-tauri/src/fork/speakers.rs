@@ -308,7 +308,16 @@ fn recording_of(app: &AppHandle, entry_id: i64) -> Result<std::path::PathBuf> {
     Ok(path)
 }
 
-fn run(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<SpeakerResult> {
+/// Whether a separation is running.
+pub(super) fn is_busy() -> bool {
+    matches!(RUNNING.try_lock(), Err(std::sync::TryLockError::WouldBlock))
+}
+
+pub(super) fn run(
+    app: &AppHandle,
+    entry_id: i64,
+    num_speakers: Option<i32>,
+) -> Result<SpeakerResult> {
     let _guard = RUNNING
         .try_lock()
         .map_err(|_| anyhow!("Another recording is being separated; try again when it finishes"))?;
@@ -391,6 +400,7 @@ fn separate(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result
         &segments,
         &prints,
     )?;
+    super::iphone::mark_dirty();
     load(&db::path(app)?, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
 }
 
@@ -445,7 +455,7 @@ fn save(
     Ok(())
 }
 
-fn load(db_path: &Path, entry_id: i64) -> Result<Option<SpeakerResult>> {
+pub(super) fn load(db_path: &Path, entry_id: i64) -> Result<Option<SpeakerResult>> {
     let conn = open(db_path)?;
     let run: Option<(i64, i32, i64)> = conn
         .query_row(
@@ -545,6 +555,7 @@ pub fn fork_rename_speaker(
             )?;
             voices::learn(&conn, entry_id, speaker, name)?;
         }
+        super::iphone::mark_dirty();
         Ok(())
     };
     run().map_err(|e| e.to_string())

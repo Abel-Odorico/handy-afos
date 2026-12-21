@@ -82,3 +82,15 @@ jobs:
           path: ${{ runner.temp }}/card.png
           if-no-files-found: ignore
           retention-days: 7
+
+      # Virtual machines may lack a sound output or the permission, so this one
+      # only informs.
+      - name: Try recording the computer's sound
+        working-directory: src-tauri
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          (while true; do afplay /System/Library/Sounds/Submarine.aiff; done) &
+          PLAYER=$!
+          cargo test --lib the_tap_hears -- --ignored --nocapture
+          kill $PLAYER

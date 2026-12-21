@@ -6,6 +6,7 @@ import "../i18n";
 import { openParticipants, openTranscription } from "../shared/navigation";
 import { SPEAKER_COLORS } from "../shared/format";
 import { summarize as summarizePeople, usePeople } from "../shared/usePeople";
+import { IphoneSection } from "../iphone/IphoneSection";
 import { DataTransfer } from "./DataTransfer";
 import { WeekHeatmap } from "./WeekHeatmap";
 import {
@@ -500,6 +501,7 @@ export const DashboardSection: React.FC = () => {
         </>
       )}
 
+      <IphoneSection />
       <DataTransfer />
     </div>
   );
