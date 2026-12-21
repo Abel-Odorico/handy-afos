@@ -16,8 +16,13 @@ pub fn history_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf)> {
     Ok((dir.join("history.db"), dir.join("recordings")))
 }
 
-/// Columns added to `dashboard_events` after its first release.
-const ADDED_EVENT_COLUMNS: &[&str] = &["text", "file_name", "source_name"];
+/// Columns added after a table's first release: (table, column, type).
+const ADDED_COLUMNS: &[(&str, &str, &str)] = &[
+    ("dashboard_events", "text", "TEXT"),
+    ("dashboard_events", "file_name", "TEXT"),
+    ("dashboard_events", "source_name", "TEXT"),
+    ("speaker_names", "recognized", "INTEGER NOT NULL DEFAULT 0"),
+];
 
 pub fn open(path: &Path) -> Result<Connection> {
     let conn = Connection::open(path)?;
@@ -55,17 +60,29 @@ pub fn open(path: &Path) -> Result<Connection> {
             speaker INTEGER NOT NULL,
             name TEXT NOT NULL,
             PRIMARY KEY (entry_id, speaker)
+        );
+        CREATE TABLE IF NOT EXISTS speaker_embeddings (
+            entry_id INTEGER NOT NULL,
+            speaker INTEGER NOT NULL,
+            embedding BLOB NOT NULL,
+            PRIMARY KEY (entry_id, speaker)
+        );
+        CREATE TABLE IF NOT EXISTS voices (
+            name TEXT PRIMARY KEY,
+            embedding BLOB NOT NULL,
+            samples INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
         );",
     )?;
-    for column in ADDED_EVENT_COLUMNS {
+    for (table, column, kind) in ADDED_COLUMNS {
         let exists: bool = conn.query_row(
-            "SELECT COUNT(*) > 0 FROM pragma_table_info('dashboard_events') WHERE name = ?1",
-            [column],
+            "SELECT COUNT(*) > 0 FROM pragma_table_info(?1) WHERE name = ?2",
+            [table, column],
             |r| r.get(0),
         )?;
         if !exists {
             conn.execute(
-                &format!("ALTER TABLE dashboard_events ADD COLUMN {column} TEXT"),
+                &format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"),
                 [],
             )?;
         }

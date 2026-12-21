@@ -7,3 +7,4 @@ pub mod dashboard;
 pub mod db;
 pub mod files;
 pub mod speakers;
+pub mod voices;

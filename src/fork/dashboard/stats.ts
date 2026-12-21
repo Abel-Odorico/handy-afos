@@ -153,3 +153,58 @@ export function formatDuration(ms: number): string {
   if (m > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
   return `${s}s`;
 }
+
+/** Start of the period just before the selected one, for comparisons. */
+export function previousRangeStart(
+  range: RangeKey,
+  now = new Date(),
+): number | null {
+  const days = RANGE_DAYS[range];
+  const start = rangeStart(range, now);
+  if (days === null || start === null) return null;
+  const d = new Date(start * 1000);
+  d.setDate(d.getDate() - days);
+  return Math.floor(d.getTime() / 1000);
+}
+
+/** Relative change, or `null` when there is nothing to compare with. */
+export const change = (current: number, previous: number) =>
+  previous > 0 ? (current - previous) / previous : null;
+
+/** Days in a row with at least one transcription: the current run (ending
+ * today or yesterday) and the longest ever. */
+export function streaks(
+  events: DashboardEvent[],
+  now = new Date(),
+): { current: number; best: number } {
+  const days = new Set(events.map((e) => dayKey(e.timestamp)));
+  const sorted = [...days].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let prev: number | null = null;
+  for (const d of sorted) {
+    const next = prev === null ? null : new Date(prev);
+    next?.setDate(next.getDate() + 1);
+    run = next !== null && next.getTime() === d ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  const cursor = new Date(dayKey(now.getTime() / 1000));
+  if (!days.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 1);
+  let current = 0;
+  while (days.has(cursor.getTime())) {
+    current++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return { current, best };
+}
+
+/** Transcriptions per weekday (0 = Sunday) and hour. */
+export function weekHourGrid(events: DashboardEvent[]): number[][] {
+  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  for (const e of events) {
+    const d = new Date(e.timestamp * 1000);
+    grid[d.getDay()][d.getHours()]++;
+  }
+  return grid;
+}

@@ -7,6 +7,8 @@ import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "../i18n";
 import { useForkEvents } from "../shared/useForkEvents";
 import { openTranscription, useForkSelection } from "../shared/navigation";
+import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
+import { PeopleList } from "./PeopleList";
 import {
   countWords,
   formatClock,
@@ -36,6 +38,8 @@ export const ParticipantsSection: React.FC = () => {
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [focus, setFocus] = useState<number | null>(null);
+  const people = usePeople();
+  const peopleList = useMemo(() => summarize(people), [people]);
 
   const dateTime = useMemo(
     () =>
@@ -110,6 +114,7 @@ export const ParticipantsSection: React.FC = () => {
     if (r.status === "ok") {
       setResult(r.data);
       reload();
+      refreshPeople();
     } else {
       setError(r.error);
     }
@@ -120,7 +125,11 @@ export const ParticipantsSection: React.FC = () => {
     await commands.forkRenameSpeaker(result.entry_id, speaker, name);
     const r = await commands.forkGetSpeakers(result.entry_id);
     if (r.status === "ok") setResult(r.data);
+    refreshPeople();
   };
+
+  const recognized = (speaker: number) =>
+    result?.names.find((n) => n.speaker === speaker)?.recognized ?? false;
 
   const nameOf = (speaker: number) =>
     speakerName(result, speaker, (n) => t("fork.participants.person", { n }));
@@ -169,6 +178,22 @@ export const ParticipantsSection: React.FC = () => {
         <p className="px-4 text-sm text-warning">
           {t("fork.participants.unavailable")}
         </p>
+      )}
+
+      {peopleList.length > 0 && (
+        <SettingsGroup
+          title={t("fork.participants.people")}
+          description={t("fork.participants.peopleHint")}
+        >
+          <PeopleList
+            people={peopleList}
+            titleOf={(id) => {
+              const e = data?.find((d) => d.entry_id === id);
+              return e ? titleOf(e) : `#${id}`;
+            }}
+            onOpen={(id) => selectForParticipants(id)}
+          />
+        </SettingsGroup>
       )}
 
       {separated.length > 0 && (
@@ -340,6 +365,7 @@ export const ParticipantsSection: React.FC = () => {
                       style={{ background: speakerColor(s.speaker) }}
                     />
                     <input
+                      list="fork-known-people"
                       key={`${result.entry_id}-${s.speaker}-${nameOf(s.speaker)}`}
                       defaultValue={nameOf(s.speaker)}
                       onBlur={(e) => {
@@ -355,6 +381,19 @@ export const ParticipantsSection: React.FC = () => {
                       className="flex-1 min-w-0 bg-transparent text-sm font-medium border-b border-transparent hover:border-line focus:border-logo-primary outline-none"
                     />
                   </div>
+                  {recognized(s.speaker) && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="px-1.5 py-0.5 rounded bg-logo-primary/15 text-ink-2">
+                        {t("fork.participants.recognized")}
+                      </span>
+                      <button
+                        className="underline text-ink-2 hover:text-ink cursor-pointer"
+                        onClick={() => rename(s.speaker, nameOf(s.speaker))}
+                      >
+                        {t("fork.participants.confirm")}
+                      </button>
+                    </div>
+                  )}
                   <p className="text-xl font-semibold tabular-nums">
                     {formatDuration(s.ms)}{" "}
                     <span className="text-xs font-normal text-ink-3">
@@ -397,8 +436,13 @@ export const ParticipantsSection: React.FC = () => {
               ))}
             </div>
             <p className="px-4 text-xs text-ink-3">
-              {t("fork.participants.renameHint")}
+              {t("fork.participants.renameHintMemory")}
             </p>
+            <datalist id="fork-known-people">
+              {peopleList.map((p) => (
+                <option key={p.name} value={p.name} />
+              ))}
+            </datalist>
           </div>
 
           <SettingsGroup

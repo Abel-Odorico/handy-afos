@@ -93,3 +93,102 @@ export function formatExport(format: ExportFormat, input: ExportInput): string {
       );
   }
 }
+
+export type BulkFormat = "txt" | "md" | "csv" | "json";
+
+export const BULK_FORMATS: BulkFormat[] = ["csv", "md", "txt", "json"];
+
+export interface BulkItem {
+  title: string;
+  /** Unix seconds. */
+  timestamp: number;
+  kind: string;
+  durationMs: number | null;
+  words: number;
+  language: string | null;
+  /** Named people in it, if its voices were separated. */
+  people: string[];
+  text: string;
+}
+
+const csvCell = (v: string | number | null) => {
+  const s = v === null ? "" : String(v);
+  return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** Many transcriptions in one file, e.g. everything a search found. */
+export function formatBulk(
+  format: BulkFormat,
+  items: BulkItem[],
+  dateLabel: (timestamp: number) => string,
+  wordsLabel: (words: number) => string,
+): string {
+  switch (format) {
+    case "csv": {
+      const header = [
+        "date",
+        "kind",
+        "title",
+        "duration_s",
+        "words",
+        "language",
+        "people",
+        "text",
+      ];
+      const rows = items.map((i) =>
+        [
+          new Date(i.timestamp * 1000).toISOString(),
+          i.kind,
+          i.title,
+          i.durationMs === null ? null : Math.round(i.durationMs / 1000),
+          i.words,
+          i.language,
+          i.people.join(", "),
+          i.text,
+        ]
+          .map(csvCell)
+          .join(","),
+      );
+      // BOM so Excel and Numbers read accents correctly.
+      return "\ufeff" + [header.join(","), ...rows].join("\r\n") + "\r\n";
+    }
+    case "md":
+      return (
+        items
+          .map((i) => {
+            const meta = [
+              dateLabel(i.timestamp),
+              i.durationMs !== null ? formatClock(i.durationMs) : null,
+              wordsLabel(i.words),
+              i.language,
+              i.people.length ? i.people.join(", ") : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return `## ${i.title}\n\n_${meta}_\n\n${i.text}`;
+          })
+          .join("\n\n---\n\n") + "\n"
+      );
+    case "txt":
+      return (
+        items
+          .map((i) => `${dateLabel(i.timestamp)} · ${i.title}\n\n${i.text}`)
+          .join("\n\n----------\n\n") + "\n"
+      );
+    case "json":
+      return JSON.stringify(
+        items.map((i) => ({
+          date: new Date(i.timestamp * 1000).toISOString(),
+          kind: i.kind,
+          title: i.title,
+          duration_ms: i.durationMs,
+          words: i.words,
+          language: i.language,
+          people: i.people,
+          text: i.text,
+        })),
+        null,
+        2,
+      );
+  }
+}

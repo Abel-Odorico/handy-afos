@@ -1046,6 +1046,28 @@ async forkRenameSpeaker(entryId: number, speaker: number, name: string) : Promis
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Every named person across separated recordings, and the remembered voices.
+ */
+async forkPeopleOverview() : Promise<Result<PeopleOverview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_people_overview") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops recognizing `name` in new recordings. Names already given stay.
+ */
+async forkForgetVoice(name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_forget_voice", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1520,6 +1542,23 @@ export type OverlayPosition = "top" | "bottom"
 export type OverlayStyle = "none" | "minimal" | "live"
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
+export type PeopleOverview = { appearances: PersonAppearance[]; 
+/**
+ * Names the fork can recognize in new recordings.
+ */
+remembered: string[] }
+/**
+ * One named person in one separated recording.
+ */
+export type PersonAppearance = { name: string; entry_id: number; 
+/**
+ * Unix seconds of the transcription.
+ */
+timestamp: number; talk_ms: number; turns: number; words: number; 
+/**
+ * Named by voice memory and not yet confirmed by the user.
+ */
+recognized: boolean }
 export type PermissionAccess = "allowed" | "denied" | "unknown"
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
@@ -1615,7 +1654,11 @@ export type ShortcutActivation =
 "hold_or_toggle"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
-export type SpeakerName = { speaker: number; name: string }
+export type SpeakerName = { speaker: number; name: string; 
+/**
+ * Named by voice memory, not yet confirmed by the user.
+ */
+recognized: boolean }
 /**
  * A separated recording.
  */

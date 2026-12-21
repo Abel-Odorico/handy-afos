@@ -15,14 +15,14 @@ Instaladores prontos ficam em
 
 ## O que o fork acrescenta
 
-| Aba               | O que faz                                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Painel**        | Volumes do período (7, 30, 90 dias ou tudo), palavras por dia, uso por horário, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados |
-| **Transcrições**  | Busca em todo o texto (sem diferenciar acentos), filtro por tipo, detalhe com player da gravação, falas clicáveis que pulam o áudio, copiar, exportar em TXT, Markdown, SRT ou JSON       |
-| **Participantes** | Separa as vozes de uma gravação (Pessoa 1, 2...), transcreve cada fala, linha do tempo de quem falou quando, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz            |
+| Aba               | O que faz                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Painel**        | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                           |
+| **Transcrições**  | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
+| **Participantes** | Separa as vozes de uma gravação, transcreve cada fala, linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                |
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
-[Participantes](docs/fork/participantes.png). Plano e situação de cada item em
+[Participantes](docs/fork/participantes.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md).
 
 ## Estrutura do repositório
@@ -53,6 +53,7 @@ handy-abel/
             ├── db.rs               banco próprio dashboard.db
             ├── dashboard.rs        registro de cada transcrição (texto completo)
             ├── speakers.rs         separação de vozes (sherpa-onnx)
+            ├── voices.rs           memória de vozes (reconhecer a mesma pessoa)
             ├── files.rs            salvar exportação, achar a gravação
             └── backup.rs           exportar/importar dados
 ```
@@ -96,6 +97,12 @@ falando.
   quantas vozes há), junta falas seguidas da mesma pessoa, e transcreve cada
   trecho com o modelo escolhido no Handy. Se você começar a ditar, a separação
   pausa.
+- Memória de vozes: ao dar nome a uma voz, o fork guarda a "impressão" dela
+  (a média das impressões de cada gravação em que você confirmou o nome).
+  Numa gravação nova, cada voz parecida o bastante (semelhança ≥ 0,5; numa
+  gravação de teste a mesma pessoa deu 0,91+ e pessoas diferentes até 0,24)
+  já aparece com o nome e a etiqueta "reconhecido pela voz"; **Confirmar**
+  reforça a memória. Em Participantes > Pessoas dá para esquecer uma voz.
 - Só funciona em gravações que o Handy ainda guarda: em Histórico, ajuste a
   retenção de gravações para mantê-las.
 - **Só no Mac.** No Windows as bibliotecas prontas do sherpa-onnx usam outro

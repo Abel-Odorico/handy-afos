@@ -18,12 +18,18 @@ import {
 } from "../shared/format";
 import { Player } from "./Player";
 import {
+  BULK_FORMATS,
   EXPORT_FORMATS,
+  formatBulk,
   formatExport,
+  type BulkFormat,
   type ExportFormat,
 } from "./exportFormats";
+import { summarize, usePeople } from "../shared/usePeople";
 
 type Kind = "all" | "dictation" | "file";
+/** Days back; 0 = any time, 1 = today. */
+const PERIODS = [0, 1, 7, 30, 90];
 const LIST_LIMIT = 200;
 
 /** `text` with every match of `query` (accent-insensitive) wrapped in <mark>. */
@@ -55,6 +61,27 @@ export const TranscriptionsSection: React.FC = () => {
   const { entryId, seekMs, select } = useForkSelection();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
+  const [period, setPeriod] = useState(0);
+  const [language, setLanguage] = useState("");
+  const [person, setPerson] = useState("");
+  const [withVoices, setWithVoices] = useState(false);
+  const [bulkFormat, setBulkFormat] = useState<BulkFormat>("csv");
+  const people = usePeople();
+  const peopleList = useMemo(() => summarize(people), [people]);
+  const peopleByEntry = useMemo(() => {
+    const m = new Map<number, string[]>();
+    for (const a of people?.appearances ?? []) {
+      m.set(a.entry_id, [...(m.get(a.entry_id) ?? []), a.name]);
+    }
+    return m;
+  }, [people]);
+  const languages = useMemo(
+    () =>
+      [...new Set((data ?? []).map((e) => e.language).filter(Boolean))].sort(
+        (a, b) => String(a).localeCompare(String(b)),
+      ) as string[],
+    [data],
+  );
   const [speakers, setSpeakers] = useState<SpeakerResult | null>(null);
   const [position, setPosition] = useState(0);
   const [seek, setSeek] = useState<{ ms: number; nonce: number } | null>(null);
@@ -90,15 +117,40 @@ export const TranscriptionsSection: React.FC = () => {
   const results = useMemo(() => {
     if (!data) return [];
     const q = normalize(query.trim());
+    let since = 0;
+    if (period === 1) since = new Date().setHours(0, 0, 0, 0) / 1000;
+    else if (period > 1) since = Date.now() / 1000 - period * 86400;
     return [...data]
       .reverse()
       .filter(
         (e) =>
           (kind === "all" || e.kind === kind) &&
+          e.timestamp >= since &&
+          (!language || e.language === language) &&
+          (!withVoices || e.has_speakers) &&
+          (!person || (peopleByEntry.get(e.entry_id) ?? []).includes(person)) &&
           (!q ||
-            normalize(`${fullText(e)} ${e.source_name ?? ""}`).includes(q)),
+            normalize(
+              `${fullText(e)} ${e.source_name ?? ""} ${(peopleByEntry.get(e.entry_id) ?? []).join(" ")}`,
+            ).includes(q)),
       );
-  }, [data, query, kind]);
+  }, [data, query, kind, period, language, person, withVoices, peopleByEntry]);
+
+  const filtered =
+    period !== 0 || language !== "" || person !== "" || withVoices;
+  const clearFilters = () => {
+    setPeriod(0);
+    setLanguage("");
+    setPerson("");
+    setWithVoices(false);
+  };
+  const totals = useMemo(
+    () => ({
+      words: results.reduce((a, e) => a + e.words, 0),
+      ms: results.reduce((a, e) => a + (e.duration_ms ?? 0), 0),
+    }),
+    [results],
+  );
 
   const selected =
     data?.find((e) => e.entry_id === entryId) ?? results[0] ?? null;
@@ -189,6 +241,38 @@ export const TranscriptionsSection: React.FC = () => {
     );
   };
 
+  const exportAll = async () => {
+    const path = await save({
+      defaultPath: `handy-transcricoes.${bulkFormat}`,
+      filters: [{ name: bulkFormat.toUpperCase(), extensions: [bulkFormat] }],
+    });
+    if (!path) return;
+    const content = formatBulk(
+      bulkFormat,
+      [...results].reverse().map((e) => ({
+        title: titleOf(e),
+        timestamp: e.timestamp,
+        kind: e.kind,
+        durationMs: e.duration_ms,
+        words: e.words,
+        language: e.language,
+        people: peopleByEntry.get(e.entry_id) ?? [],
+        text: fullText(e),
+      })),
+      (ts) => fullDate.format(ts * 1000),
+      (n) => t("fork.dashboard.stats.avgLengthValue", { value: number(n) }),
+    );
+    const r = await commands.forkWriteTextFile(path, content);
+    setStatus(
+      r.status === "ok"
+        ? t("fork.transcriptions.bulk.done", { count: results.length, path })
+        : r.error,
+    );
+  };
+
+  const selectClass =
+    "text-xs bg-background border border-line rounded-md px-2 py-1";
+
   const hits = query.trim()
     ? lines.filter((l) => normalize(l.text).includes(normalize(query.trim())))
         .length
@@ -229,12 +313,112 @@ export const TranscriptionsSection: React.FC = () => {
         />
       </label>
 
+      <div className="flex flex-wrap items-center gap-2 px-4">
+        <select
+          value={period}
+          onChange={(e) => setPeriod(Number(e.target.value))}
+          className={selectClass}
+          aria-label={t("fork.transcriptions.filters.period")}
+        >
+          {PERIODS.map((d) => (
+            <option key={d} value={d}>
+              {d === 0
+                ? t("fork.transcriptions.filters.anyTime")
+                : d === 1
+                  ? t("fork.transcriptions.filters.today")
+                  : t("fork.transcriptions.filters.days", { count: d })}
+            </option>
+          ))}
+        </select>
+        {languages.length > 1 && (
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className={selectClass}
+            aria-label={t("fork.transcriptions.filters.language")}
+          >
+            <option value="">
+              {t("fork.transcriptions.filters.anyLanguage")}
+            </option>
+            {languages.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        )}
+        {peopleList.length > 0 && (
+          <select
+            value={person}
+            onChange={(e) => setPerson(e.target.value)}
+            className={selectClass}
+            aria-label={t("fork.transcriptions.filters.person")}
+          >
+            <option value="">{t("fork.transcriptions.filters.anyone")}</option>
+            {peopleList.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={withVoices}
+            onChange={(e) => setWithVoices(e.target.checked)}
+          />
+          {t("fork.transcriptions.filters.withVoices")}
+        </label>
+        {filtered && (
+          <button
+            onClick={clearFilters}
+            className="text-xs text-ink-3 underline cursor-pointer"
+          >
+            {t("fork.transcriptions.filters.clear")}
+          </button>
+        )}
+      </div>
+
       {error && <p className="px-4 text-sm text-error">{error}</p>}
 
       <div className="space-y-2">
-        <p className="px-4 text-xs text-ink-3">
-          {t("fork.transcriptions.results", { count: results.length })}
-        </p>
+        <div className="px-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-ink-3">
+            {t("fork.transcriptions.results", { count: results.length })}
+            {results.length > 0 &&
+              ` · ${t("fork.transcriptions.summary", {
+                words: number(totals.words),
+                duration: formatDuration(totals.ms),
+              })}`}
+          </p>
+          {results.length > 0 && (
+            <div
+              className="flex items-center gap-1.5"
+              title={t("fork.transcriptions.bulk.title", {
+                count: results.length,
+              })}
+            >
+              <select
+                value={bulkFormat}
+                onChange={(e) => setBulkFormat(e.target.value as BulkFormat)}
+                className={selectClass}
+                aria-label={t("fork.transcriptions.bulk.title", {
+                  count: results.length,
+                })}
+              >
+                {BULK_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {t(`fork.transcriptions.bulk.formats.${f}`)}
+                  </option>
+                ))}
+              </select>
+              <Button variant="secondary" size="sm" onClick={exportAll}>
+                {t("fork.transcriptions.bulk.action")}
+              </Button>
+            </div>
+          )}
+        </div>
         <div className="bg-background border border-line rounded-lg max-h-72 overflow-y-auto divide-y divide-line">
           {results.length === 0 && (
             <p className="px-4 py-6 text-sm text-ink-3 text-center">
@@ -268,7 +452,10 @@ export const TranscriptionsSection: React.FC = () => {
                     value: number(e.words),
                   })}
                   {e.has_speakers &&
-                    ` · ${t("fork.transcriptions.voicesSeparated")}`}
+                    ` · ${
+                      peopleByEntry.get(e.entry_id)?.join(", ") ??
+                      t("fork.transcriptions.voicesSeparated")
+                    }`}
                 </p>
                 {e.source_name && (
                   <p className="text-sm font-medium truncate">

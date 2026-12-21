@@ -23,6 +23,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 use super::db::{self, history_paths, open};
+use super::voices;
 use crate::managers::transcription::{ChunkControl, TranscriptionManager};
 
 /// Event the UI listens to while a separation runs.
@@ -46,6 +47,8 @@ pub struct SpeakerSegment {
 pub struct SpeakerName {
     pub speaker: i32,
     pub name: String,
+    /// Named by voice memory, not yet confirmed by the user.
+    pub recognized: bool,
 }
 
 /// A separated recording.
@@ -142,6 +145,52 @@ fn diarize(
         .into_iter()
         .map(|s| (s.start, s.end, s.speaker))
         .collect())
+}
+
+/// A voice print for each voice, from up to 30 s of its lines.
+#[cfg(target_os = "macos")]
+fn voice_prints(
+    embedding_model: String,
+    samples: &[f32],
+    lines: &[(i64, i64, i32)],
+) -> Vec<(i32, Vec<f32>)> {
+    use sherpa_onnx::{SpeakerEmbeddingExtractor, SpeakerEmbeddingExtractorConfig};
+    let Some(extractor) = SpeakerEmbeddingExtractor::create(&SpeakerEmbeddingExtractorConfig {
+        model: Some(embedding_model),
+        num_threads: 2,
+        ..Default::default()
+    }) else {
+        return Vec::new();
+    };
+    let voices = lines.iter().map(|l| l.2).max().map_or(0, |m| m + 1);
+    (0..voices)
+        .filter_map(|voice| {
+            let mut audio: Vec<f32> = Vec::new();
+            for &(start, end, _) in lines.iter().filter(|l| l.2 == voice) {
+                let from = (start * 16) as usize;
+                let to = ((end * 16) as usize).min(samples.len());
+                audio.extend_from_slice(&samples[from.min(to)..to]);
+                if audio.len() >= 30 * 16_000 {
+                    break;
+                }
+            }
+            if audio.len() < 16_000 {
+                return None; // under a second: too little to recognize
+            }
+            let stream = extractor.create_stream()?;
+            stream.accept_waveform(16_000, &audio);
+            stream.input_finished();
+            if !extractor.is_ready(&stream) {
+                return None;
+            }
+            extractor.compute(&stream).map(|p| (voice, p))
+        })
+        .collect()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn voice_prints(_: String, _: &[f32], _: &[(i64, i64, i32)]) -> Vec<(i32, Vec<f32>)> {
+    Vec::new()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -272,6 +321,7 @@ fn run(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<Spea
     let total_ms = samples.len() as i64 * 1000 / 16_000;
 
     emit(app, entry_id, "separating", 0);
+    let embedding_model = models.1.clone();
     let raw = diarize(models, &samples, num_speakers, |p| {
         emit(app, entry_id, "separating", p)
     })?;
@@ -280,6 +330,7 @@ fn run(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<Spea
         bail!("No speech was found in the recording");
     }
     info!("Separated entry {entry_id} into {} lines", lines.len());
+    let prints = voice_prints(embedding_model, &samples, &lines);
 
     let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
     tm.set_job_active(true);
@@ -322,7 +373,14 @@ fn run(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<Spea
         .map(|s| s.speaker)
         .max()
         .map_or(0, |m| m + 1);
-    save(&db::path(app)?, entry_id, total_ms, num_speakers, &segments)?;
+    save(
+        &db::path(app)?,
+        entry_id,
+        total_ms,
+        num_speakers,
+        &segments,
+        &prints,
+    )?;
     load(&db::path(app)?, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
 }
 
@@ -332,13 +390,30 @@ fn save(
     duration_ms: i64,
     num_speakers: i32,
     segments: &[SpeakerSegment],
+    prints: &[(i32, Vec<f32>)],
 ) -> Result<()> {
     let mut conn = open(db_path)?;
+    let known = voices::known(&conn)?;
     let tx = conn.transaction()?;
-    tx.execute(
-        "DELETE FROM speaker_segments WHERE entry_id = ?1",
-        [entry_id],
-    )?;
+    // A new run numbers voices afresh, so old names no longer fit.
+    for table in ["speaker_segments", "speaker_names", "speaker_embeddings"] {
+        tx.execute(
+            &format!("DELETE FROM {table} WHERE entry_id = ?1"),
+            [entry_id],
+        )?;
+    }
+    for (speaker, print) in prints {
+        tx.execute(
+            "INSERT INTO speaker_embeddings (entry_id, speaker, embedding) VALUES (?1, ?2, ?3)",
+            params![entry_id, speaker, voices::to_blob(print)],
+        )?;
+    }
+    for (speaker, name) in voices::assign(prints, &known) {
+        tx.execute(
+            "INSERT INTO speaker_names (entry_id, speaker, name, recognized) VALUES (?1, ?2, ?3, 1)",
+            params![entry_id, speaker, name],
+        )?;
+    }
     tx.execute(
         "INSERT OR REPLACE INTO speaker_runs (entry_id, created_at, num_speakers, duration_ms)
          VALUES (?1, ?2, ?3, ?4)",
@@ -387,11 +462,15 @@ fn load(db_path: &Path, entry_id: i64) -> Result<Option<SpeakerResult>> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let names = conn
-        .prepare("SELECT speaker, name FROM speaker_names WHERE entry_id = ?1 ORDER BY speaker")?
+        .prepare(
+            "SELECT speaker, name, recognized FROM speaker_names
+             WHERE entry_id = ?1 ORDER BY speaker",
+        )?
         .query_map([entry_id], |r| {
             Ok(SpeakerName {
                 speaker: r.get(0)?,
                 name: r.get(1)?,
+                recognized: r.get::<_, i64>(2)? != 0,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -430,7 +509,8 @@ pub fn fork_get_speakers(app: AppHandle, entry_id: i64) -> Result<Option<Speaker
         .map_err(|e| e.to_string())
 }
 
-/// Name a voice; an empty name goes back to "Pessoa N".
+/// Name a voice (or confirm a recognized name) and remember its voice print
+/// under that name; an empty name goes back to "Pessoa N".
 #[tauri::command]
 #[specta::specta]
 pub fn fork_rename_speaker(
@@ -449,9 +529,11 @@ pub fn fork_rename_speaker(
             )?;
         } else {
             conn.execute(
-                "INSERT OR REPLACE INTO speaker_names (entry_id, speaker, name) VALUES (?1, ?2, ?3)",
+                "INSERT OR REPLACE INTO speaker_names (entry_id, speaker, name, recognized)
+                 VALUES (?1, ?2, ?3, 0)",
                 params![entry_id, speaker, name],
             )?;
+            voices::learn(&conn, entry_id, speaker, name)?;
         }
         Ok(())
     };
@@ -496,19 +578,54 @@ mod tests {
                 text: "olá".into(),
             },
         ];
-        save(&path, 7, 2000, 2, &segs).unwrap();
+        save(&path, 7, 2000, 2, &segs, &[]).unwrap();
         open(&path)
             .unwrap()
-            .execute("INSERT INTO speaker_names VALUES (7, 1, 'Marina')", [])
+            .execute("INSERT INTO speaker_names VALUES (7, 1, 'Marina', 0)", [])
             .unwrap();
         let r = load(&path, 7).unwrap().unwrap();
         assert_eq!(r.num_speakers, 2);
         assert_eq!(r.segments.len(), 2);
         assert_eq!(r.names[0].name, "Marina");
-        // A second run replaces the lines.
-        save(&path, 7, 2000, 1, &segs[..1]).unwrap();
-        assert_eq!(load(&path, 7).unwrap().unwrap().segments.len(), 1);
+        // A second run replaces the lines, and names that no longer fit.
+        save(&path, 7, 2000, 1, &segs[..1], &[]).unwrap();
+        let r = load(&path, 7).unwrap().unwrap();
+        assert_eq!(r.segments.len(), 1);
+        assert!(r.names.is_empty());
         assert!(load(&path, 8).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_named_voice_is_recognized_in_the_next_recording() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("d.db");
+        let seg = |speaker| SpeakerSegment {
+            start_ms: 0,
+            end_ms: 1000,
+            speaker,
+            text: "oi".into(),
+        };
+        let ana = vec![0.9f32, 0.1, 0.0];
+        let other = vec![0.0f32, 0.2, 0.9];
+        save(&path, 1, 1000, 1, &[seg(0)], &[(0, ana.clone())]).unwrap();
+        let conn = open(&path).unwrap();
+        conn.execute("INSERT INTO speaker_names VALUES (1, 0, 'Ana', 0)", [])
+            .unwrap();
+        voices::learn(&conn, 1, 0, "Ana").unwrap();
+        // Next recording: Ana is now the second voice.
+        save(
+            &path,
+            2,
+            2000,
+            2,
+            &[seg(0), seg(1)],
+            &[(0, other), (1, vec![0.85, 0.15, 0.05])],
+        )
+        .unwrap();
+        let names = load(&path, 2).unwrap().unwrap().names;
+        assert_eq!(names.len(), 1);
+        assert_eq!((names[0].speaker, names[0].recognized), (1, true));
+        assert_eq!(names[0].name, "Ana");
     }
 
     /// Runs the real models: set FORK_DIARIZATION_DIR to a folder with

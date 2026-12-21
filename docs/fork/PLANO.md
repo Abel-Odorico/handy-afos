@@ -5,24 +5,24 @@ de um participante e um painel com volumes, histórico e tempos.
 
 ## Situação
 
-| Item                                                             | Situação                                                        |
-| ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| Painel: números do período, gráficos por dia e por horário       | Pronto                                                          |
-| Painel: ditado x arquivo, idiomas, tabela das recentes           | Pronto                                                          |
-| Painel: clicar numa linha abre a transcrição completa            | Pronto                                                          |
-| Registro próprio com o texto completo (além dos 5 do histórico)  | Pronto                                                          |
-| Exportar e importar dados para outro computador                  | Pronto                                                          |
-| Transcrições: busca em todo o texto, filtro por tipo             | Pronto                                                          |
-| Transcrições: detalhe com player e falas que pulam o áudio       | Pronto (se a gravação ainda existir)                            |
-| Transcrições: copiar, exportar TXT, Markdown, SRT, JSON          | Pronto                                                          |
-| Participantes: separar vozes, transcrever cada fala              | Pronto no Mac                                                   |
-| Participantes: linha do tempo, tempo e % de fala, renomear vozes | Pronto no Mac                                                   |
-| Instaladores Mac (Apple e Intel) e Windows em Releases           | Pronto                                                          |
-| Separação de vozes no Windows                                    | Fora: bibliotecas incompatíveis                                 |
-| Reconhecer a mesma pessoa em gravações diferentes                | Fora: cada gravação começa em Pessoa 1, 2                       |
-| Exportar um período inteiro de uma vez; exportar CSV             | Fora: exporta uma transcrição por vez                           |
-| Filtros por idioma e por pessoa na busca                         | Fora: filtro só por tipo                                        |
-| Atualização automática                                           | Desligada: precisa de repositório público e chave de assinatura |
+| Item                                                                                   | Situação                                                        |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Painel: números do período, gráficos por dia e por horário                             | Pronto                                                          |
+| Painel: comparação com o período anterior, sequência de dias, mapa dia × hora          | Pronto                                                          |
+| Painel: quem mais falou no período                                                     | Pronto                                                          |
+| Painel: ditado x arquivo, idiomas, tabela das recentes que abre a transcrição          | Pronto                                                          |
+| Registro próprio com o texto completo (além dos 5 do histórico)                        | Pronto                                                          |
+| Exportar e importar dados para outro computador                                        | Pronto                                                          |
+| Transcrições: busca em todo o texto; filtros por tipo, período, idioma, pessoa e vozes | Pronto                                                          |
+| Transcrições: exportar tudo o que o filtro achou (CSV, Markdown, TXT, JSON)            | Pronto                                                          |
+| Transcrições: detalhe com player e falas que pulam o áudio                             | Pronto (se a gravação ainda existir)                            |
+| Transcrições: copiar, exportar uma em TXT, Markdown, SRT, JSON                         | Pronto                                                          |
+| Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala         | Pronto no Mac                                                   |
+| Participantes: renomear vozes e reconhecer a mesma pessoa nas próximas gravações       | Pronto no Mac                                                   |
+| Participantes: pessoas com tempo de fala total em todas as gravações                   | Pronto no Mac                                                   |
+| Instaladores Mac (Apple e Intel) e Windows em Releases                                 | Pronto                                                          |
+| Separação de vozes no Windows                                                          | Fora: bibliotecas incompatíveis                                 |
+| Atualização automática                                                                 | Desligada: precisa de repositório público e chave de assinatura |
 
 ## Como o fork se mantém atualizado
 

@@ -3,27 +3,47 @@ import { useTranslation } from "react-i18next";
 import { commands, events, type DashboardEvent } from "@/bindings";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "../i18n";
-import { openTranscription } from "../shared/navigation";
+import { openParticipants, openTranscription } from "../shared/navigation";
+import { SPEAKER_COLORS } from "../shared/format";
+import { summarize as summarizePeople, usePeople } from "../shared/usePeople";
 import { DataTransfer } from "./DataTransfer";
+import { WeekHeatmap } from "./WeekHeatmap";
 import {
+  change,
   formatDuration,
+  previousRangeStart,
+  RANGE_DAYS,
   rangeStart,
+  streaks,
   summarize,
   TYPING_WPM,
+  weekHourGrid,
   type RangeKey,
 } from "./stats";
 
 const RANGES: RangeKey[] = ["7d", "30d", "90d", "all"];
 const RECENT_ROWS = 15;
 
-const StatTile: React.FC<{ label: string; value: string; hint?: string }> = ({
-  label,
-  value,
-  hint,
-}) => (
+const StatTile: React.FC<{
+  label: string;
+  value: string;
+  hint?: string;
+  /** Relative change vs the previous period. */
+  delta?: number | null;
+  deltaHint?: string;
+  sub?: string;
+}> = ({ label, value, hint, delta, deltaHint, sub }) => (
   <div className="bg-background border border-line rounded-lg p-3" title={hint}>
     <p className="text-xs text-ink-3">{label}</p>
     <p className="text-xl font-semibold mt-1 tabular-nums">{value}</p>
+    {delta !== undefined && delta !== null && (
+      <p className="text-[11px] text-ink-2 tabular-nums" title={deltaHint}>
+        <span aria-hidden>{delta > 0 ? "▲" : delta < 0 ? "▼" : "="}</span>{" "}
+        {delta > 0 ? "+" : ""}
+        {Math.round(delta * 100)}%
+      </p>
+    )}
+    {sub && <p className="text-[11px] text-ink-3">{sub}</p>}
   </div>
 );
 
@@ -93,20 +113,44 @@ export const DashboardSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const [range, setRange] = useState<RangeKey>("30d");
-  const [data, setData] = useState<DashboardEvent[] | null>(null);
+  const [all, setAll] = useState<DashboardEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const people = usePeople();
 
   const start = useMemo(() => rangeStart(range), [range]);
+  const prevStart = useMemo(() => previousRangeStart(range), [range]);
+  const data = useMemo(
+    () =>
+      all ? all.filter((e) => start === null || e.timestamp >= start) : null,
+    [all, start],
+  );
+  const previous = useMemo(
+    () =>
+      all && prevStart !== null && start !== null
+        ? summarize(
+            all.filter((e) => e.timestamp >= prevStart && e.timestamp < start),
+            prevStart,
+          )
+        : null,
+    [all, prevStart, start],
+  );
+  const streak = useMemo(() => (all ? streaks(all) : null), [all]);
+  const grid = useMemo(() => (data ? weekHourGrid(data) : null), [data]);
+  const topPeople = useMemo(
+    () => summarizePeople(people, start).slice(0, 6),
+    [people, start],
+  );
 
   const load = useCallback(async () => {
-    const result = await commands.getDashboardEvents(start);
+    // Everything: the period, the one before it, and the streak.
+    const result = await commands.getDashboardEvents(null);
     if (result.status === "ok") {
-      setData(result.data);
+      setAll(result.data);
       setError(null);
     } else {
       setError(result.error);
     }
-  }, [start]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -126,6 +170,13 @@ export const DashboardSection: React.FC = () => {
     () => (data ? summarize(data, start) : null),
     [data, start],
   );
+
+  const deltaHint =
+    RANGE_DAYS[range] !== null
+      ? t("fork.dashboard.vsPrevious", { days: RANGE_DAYS[range] })
+      : undefined;
+  const delta = (pick: (s: NonNullable<typeof previous>) => number) =>
+    summary && previous ? change(pick(summary), pick(previous)) : null;
 
   const number = (n: number, digits = 0) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n);
@@ -183,19 +234,27 @@ export const DashboardSection: React.FC = () => {
             <StatTile
               label={t("fork.dashboard.stats.transcriptions")}
               value={number(summary.count)}
+              delta={delta((s) => s.count)}
+              deltaHint={deltaHint}
             />
             <StatTile
               label={t("fork.dashboard.stats.words")}
               value={number(summary.words)}
+              delta={delta((s) => s.words)}
+              deltaHint={deltaHint}
             />
             <StatTile
               label={t("fork.dashboard.stats.audio")}
               value={formatDuration(summary.audioMs)}
+              delta={delta((s) => s.audioMs)}
+              deltaHint={deltaHint}
             />
             <StatTile
               label={t("fork.dashboard.stats.saved")}
               value={formatDuration(summary.savedMs)}
               hint={t("fork.dashboard.stats.savedHint", { wpm: TYPING_WPM })}
+              delta={delta((s) => s.savedMs)}
+              deltaHint={deltaHint}
             />
             <StatTile
               label={t("fork.dashboard.stats.pace")}
@@ -216,12 +275,27 @@ export const DashboardSection: React.FC = () => {
             <StatTile
               label={t("fork.dashboard.stats.activeDays")}
               value={number(summary.activeDays)}
+              delta={delta((s) => s.activeDays)}
+              deltaHint={deltaHint}
             />
             <StatTile
-              label={t("fork.dashboard.breakdown.postProcessed")}
-              value={number(summary.postProcessed)}
+              label={t("fork.dashboard.streak.title")}
+              value={t("fork.dashboard.streak.value", {
+                count: streak?.current ?? 0,
+              })}
+              sub={t("fork.dashboard.streak.best", {
+                best: t("fork.dashboard.streak.value", {
+                  count: streak?.best ?? 0,
+                }),
+              })}
             />
           </div>
+
+          {deltaHint && previous && previous.count > 0 && (
+            <p className="px-4 -mt-4 text-[11px] text-ink-3">
+              {t("fork.dashboard.deltaNote", { hint: deltaHint })}
+            </p>
+          )}
 
           <SettingsGroup title={t("fork.dashboard.charts.perDay")}>
             <BarChart
@@ -263,6 +337,61 @@ export const DashboardSection: React.FC = () => {
             />
           </SettingsGroup>
 
+          {grid && (
+            <SettingsGroup title={t("fork.dashboard.heatmap.title")}>
+              <WeekHeatmap
+                grid={grid}
+                locale={locale}
+                idleReadout={t("fork.dashboard.heatmap.idle")}
+                tooltip={(day, hour, count) =>
+                  t("fork.dashboard.heatmap.tooltip", { day, hour, count })
+                }
+              />
+            </SettingsGroup>
+          )}
+
+          {topPeople.length > 0 && (
+            <SettingsGroup
+              title={t("fork.dashboard.people.title")}
+              description={t("fork.dashboard.people.hint")}
+            >
+              <div className="px-4 py-3 space-y-2">
+                {topPeople.map((p, i) => (
+                  <button
+                    key={p.name}
+                    onClick={() =>
+                      openParticipants(
+                        [...p.appearances].sort(
+                          (a, b) => b.timestamp - a.timestamp,
+                        )[0].entry_id,
+                      )
+                    }
+                    className="w-full flex items-center gap-3 text-start cursor-pointer group"
+                  >
+                    <span className="w-24 shrink-0 text-sm truncate group-hover:underline">
+                      {p.name}
+                    </span>
+                    <span className="flex-1 h-2 rounded-full bg-line overflow-hidden">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${(p.talkMs / topPeople[0].talkMs) * 100}%`,
+                          background: SPEAKER_COLORS[i % SPEAKER_COLORS.length],
+                        }}
+                      />
+                    </span>
+                    <span className="w-36 shrink-0 text-end text-xs text-ink-2 tabular-nums">
+                      {formatDuration(p.talkMs)} ·{" "}
+                      {t("fork.dashboard.people.recordings", {
+                        count: p.recordings,
+                      })}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </SettingsGroup>
+          )}
+
           <SettingsGroup title={t("fork.dashboard.breakdown.title")}>
             <div className="px-4 py-3 grid grid-cols-2 gap-4 text-sm">
               <div className="space-y-1">
@@ -275,6 +404,12 @@ export const DashboardSection: React.FC = () => {
                 <div className="flex justify-between">
                   <span>{t("fork.dashboard.breakdown.file")}</span>
                   <span className="tabular-nums">{number(summary.files)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>{t("fork.dashboard.breakdown.postProcessed")}</span>
+                  <span className="tabular-nums">
+                    {number(summary.postProcessed)}
+                  </span>
                 </div>
               </div>
               <div className="space-y-1">
@@ -330,7 +465,7 @@ export const DashboardSection: React.FC = () => {
                         {dateTimeFormat.format(e.timestamp * 1000)}
                         {e.kind === "file" && (
                           <span className="ms-1 text-xs text-ink-3">
-                            ({t("fork.dashboard.breakdown.file")})
+                            ({t("fork.transcriptions.kindOne.file")})
                           </span>
                         )}
                       </td>
