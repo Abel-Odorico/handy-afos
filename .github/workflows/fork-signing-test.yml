@@ -1,0 +1,45 @@
+name: "Fork signing test"
+on:
+  push:
+    branches: ["fork-signing-test"]
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - name: Self-signed code signing identity, stable requirement
+        run: |
+          set -x
+          cat > cert.cnf <<'CNF'
+          [req]
+          distinguished_name = dn
+          x509_extensions = ext
+          prompt = no
+          [dn]
+          CN = Handy Abel
+          [ext]
+          basicConstraints = critical,CA:false
+          keyUsage = critical,digitalSignature
+          extendedKeyUsage = critical,codeSigning
+          CNF
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config cert.cnf -keyout key.pem -out cert.pem
+          openssl pkcs12 -export -legacy -inkey key.pem -in cert.pem -name "Handy Abel" -passout pass:testpw -out cert.p12 || openssl pkcs12 -export -inkey key.pem -in cert.pem -name "Handy Abel" -passout pass:testpw -out cert.p12
+          KC=build.keychain
+          security create-keychain -p kc $KC
+          security default-keychain -s $KC
+          security unlock-keychain -p kc $KC
+          security set-keychain-settings -t 3600 -u $KC
+          security import cert.p12 -k $KC -P testpw -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k kc $KC
+          security find-identity -v -p codesigning $KC || true
+          security find-identity -p codesigning $KC || true
+          # sign without trust
+          cp /bin/ls ./a && codesign --force -s "Handy Abel" --keychain $KC ./a && echo SIGN_UNTRUSTED_OK || echo SIGN_UNTRUSTED_FAIL
+          codesign -dr - ./a || true
+          # sign as an app bundle twice (two "builds") and compare requirement
+          for n in 1 2; do
+            mkdir -p App$n.app/Contents/MacOS
+            printf '#!/bin/sh\necho %s\n' $n > App$n.app/Contents/MacOS/app; chmod +x App$n.app/Contents/MacOS/app
+            /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.pais.handy" -c "Add :CFBundleExecutable string app" App$n.app/Contents/Info.plist
+            codesign --force -s "Handy Abel" --keychain $KC App$n.app && codesign -dr - App$n.app
+          done
+          codesign --verify --strict App1.app && echo VERIFY_OK || echo VERIFY_FAIL
