@@ -73,36 +73,34 @@ jobs:
       # a call. First joined muted (only the window's title tells), then with
       # the microphone open on a page with any other title.
       - name: Notice calls in Chrome
-        timeout-minutes: 8
+        timeout-minutes: 5
         run: |
-          brew install --cask blackhole-2ch
-          sudo killall coreaudiod || true
-          sleep 5
-          system_profiler SPAudioDataType
-          sudo sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" \
-            "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version) VALUES ('kTCCServiceMicrophone','com.google.Chrome',0,2,3,1);" || true
-          pgrep -f "bunx vite|vite" >/dev/null || (bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &)
-          sleep 5
-          RUST_LOG=info,handy_app_lib::fork=debug ./src-tauri/target/debug/handy > "$RUNNER_TEMP/calls.log" 2>&1 &
+          pgrep -f vite >/dev/null || (bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &)
+          sleep 3
+          LOG="$RUNNER_TEMP/calls.log"
+          RUST_LOG=info,handy_app_lib::fork=debug ./src-tauri/target/debug/handy > "$LOG" 2>&1 &
           APP=$!
-          sleep 10
+          trap 'grep -a "Using audio\|Call: \|Call card\|Noticing\|panic" "$LOG"; kill $APP $CHROME 2>/dev/null || true' EXIT
+          sleep 12
           join() {
-            open -na "Google Chrome" --args --no-first-run --no-default-browser-check \
-              --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required \
-              --user-data-dir="$RUNNER_TEMP/chrome-$1" "file://$PWD/scripts/fork-fake-meet.html#$2"
-            sleep 25
-            pkill -x "Google Chrome" || true
-            sleep 25
+            echo "Joining: $1"
+            # Not `open`, which hangs here.
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+              --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --use-mock-keychain \
+              --user-data-dir="$RUNNER_TEMP/chrome-$1" "file://$PWD/scripts/fork-fake-meet.html#$1" >/dev/null 2>&1 &
+            CHROME=$!
+            sleep 35
+            kill $CHROME || true
+            sleep 22
           }
-          join muted sound-meet
-          join open sound-mic
-          kill $APP
-          grep -a "Using audio\|Call: \|Call card\|Noticing" "$RUNNER_TEMP/calls.log" || true
-          test "$(grep -ac "Call: Started" "$RUNNER_TEMP/calls.log")" = 2
-          test "$(grep -ac "Call: Ended" "$RUNNER_TEMP/calls.log")" = 2
+          join sound-meet
+          join sound-mic
+          test "$(grep -ac "Call: Started" "$LOG")" = 2
+          test "$(grep -ac "Call: Ended" "$LOG")" = 2
 
       # After the card: these leave macOS' permission question on screen.
       - name: Run the fork's tests
+        if: always()
         working-directory: src-tauri
         run: |
           cargo test --lib fork:: -- --nocapture
@@ -112,11 +110,12 @@ jobs:
         if: always()
         timeout-minutes: 4
         run: |
-          open -na "Google Chrome" --args --no-first-run --no-default-browser-check \
-            --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html"
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+            --use-mock-keychain --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html" >/dev/null 2>&1 &
           sleep 10
           cd src-tauri
           cargo test --lib follows_the_mute -- --ignored --nocapture
+          kill %1 || true
 
       - uses: actions/upload-artifact@v4
         if: always()
