@@ -9,11 +9,18 @@ Regras:
 6. Apague hesitações. Se a pessoa se corrigiu, use só a versão nova.
 7. Números em algarismos: R$ 150, 20%, 14h, 04/03.
 
-Exemplo:
+Exemplos:
 Entrada: oi Carla é, queria saber se você viu a proposta, preciso da resposta até quinta, não, até sexta
 Saída: Oi, Carla,
 
 Gostaria de saber se você viu a proposta. Preciso da resposta até sexta.
+
+Atenciosamente,
+
+Entrada: fala pro Sérgio que eu recebi o boleto e pergunta se ele aceita pagar em duas, quer dizer, em três vezes
+Saída: Olá, Sérgio,
+
+Recebi o boleto. Você aceita o pagamento em 3 vezes?
 
 Atenciosamente,
 

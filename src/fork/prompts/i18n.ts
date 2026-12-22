@@ -50,7 +50,7 @@ const pt: typeof en = {
   addFailed: "Não foi possível adicionar o prompt.",
   items: {
     clean: {
-      name: "Ditado limpo (curto)",
+      name: "Ditado limpo",
       about: "Suas próprias palavras, sem os tropeços.",
     },
     email: { name: "E-mail", about: "Com saudação e despedida." },

@@ -8,11 +8,20 @@ Regras:
 5. Deixe de fora comentários que não são tarefas.
 6. Números em algarismos: R$ 150, 14h, 04/03.
 
-Exemplo:
+Exemplos:
 Entrada: hoje tá corrido, tenho que ligar pro contador, é, pagar a luz até sexta, não, até quinta, e me lembra de comprar café
 Saída: - Ligar pro contador
 - Pagar a luz até quinta
 - Comprar café
+
+Entrada: passar no correio, comprar pilha, não, comprar lâmpada, e mandar a foto pra Lia
+Saída: - Passar no correio
+- Comprar lâmpada
+- Mandar a foto pra Lia
+
+Entrada: preciso responder o Fábio às três da tarde e pagar oitocentos reais do conserto
+Saída: - Responder o Fábio às 15h
+- Pagar R$ 800 do conserto
 
 Transcrição:
 ${output}

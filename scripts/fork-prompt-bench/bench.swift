@@ -1,9 +1,10 @@
 // Compares post-processing prompts on this Mac's Apple Intelligence.
-// candidatos/atual.txt is the user's own prompt; it stays out of git.
 //   swiftc -O bench.swift -o /tmp/bench && /tmp/bench <this folder>
-// "exato" wants the very text of cases.json; "conteúdo" forgives capitals and
-// punctuation. Cases whose id starts with "z-" were written after the prompts
-// were tuned on the others, so they say how well a prompt generalizes.
+// It reads the ready-made prompts of the app and, if you save one here as
+// atual.txt, your own. "exato" wants the very text of cases.json; "conteúdo"
+// forgives capitals and punctuation. The cases whose id starts with "z-" were
+// written after the prompts were tuned, so they say how well one generalizes:
+// tune a prompt on them and you need new ones.
 import Foundation
 import FoundationModels
 
@@ -11,13 +12,11 @@ struct Case: Decodable { let p: String; let id: String; let `in`: String; let ou
 struct Mode { let name: String; var greedy = true; var schema = false; var permissive = true; var tag: String? }
 
 let dir = URL(fileURLWithPath: CommandLine.arguments[1])
+let templates = dir.appendingPathComponent("../../src/fork/prompts/templates")
 func prompt(_ n: String) -> String {
-    // The user's own rules, untouched, with the wider set of examples.
-    if n == "v2-suas-regras" {
-        return prompt("atual").components(separatedBy: "Exemplos:")[0] + "Exemplos:\n\nEntrada:"
-            + prompt("v2-exemplos").components(separatedBy: "Entrada:").dropFirst().joined(separator: "Entrada:")
-    }
-    return try! String(contentsOf: dir.appendingPathComponent("candidatos/\(n).txt"), encoding: .utf8)
+    let own = dir.appendingPathComponent("\(n).txt")
+    let file = FileManager.default.fileExists(atPath: own.path) ? own : templates.appendingPathComponent("\(n).txt")
+    return try! String(contentsOf: file, encoding: .utf8)
         .replacingOccurrences(of: "${output}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
 }
 func loose(_ s: String) -> String {
@@ -44,11 +43,13 @@ func run(_ instructions: String, _ text: String, _ m: Mode) async -> (String, Do
 
 let cases = try JSONDecoder().decode([Case].self, from: Data(contentsOf: dir.appendingPathComponent("cases.json")))
 let clean = cases.filter { $0.p == "limpo" }
-let text = Mode(name: "texto", tag: nil), tagged = Mode(name: "texto+transcript", tag: "transcript")
-let today = Mode(name: "hoje", greedy: false, schema: true, permissive: false, tag: nil)
-let runs: [(String, Mode, Int)] = [
-    ("atual", today, 2), ("atual", tagged, 1), ("v2-regras-exemplos", tagged, 1), ("v3", tagged, 1),
-]
+// How the fork asks, and how upstream Handy does.
+let tagged = Mode(name: "fork", tag: "transcript")
+let today = Mode(name: "handy", greedy: false, schema: true, permissive: false, tag: nil)
+var runs: [(String, Mode, Int)] = [("ditado-limpo", today, 1), ("ditado-limpo", tagged, 1)]
+if FileManager.default.fileExists(atPath: dir.appendingPathComponent("atual.txt").path) {
+    runs += [("atual", today, 2), ("atual", tagged, 1)]
+}
 for (p, m, times) in runs {
     let ins = prompt(p); var exact = 0, content = 0, fresh = 0, freshAll = 0, total = 0, secs = 0.0; var fails: [String] = []
     for _ in 0..<times { for c in clean {
