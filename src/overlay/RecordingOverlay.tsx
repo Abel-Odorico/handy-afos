@@ -16,6 +16,7 @@ import {
   Words,
 } from "@/fork/overlay/animations"; // Fork
 import { readLook, splitWords } from "@/fork/overlay/look"; // Fork
+import { StopButton } from "@/fork/overlay/StopButton"; // Fork
 import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
@@ -336,7 +337,7 @@ const RecordingOverlay: React.FC = () => {
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        <StopButton ready={captureReady} /> {/* Fork: instead of the dot */}
       </div>
       {listeningWords.length > 0 ? (
         <div className="fork-listening">
