@@ -117,7 +117,17 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - O workflow `Main Branch Build` do Handy oficial falha aqui, porque usa os
   certificados do autor. Pode ser desativado.
 
+## Telas
+
+- A janela do app abre com 720 × 600. Confira cada tela nesse tamanho: a aba
+  Transcrições mostrava o detalhe abaixo da lista, fora da vista, e parecia que
+  clicar não fazia nada.
+- O app inteiro tem `select-none`. Texto para ler precisa de `select-text`.
+
 ## Ainda não conferido num Mac de verdade
+
+- Transcrições: a página de leitura só foi testada no Chromium, com dados de
+  exemplo.
 
 - Chamadas: uma chamada real (som, quais apps são reconhecidos) e a leitura do
   botão de mudo, que só foi checada na compilação. Há um teste pronto no

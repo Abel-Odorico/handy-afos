@@ -15,12 +15,12 @@ Instaladores prontos ficam em
 
 ## O que o fork acrescenta
 
-| Aba                 | O que faz                                                                                                                                                                                                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                           |
-| **Transcrições**    | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
-| **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                         |
-| **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                      |
+| Aba                 | O que faz                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                                                                                                                                                                                                                     |
+| **Transcrições**    | Transcrever um arquivo; busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, exportar todos os resultados (CSV, Markdown, TXT, JSON). Cada transcrição abre numa página só dela, que pode ocupar a janela toda, em três etapas: **Texto** (parágrafos, tamanho da letra, busca, player), **Pessoas** (separar as vozes, dar nomes, quanto cada um falou, ler só uma pessoa) e **Resumo**. Copiar, exportar em TXT, Markdown, SRT ou JSON |
+| **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                                                                                                                                                                                   |
+| **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                                                                                                                                                                                                                |
 
 **Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
 começa, propõe transcrever e só grava se você aceitar. Veja
@@ -36,7 +36,7 @@ testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
 Em cima disso, nas abas Painel e Transcrições:
 
 - **Resumo de cada conversa**, com assuntos, decisões e tarefas (Transcrições >
-  detalhe).
+  abrir uma > Resumo).
 - **Resumo da semana**, com os assuntos principais (Painel).
 - **Etiquetas** por cliente ou projeto: na conversa, como filtro, nas
   exportações e como tempo por etiqueta no Painel.
@@ -46,6 +46,7 @@ e as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png) e
 [da semana](docs/fork/resumo-semana.png).
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
+[uma transcrição](docs/fork/transcricao-texto.png), [as pessoas dela](docs/fork/transcricao-pessoas.png),
 [Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md); o que aprendemos e o que falta conferir em
 [docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md).
@@ -64,7 +65,7 @@ handy-afos/
 │   ├── fork/                       tudo da interface do fork
 │   │   ├── i18n.ts                 textos do fork em português e inglês
 │   │   ├── dashboard/              aba Painel + exportar/importar dados
-│   │   ├── transcriptions/         aba Transcrições (lista, player, exportação)
+│   │   ├── transcriptions/         aba Transcrições (lista, leitura, pessoas, exportação)
 │   │   ├── participants/           aba Participantes
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── iphone/                 Painel > iPhone

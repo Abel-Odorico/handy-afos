@@ -2,10 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import { commands } from "@/bindings";
 import { useOsType } from "@/hooks/useOsType";
 import { formatClock } from "../shared/format";
+import { IconButton } from "./IconButton";
+
+const SPEEDS = [1, 1.25, 1.5, 2];
+const SKIP_MS = 10_000;
 
 interface PlayerProps {
   fileName: string | null;
@@ -28,6 +32,7 @@ export const Player: React.FC<PlayerProps> = ({
   const audio = useRef<HTMLAudioElement>(null);
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
   const [position, setPosition] = useState(0);
   const [length, setLength] = useState(durationMs ?? 0);
 
@@ -68,7 +73,7 @@ export const Player: React.FC<PlayerProps> = ({
   if (src === null) {
     return (
       <p className="text-xs text-ink-3 italic">
-        {t("fork.transcriptions.noRecording")}
+        {t("fork.transcriptions.reader.noAudio")}
       </p>
     );
   }
@@ -80,18 +85,28 @@ export const Player: React.FC<PlayerProps> = ({
     else el.pause();
   };
 
-  const seekTo = (e: React.MouseEvent<HTMLDivElement>) => {
+  const goTo = (to: number) => {
     const el = audio.current;
     if (!el || !length) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ms = ((e.clientX - rect.left) / rect.width) * length;
+    const ms = Math.min(length, Math.max(0, to));
     el.currentTime = ms / 1000;
     setPosition(ms);
     onTime(ms);
   };
 
+  const seekTo = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    goTo(((e.clientX - rect.left) / rect.width) * length);
+  };
+
+  const nextSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    setSpeed(next);
+    if (audio.current) audio.current.playbackRate = next;
+  };
+
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2">
       {src && (
         <audio
           ref={audio}
@@ -103,6 +118,7 @@ export const Player: React.FC<PlayerProps> = ({
           onLoadedMetadata={(e) => {
             const d = e.currentTarget.duration;
             if (Number.isFinite(d) && d > 0) setLength(d * 1000);
+            e.currentTarget.playbackRate = speed;
           }}
           onTimeUpdate={(e) => {
             const ms = e.currentTarget.currentTime * 1000;
@@ -123,10 +139,31 @@ export const Player: React.FC<PlayerProps> = ({
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
       </button>
+      <IconButton
+        label={t("fork.transcriptions.reader.back10")}
+        onClick={() => goTo(position - SKIP_MS)}
+        disabled={!src}
+      >
+        <RotateCcw size={16} />
+      </IconButton>
+      <IconButton
+        label={t("fork.transcriptions.reader.forward10")}
+        onClick={() => goTo(position + SKIP_MS)}
+        disabled={!src}
+      >
+        <RotateCw size={16} />
+      </IconButton>
       <div
         className="flex-1 h-2 rounded-full bg-line cursor-pointer relative"
         onClick={seekTo}
         role="slider"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") goTo(position - SKIP_MS);
+          else if (e.key === "ArrowRight") goTo(position + SKIP_MS);
+          else return;
+          e.preventDefault();
+        }}
         aria-valuemin={0}
         aria-valuemax={Math.round(length / 1000)}
         aria-valuenow={Math.round(position / 1000)}
@@ -142,6 +179,14 @@ export const Player: React.FC<PlayerProps> = ({
       <span className="text-xs text-ink-3 tabular-nums whitespace-nowrap">
         {formatClock(position)} / {formatClock(length)}
       </span>
+      <button
+        onClick={nextSpeed}
+        title={t("fork.transcriptions.reader.speed")}
+        aria-label={`${t("fork.transcriptions.reader.speed")}: ${speed}`}
+        className="w-12 h-8 shrink-0 rounded-md text-xs font-medium tabular-nums hover:bg-line cursor-pointer"
+      >
+        {t("fork.transcriptions.reader.speedValue", { speed })}
+      </button>
     </div>
   );
 };

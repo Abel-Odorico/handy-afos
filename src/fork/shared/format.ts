@@ -29,6 +29,21 @@ export const turnsOf = (segments: SpeakerResult["segments"], speaker: number) =>
     (s, i) => s.speaker === speaker && segments[i - 1]?.speaker !== speaker,
   ).length;
 
+/** How much each voice spoke, and everyone's total (never 0). */
+export function voiceStats(result: SpeakerResult | null) {
+  const stats = Array.from({ length: result?.num_speakers ?? 0 }, (_, n) => {
+    const segments = result?.segments ?? [];
+    const mine = segments.filter((s) => s.speaker === n);
+    return {
+      speaker: n,
+      ms: mine.reduce((a, s) => a + (s.end_ms - s.start_ms), 0),
+      words: mine.reduce((a, s) => a + countWords(s.text), 0),
+      turns: turnsOf(segments, n),
+    };
+  });
+  return { stats, spokenMs: stats.reduce((a, s) => a + s.ms, 0) || 1 };
+}
+
 /** Lowercase without accents, for search. */
 export const normalize = (text: string) =>
   text
