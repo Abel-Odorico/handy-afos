@@ -6,6 +6,7 @@ use std::time::Instant;
 use log::info;
 use transcribe_cpp::Transcript;
 
+use super::fork_live::{shown_text, Watch}; // Fork
 use super::{RunSetup, TranscriptionManager};
 use crate::audio_toolkit::chunking::Chunker;
 use crate::engine_supervisor::{CancelMark, EngineError, LoadedInfo};
@@ -54,6 +55,8 @@ pub(super) struct ChunkedDecode<'a> {
     /// The first run that failed or was cancelled; nothing more is decoded
     /// after it.
     failure: Option<EngineError>,
+    /// Fork: shows and keeps a live recording's chunks.
+    pub(super) watch: Option<Watch>,
 }
 
 impl<'a> ChunkedDecode<'a> {
@@ -74,6 +77,7 @@ impl<'a> ChunkedDecode<'a> {
             chunker: Chunker::new(Box::new(move || create_detector(backend, &app_handle))),
             transcripts: Vec::new(),
             failure: None,
+            watch: None,
         }
     }
 
@@ -116,6 +120,36 @@ impl<'a> ChunkedDecode<'a> {
         self.decode(chunks);
     }
 
+    /// Fork: shows the words not in a chunk yet, when it's time to.
+    pub(super) fn preview(&mut self) {
+        let Some(watch) = self.watch.as_mut().filter(|_| self.failure.is_none()) else {
+            return;
+        };
+        let pending = self.chunker.pending();
+        let (tm, mark, model_id) = (self.tm, self.mark, &self.model_id);
+        // Until the first chunk there's no language to preview in, except the
+        // one that audio would pick now; it isn't kept.
+        let setup = &self.setup;
+        let samples = self.chunker.samples();
+        let mut provisional = None;
+        let shown = watch.preview.run(samples, pending, |pcm| {
+            let setup = match setup {
+                ChunkSetup::Ready(setup) => setup,
+                ChunkSetup::Pending(p) => &*provisional.insert(Box::new(tm.setup_for(
+                    &p.info,
+                    &p.settings,
+                    &p.plan,
+                    &pcm,
+                ))),
+            };
+            tm.run_batch(mark, pcm, &setup.run_options, model_id)
+                .map(|transcript| shown_text(tm, setup, &transcript))
+        });
+        if let Some(text) = shown {
+            watch.show_preview(text);
+        }
+    }
+
     /// Decodes what is left. Every chunk's transcript in order and the setup
     /// they ran with, or the run that failed or was cancelled.
     pub(super) fn finish(mut self) -> Result<(Vec<Transcript>, RunSetup), EngineError> {
@@ -150,11 +184,27 @@ impl<'a> ChunkedDecode<'a> {
             let run_options = self.setup.resolve(self.tm, &chunk).run_options.clone();
             let audio_secs = chunk.len() as f64 / 16_000.0;
             let started = Instant::now();
-            match self
-                .tm
-                .run_batch(self.mark, chunk, &run_options, &self.model_id)
-            {
+            let samples = chunk.len();
+            // Fork: a passing failure must not send an hour-long recording
+            // back to the start, so a live chunk gets a second try.
+            let again = self.watch.is_some().then(|| chunk.clone());
+            let run = |chunk| {
+                self.tm
+                    .run_batch(self.mark, chunk, &run_options, &self.model_id)
+            };
+            let decoded = match (run(chunk), again) {
+                (Err(EngineError::Failed(e)), Some(chunk)) => {
+                    info!("Live chunk failed ({}); trying it again", e);
+                    run(chunk)
+                }
+                (decoded, _) => decoded,
+            };
+            match decoded {
                 Ok(transcript) => {
+                    if let (Some(watch), ChunkSetup::Ready(setup)) = (&mut self.watch, &self.setup)
+                    {
+                        watch.chunk(samples, setup, &transcript); // Fork
+                    }
                     self.transcripts.push(transcript);
                     // Real-time factor: audio seconds decoded per second of
                     // wall clock. Floored so a near-instant decode reports a

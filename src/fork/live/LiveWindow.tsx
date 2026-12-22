@@ -1,0 +1,173 @@
+// The small window with the text of the recording under way. Its size is set in
+// Rust (src-tauri/src/fork/live/window.rs).
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { listen } from "@tauri-apps/api/event";
+import { ArrowDown, Check, Copy, Square, X } from "lucide-react";
+import { commands, type LiveState } from "@/bindings";
+import { Button } from "@/components/ui/Button";
+import { useElapsed } from "../calls/useCallState";
+import { formatClock, formatDuration } from "../shared/format";
+
+/** Within this many pixels of the end, the text keeps scrolling by itself. */
+const NEAR_END = 24;
+/** Only worth saying when the text is this far behind the recording. */
+const BEHIND_MS = 90_000;
+
+function useLiveState(): LiveState | null {
+  const [state, setState] = useState<LiveState | null>(null);
+  useEffect(() => {
+    let updated = false;
+    const unlisten = listen<LiveState>("fork-live-state", (e) => {
+      updated = true;
+      setState(e.payload);
+    });
+    // Listen first: an event during the read is newer than its answer.
+    unlisten
+      .then(() => commands.forkLiveState())
+      .then((s) => {
+        if (!updated) setState(s);
+      });
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+  return state;
+}
+
+export const LiveWindow: React.FC = () => {
+  const { t } = useTranslation();
+  const state = useLiveState();
+  const recording = state?.phase === "recording";
+  const elapsed = useElapsed(recording ? state.started_at : null);
+  const [copied, setCopied] = useState(false);
+  const [following, setFollowing] = useState(true);
+  const textRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (el && following) el.scrollTop = el.scrollHeight;
+  }, [state, following]);
+
+  // Each recording starts out following its end.
+  useEffect(() => setFollowing(true), [state?.started_at]);
+
+  if (!state) return null;
+  const { phase, lines, preview } = state;
+  const empty = lines.length === 0 && !preview;
+  const behind = state.recorded_ms - state.done_ms;
+
+  const copy = async () => {
+    if ((await commands.forkLiveCopy()).status !== "ok") return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  const emptyText = () => {
+    if (!state.enabled) return t("fork.live.off");
+    if (phase === "recording") return t("fork.live.waiting");
+    if (phase === "finishing") return t("fork.live.finishing");
+    return t("fork.live.nothing");
+  };
+
+  return (
+    <div className="h-full flex flex-col rounded-xl border border-line bg-background text-ink select-none overflow-hidden">
+      <header
+        data-tauri-drag-region
+        className="flex items-center gap-2 px-3 h-11 shrink-0 border-b border-line cursor-grab"
+      >
+        {recording && (
+          <span className="pointer-events-none w-2.5 h-2.5 rounded-full bg-error animate-pulse shrink-0" />
+        )}
+        <p
+          role="status"
+          className="pointer-events-none flex-1 min-w-0 truncate text-sm font-semibold"
+        >
+          {t(`fork.live.phase.${phase}`)}
+        </p>
+        {recording && (
+          <>
+            <span className="pointer-events-none text-sm tabular-nums text-ink-2">
+              {formatClock(elapsed)}
+            </span>
+            <Button
+              size="sm"
+              className="flex items-center gap-1.5"
+              onClick={() => commands.forkLiveStop()}
+            >
+              <Square size={11} fill="currentColor" aria-hidden />
+              {t("fork.live.stop")}
+            </Button>
+          </>
+        )}
+        <button
+          onClick={() => commands.forkLiveShow(false)}
+          aria-label={t("fork.live.close")}
+          title={t("fork.live.close")}
+          className="p-1 rounded text-ink-3 hover:text-ink hover:bg-line cursor-pointer"
+        >
+          <X size={16} />
+        </button>
+      </header>
+
+      <div className="relative flex-1 min-h-0">
+        <div
+          ref={textRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setFollowing(
+              el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_END,
+            );
+          }}
+          className="h-full overflow-y-auto px-4 py-3 space-y-3 text-[15px] leading-relaxed"
+        >
+          {empty && <p className="text-sm text-ink-3">{emptyText()}</p>}
+          {lines.map((line) => (
+            <p key={line.start_ms} className="select-text cursor-text">
+              <span className="block text-xs tabular-nums text-ink-3 select-none">
+                {formatClock(line.start_ms)}
+              </span>
+              {line.text}
+            </p>
+          ))}
+          {preview && <p className="text-ink-3 italic">{preview}</p>}
+        </div>
+        {!following && (
+          <button
+            onClick={() => setFollowing(true)}
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full border border-line bg-background px-3 py-1 text-xs shadow cursor-pointer hover:bg-line"
+          >
+            <ArrowDown size={12} aria-hidden />
+            {t("fork.live.toEnd")}
+          </button>
+        )}
+      </div>
+
+      <footer className="flex items-center gap-2 px-3 h-11 shrink-0 border-t border-line">
+        <p className="flex-1 min-w-0 truncate text-xs text-ink-3">
+          {phase === "finishing" && !empty
+            ? t("fork.live.left", { time: formatDuration(Math.max(0, behind)) })
+            : recording && !empty && behind > BEHIND_MS
+              ? t("fork.live.behind", { time: formatDuration(behind) })
+              : ""}
+        </p>
+        {!empty && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="flex items-center gap-1.5"
+            onClick={copy}
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+            {t(copied ? "fork.live.copied" : "fork.live.copy")}
+          </Button>
+        )}
+        {phase === "done" && state.entry_id !== null && (
+          <Button size="sm" onClick={() => commands.forkLiveOpenEntry()}>
+            {t("fork.live.open")}
+          </Button>
+        )}
+      </footer>
+    </div>
+  );
+};

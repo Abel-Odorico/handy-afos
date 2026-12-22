@@ -315,6 +315,11 @@ pub fn get_dashboard_events(
 /// dashboard, but drop everything that holds what was said.
 fn forget_text(conn: &rusqlite::Connection, id: i64) -> anyhow::Result<()> {
     conn.execute(
+        "DELETE FROM live_pieces WHERE file_name =
+         (SELECT file_name FROM dashboard_events WHERE entry_id = ?1)",
+        params![id],
+    )?;
+    conn.execute(
         "UPDATE dashboard_events SET preview = NULL, text = NULL WHERE entry_id = ?1",
         params![id],
     )?;

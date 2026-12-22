@@ -562,6 +562,10 @@ fn wants_auto(conn: &Connection, entry_id: i64) -> Result<bool> {
 async fn auto_summarize(app: AppHandle, entry_id: i64) {
     // The dashboard writes the text from the same event; let it finish.
     tokio::time::sleep(Duration::from_secs(2)).await;
+    // Its voices are being separated: that updates the text again.
+    if super::live::is_settling(entry_id) {
+        return;
+    }
     let Ok(db_path) = db::path(&app) else { return };
     match open(&db_path).and_then(|conn| wants_auto(&conn, entry_id)) {
         Ok(true) => {}
