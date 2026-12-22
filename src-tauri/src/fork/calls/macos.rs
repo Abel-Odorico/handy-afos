@@ -8,12 +8,12 @@ use objc2::{rc::Retained, runtime::AnyClass, AnyThread};
 use objc2_core_audio::*;
 use objc2_core_audio_types::{AudioBufferList, AudioStreamBasicDescription, AudioTimeStamp};
 use objc2_core_foundation::CFDictionary;
-use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSObject, NSString};
+use objc2_foundation::{NSArray, NSBundle, NSDictionary, NSNumber, NSObject, NSString};
 use std::ffi::{c_void, CStr};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use super::tracker::AudioUse;
+use super::tracker::{identify, AudioUse};
 
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
 /// Seconds of audio the tap holds while the recorder is busy.
@@ -94,6 +94,25 @@ fn process_objects() -> Result<Vec<AudioObjectID>> {
     }
 }
 
+#[link(name = "proc")]
+unsafe extern "C" {
+    fn proc_pidpath(pid: i32, buffer: *mut c_void, size: u32) -> i32;
+}
+
+/// The bundle id of the app this process runs inside of. Helpers may have an
+/// id that says nothing about their app, or none.
+fn owner(pid: i32) -> Option<String> {
+    // PROC_PIDPATHINFO_MAXSIZE
+    let mut path = [0u8; 4096];
+    // SAFETY: writes at most the given size.
+    let length = unsafe { proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
+    let path = std::str::from_utf8(path.get(..usize::try_from(length).ok()?)?).ok()?;
+    let app = &path[..path.find(".app/")? + ".app".len()];
+    NSBundle::bundleWithPath(&NSString::from_str(app))?
+        .bundleIdentifier()
+        .map(|id| id.to_string())
+}
+
 /// The processes using the microphone or the speakers now, Handy aside.
 pub fn audio_uses() -> Result<Vec<AudioUse>> {
     let me = std::process::id() as i32;
@@ -109,18 +128,23 @@ pub fn audio_uses() -> Result<Vec<AudioUse>> {
             if !input && !output {
                 continue;
             }
-            if get::<i32>(id, kAudioProcessPropertyPID).map_or(true, |pid| pid == me) {
+            let Ok(pid) = get::<i32>(id, kAudioProcessPropertyPID) else {
+                continue;
+            };
+            if pid == me {
                 continue;
             }
-            let Ok(name) = get::<*mut NSString>(id, kAudioProcessPropertyBundleID) else {
-                continue;
-            };
             // CoreAudio hands over a retained CFString, which is an NSString.
-            let Some(name) = Retained::from_raw(name) else {
-                continue;
-            };
+            let mut bundle_id = get::<*mut NSString>(id, kAudioProcessPropertyBundleID)
+                .ok()
+                .and_then(|name| Retained::from_raw(name))
+                .map(|name| name.to_string())
+                .unwrap_or_default();
+            if identify(&bundle_id).is_none() {
+                bundle_id = owner(pid).unwrap_or(bundle_id);
+            }
             uses.push(AudioUse {
-                bundle_id: name.to_string(),
+                bundle_id,
                 input,
                 output,
             });

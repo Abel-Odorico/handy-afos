@@ -144,10 +144,11 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 
 - Transcrições: a página de leitura só foi testada no Chromium, com dados de
   exemplo.
-
-- Chamadas: uma chamada real (som, quais apps são reconhecidos) e a leitura do
-  botão de mudo, que só foi checada na compilação. Há um teste pronto no
-  workflow manual `Fork Mac Check`.
+- Chamadas: uma chamada real, com o som dela na gravação, e apps fora do Chrome.
+  No workflow manual `Fork Mac Check`, com uma página que imita o Meet, o aviso
+  apareceu entrando no mudo e com o microfone aberto, e a leitura do mudo
+  acompanhou o botão. O `open` do macOS trava nesse Mac: abra o Chrome pelo
+  executável.
 - iPhone: iCloud Drive de verdade, transcrição completa a partir da pasta, um
   iPhone de verdade.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.

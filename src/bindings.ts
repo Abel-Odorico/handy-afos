@@ -1103,6 +1103,23 @@ async forkCallOpen() : Promise<void> {
     await TAURI_INVOKE("fork_call_open");
 },
 /**
+ * Show what an offer looks like, where it would show up.
+ */
+async forkCallExample() : Promise<void> {
+    await TAURI_INVOKE("fork_call_example");
+},
+/**
+ * Whether the offer plays a sound.
+ */
+async forkCallSetSound(on: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_sound", { on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Whether to offer when a call starts.
  */
 async forkCallSetEnabled(enabled: boolean) : Promise<Result<null, string>> {
@@ -1726,6 +1743,35 @@ export type AutoUnavailableReason =
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
 export type CallAppInfo = { id: string; name: string }
+/**
+ * One line of "latest calls", so the user can tell a call Handy missed from
+ * an offer they didn't see.
+ */
+export type CallNotice = { 
+/**
+ * Unix milliseconds.
+ */
+at: number; app: string; outcome: CallOutcome }
+/**
+ * What became of a call Handy noticed.
+ */
+export type CallOutcome = 
+/**
+ * The offer is on the screen.
+ */
+"waiting" | "accepted" | "declined" | 
+/**
+ * The call ended without an answer.
+ */
+"unanswered" | 
+/**
+ * Offers are off, or off for this app.
+ */
+"not_asked" | 
+/**
+ * Not an app Handy knows makes calls, so it didn't offer.
+ */
+"unknown_app"
 export type CallPhase = "idle" | 
 /**
  * A call started and the user hasn't answered.
@@ -1748,9 +1794,25 @@ supported: boolean;
  */
 enabled: boolean; 
 /**
+ * Whether the offer plays a sound.
+ */
+sound: boolean; 
+/**
  * Apps never to ask about.
  */
-ignored: CallAppInfo[]; phase: CallPhase; 
+ignored: CallAppInfo[]; 
+/**
+ * The latest calls noticed, newest first.
+ */
+notices: CallNotice[]; phase: CallPhase; 
+/**
+ * The offer went unanswered for a while and is now a small reminder.
+ */
+reminder: boolean; 
+/**
+ * The offer only shows what one looks like.
+ */
+example: boolean; 
 /**
  * The call `phase` is about; `None` when started by hand.
  */

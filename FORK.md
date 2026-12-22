@@ -206,10 +206,22 @@ falando.
 
 - **Detectar:** a cada 2 segundos o fork pergunta ao macOS quais apps estão
   usando o microfone (não precisa de permissão e não ouve nada). Se um app de
-  chamada usa microfone e som juntos por 4 segundos, aparece o aviso no canto
-  da tela. Só microfone pode ser uma mensagem de voz, então espera 45 segundos.
-  A lista de apps está em `calls/tracker.rs`. No navegador não dá para saber o
-  site: qualquer página que use microfone e som conta como chamada.
+  chamada usa microfone e som juntos por 4 segundos, aparece o aviso. Só
+  microfone pode ser uma mensagem de voz, então espera 45 segundos (12 em Zoom,
+  Teams, Webex e FaceTime).
+  - **Entrar no mudo:** o app pode nem abrir o microfone. O título da janela
+    ("Meet - …", "Zoom Meeting", "Reunião … | Microsoft Teams"), lido pela
+    permissão de Acessibilidade, com som tocando também conta como chamada.
+  - A lista de apps e de títulos está em `calls/tracker.rs`. No navegador,
+    qualquer página que use microfone e som conta como chamada.
+- **Aviso:** no canto superior direito da tela em que está o mouse, com um som
+  curto (dá para desligar). Depois de 1 minuto sem resposta encolhe para um
+  lembrete, que fica até você responder ou a chamada acabar. Nunca grava
+  sozinho.
+- **Conferir:** em Participantes > Chamadas, **Ver um exemplo** mostra o aviso, e
+  **Últimas chamadas percebidas** diz o que houve com cada uma: sem resposta,
+  recusada, ou feita num app que o Handy não conhece. O log (`handy.log`) tem as
+  linhas `Using audio` e `Call:`, com o que o macOS informou.
 - **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
   Participantes). Grava o microfone escolhido no Handy e tudo o que o Mac toca,
   inclusive música e notificações. O aviso fica na tela enquanto grava.
@@ -226,7 +238,9 @@ falando.
     aviso liga; aí o mudo do app não é respeitado.
   - **Gravar agora**, sem chamada: não há mudo para seguir, então grava a sua voz.
 - **Parar:** pelo botão, ou sozinho 15 segundos depois que o app solta o
-  microfone. A gravação entra no Histórico como arquivo, fica até você apagar
+  microfone. Se o app solta o microfone porque você está no mudo, a gravação
+  segue enquanto a janela da chamada estiver à vista e com som; em outra aba,
+  por até 5 minutos. A gravação entra no Histórico como arquivo, fica até você apagar
   (~115 MB por hora) e é separada por voz. Se o Handy fechar no meio, o que foi
   gravado é recuperado na próxima vez que abrir.
 - **Requisitos:** macOS 14.2 ou mais novo. Na primeira gravação o macOS pede a
