@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
@@ -30,38 +29,3 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <RecordingOverlay />
   </React.StrictMode>,
 );
-
-// TEMPTEST
-{
-  let frames = 0;
-  const tick = () => {
-    frames++;
-    requestAnimationFrame(tick);
-  };
-  tick();
-  setInterval(() => {
-    const bars = [...document.querySelectorAll<HTMLElement>(".swave i")]
-      .map((e) => Math.round(e.getBoundingClientRect().height))
-      .join(",");
-    const anims = document
-      .getAnimations()
-      .map(
-        (a) =>
-          `${(a as CSSAnimation).animationName ?? "tr"}:${a.playState}:${Math.round(Number(a.currentTime))}`,
-      )
-      .slice(0, 3)
-      .join(" ");
-    const spin = document.querySelector(".sspinner");
-    const text = `${document.visibilityState} frames=${frames} class=${document.querySelector(".swave")?.className ?? "-"} bars=${bars} spin=${spin ? getComputedStyle(spin).transform : "-"} anims=${anims} reduced=${matchMedia("(prefers-reduced-motion: reduce)").matches}`;
-    frames = 0;
-    void invoke("fork_tmp_probe", { text });
-  }, 500);
-  void listen("tmp-drag", async () => {
-    await invoke("fork_overlay_drag_start");
-    for (let i = 0; i < 60; i++) {
-      await invoke("fork_overlay_drag_move");
-      await new Promise((r) => setTimeout(r, 16));
-    }
-    await invoke("fork_overlay_drag_end");
-  });
-}

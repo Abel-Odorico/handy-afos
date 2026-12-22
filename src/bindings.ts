@@ -1306,6 +1306,23 @@ async forkSummarizeWeek(week: string, start: number, end: number) : Promise<Resu
 }
 },
 /**
+ * The prompts or the choice changed in the settings: refresh the tray.
+ */
+async forkPromptsChanged() : Promise<void> {
+    await TAURI_INVOKE("fork_prompts_changed");
+},
+/**
+ * Run the selected prompt on `text`, exactly as a dictation would.
+ */
+async forkTryPrompt(text: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_try_prompt", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Every tag, and which conversations carry them.
  */
 async forkTags() : Promise<Result<TagsOverview, string>> {

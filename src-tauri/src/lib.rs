@@ -225,44 +225,6 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     fork::dashboard::init(app_handle); // Fork: Dashboard usage log
     fork::calls::init(app_handle); // Fork: call detection
     fork::iphone::init(app_handle); // Fork: iPhone folders
-    {
-        // TEMPTEST
-        let h = app_handle.clone();
-        std::thread::spawn(move || {
-            let nap = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
-            let h2 = h.clone();
-            std::thread::spawn(move || {
-                let mut n = 0u32;
-                loop {
-                    std::thread::sleep(std::time::Duration::from_millis(50));
-                    n += 1;
-                    let l: Vec<f32> = (0..16)
-                        .map(|i| ((n * 7 + i * 5) % 11) as f32 / 11.0)
-                        .collect();
-                    overlay::emit_levels(&h2, &l);
-                }
-            });
-            nap(8000);
-            for round in 0..4 {
-                eprintln!("PROBE == round {round} recording");
-                overlay::show_recording_overlay(&h);
-                overlay::emit_recording_ready(&h);
-                nap(2500);
-                if round == 1 || round == 3 {
-                    eprintln!("PROBE == drag");
-                    let _ = h.emit_to("recording_overlay", "tmp-drag", ());
-                    nap(3000);
-                }
-                eprintln!("PROBE == transcribing");
-                overlay::show_transcribing_overlay(&h);
-                nap(2500);
-                eprintln!("PROBE == hide");
-                overlay::hide_recording_overlay(&h);
-                nap(1500);
-            }
-            eprintln!("PROBE == end");
-        });
-    }
     fork::summaries::init(app_handle); // Fork: automatic summaries
 
     // Note: Shortcuts are NOT initialized here.
@@ -403,6 +365,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 log::info!("Language switched to {} via tray.", language);
                 tray::rebuild_tray_menu(app);
             }
+            // Fork: post-processing prompt submenu
+            id if id.starts_with(fork::prompts::MENU_ID) => fork::prompts::picked(app, id),
             _ => {}
         })
         .build(app_handle)
@@ -876,7 +840,6 @@ pub fn run(cli_args: CliArgs) {
             fork::iphone::fork_iphone_status,      // Fork: iPhone folders
             fork::iphone::fork_iphone_configure,   // Fork: iPhone folders
             fork::iphone::fork_iphone_retry,       // Fork: iPhone folders
-            fork::overlay_drag::fork_tmp_probe,
             fork::overlay_drag::fork_overlay_edge, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_drag_start, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_drag_move, // Fork: overlay drag
@@ -892,6 +855,8 @@ pub fn run(cli_args: CliArgs) {
             fork::summaries::fork_delete_summary,  // Fork: summaries
             fork::summaries::fork_get_week,        // Fork: summaries
             fork::summaries::fork_summarize_week,  // Fork: summaries
+            fork::prompts::fork_prompts_changed,   // Fork: prompts
+            fork::prompts::fork_try_prompt,        // Fork: prompts
             fork::tags::fork_tags,                 // Fork: tags
             fork::tags::fork_tag_entry,            // Fork: tags
             fork::tags::fork_untag_entry,          // Fork: tags
