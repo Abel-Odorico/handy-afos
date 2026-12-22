@@ -249,8 +249,21 @@ Em **Avançado > Animação da Gravação** há seis opções: Barras (a origina
 Onda, Espectro, Esfera, Pontos e Brilho. Cada uma tem um movimento para quando o
 Handy escuta, que segue o volume da voz, e outro para quando processa. A escolha
 vale a partir da próxima gravação e fica só neste computador. Para criar outra,
-acrescente o nome em `ANIMATIONS` (`src/fork/overlay/animations.tsx`), os dois
-desenhos e o texto em `src/fork/i18n.ts`.
+acrescente o nome em `ANIMATIONS` (`src/fork/overlay/look.ts`), os dois desenhos
+em `animations.tsx` e o texto em `src/fork/i18n.ts`.
+
+**Cores da Animação** tem o Rosa e três combinações de duas cores: Oceano, Pôr
+do sol e Aurora. Cada uma tem um par para o tema claro e outro para o escuro, em
+`src/fork/overlay/colors.css`. No tema claro o rosa do Handy original tinha
+contraste de 1,8 para 1 com o fundo da barra e quase sumia; aqui ele é mais
+forte (3,5 para 1).
+
+**Palavras da Barra** troca o texto da barra. "Enquanto escuta" aparece ao lado
+da animação; "Enquanto processa" entra no lugar de "Transcrevendo...". Várias
+palavras separadas por vírgula se revezam a cada 2 segundos, e as longas são
+cortadas com reticências. Em branco, fica como no Handy original. O aviso de
+modelo carregando sempre aparece. Isso não mexe nas palavras personalizadas da
+transcrição.
 
 ## Prompts do pós-processamento
 

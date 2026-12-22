@@ -1,26 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import type { OverlayAnimation } from "./look";
 import "./animations.css";
-
-/** Looks of the recording overlay. `bars` is upstream's own. */
-export const ANIMATIONS = [
-  "bars",
-  "wave",
-  "spectrum",
-  "orb",
-  "dots",
-  "glow",
-] as const;
-export type OverlayAnimation = (typeof ANIMATIONS)[number];
-
-const KEY = "fork-overlay-animation";
-
-// localStorage is shared with the overlay's webview, like the theme.
-export const readAnimation = (): OverlayAnimation => {
-  const saved = localStorage.getItem(KEY);
-  return ANIMATIONS.find((a) => a === saved) ?? "bars";
-};
-export const saveAnimation = (animation: OverlayAnimation) =>
-  localStorage.setItem(KEY, animation);
+import "./colors.css";
 
 /** Two periods of a sine, so that moving it by one loops without a seam. */
 const sine = (width: number, middle: number, height: number) => {
@@ -32,6 +13,10 @@ const sine = (width: number, middle: number, height: number) => {
   }
   return path;
 };
+
+/** A step between the two colors. Without color-mix(), the CSS uses the first. */
+const blend = (i: number, count: number) =>
+  `color-mix(in srgb, var(--fb) ${Math.round((i / (count - 1)) * 100)}%, var(--fa))`;
 
 const SPECTRUM_BARS = 21;
 
@@ -61,7 +46,13 @@ export const ListeningAnimation: React.FC<ListeningProps> = ({
       return (
         <div className={className}>
           {heard.map((v, i) => (
-            <i key={i} style={{ height: ready ? 3 + v * 15 : 6 }} />
+            <i
+              key={i}
+              style={{
+                height: ready ? 3 + v * 15 : 6,
+                background: blend(i, heard.length),
+              }}
+            />
           ))}
         </div>
       );
@@ -87,7 +78,12 @@ export const ListeningAnimation: React.FC<ListeningProps> = ({
             const high = heard[Math.ceil(at)] ?? 0;
             const v = low + (high - low) * (at % 1);
             const height = ready ? 2 + v * (1 - distance * 0.5) * 18 : 2;
-            return <i key={i} style={{ height }} />;
+            return (
+              <i
+                key={i}
+                style={{ height, background: blend(i, SPECTRUM_BARS) }}
+              />
+            );
           })}
         </div>
       );
@@ -106,6 +102,7 @@ export const ListeningAnimation: React.FC<ListeningProps> = ({
             <i
               key={i}
               style={{
+                background: blend(i, 5),
                 transform: `scale(${ready ? 0.55 + (heard[Math.abs(i - 2) * 2] ?? 0) * 1.25 : 0.55})`,
               }}
             />
@@ -138,3 +135,28 @@ export const WorkingAnimation: React.FC<{ animation: OverlayAnimation }> = ({
     )}
   </span>
 );
+
+const WORD_MS = 2200;
+
+/** Shows each word for a moment, over and over. All of them take up room, so
+    nothing beside them moves when they change. */
+export const Words: React.FC<{ words: string[] }> = ({ words }) => {
+  const [turn, setTurn] = useState(0);
+  const several = words.length > 1;
+
+  useEffect(() => {
+    if (!several) return;
+    const timer = setInterval(() => setTurn((n) => n + 1), WORD_MS);
+    return () => clearInterval(timer);
+  }, [several]);
+
+  return (
+    <span className="fork-words">
+      {words.map((word, i) => (
+        <span key={i} className={i === turn % words.length ? "now" : ""}>
+          {word}
+        </span>
+      ))}
+    </span>
+  );
+};
