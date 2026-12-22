@@ -11,7 +11,7 @@ import { useCallState, useElapsed, useStartCall } from "./useCallState";
 
 /** Call detection in the Participants tab: on or off, and by hand. */
 export const CallsPanel: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const state = useCallState();
   const start = useStartCall();
   const elapsed = useElapsed(state?.started_at ?? null);
@@ -45,6 +45,26 @@ export const CallsPanel: React.FC = () => {
             description={t("fork.calls.askHint")}
             grouped
           />
+          {state.enabled && (
+            <ToggleSwitch
+              checked={state.sound}
+              onChange={(on) => run(commands.forkCallSetSound(on))}
+              label={t("fork.calls.sound")}
+              description={t("fork.calls.soundHint")}
+              grouped
+            />
+          )}
+          <div className="px-4 py-3 flex items-center gap-3">
+            <p className="flex-1 text-sm">{t("fork.calls.exampleHint")}</p>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!["idle", "done", "failed"].includes(state.phase)}
+              onClick={() => commands.forkCallExample()}
+            >
+              {t("fork.calls.example")}
+            </Button>
+          </div>
           <div className="px-4 py-3 space-y-2">
             <div className="flex items-center gap-3">
               <p className="flex-1 text-sm">
@@ -80,6 +100,29 @@ export const CallsPanel: React.FC = () => {
             </p>
             {error && <p className="text-xs text-error">{error}</p>}
           </div>
+          {state.notices.length > 0 && (
+            <div className="px-4 py-3 space-y-1">
+              <p className="text-sm">{t("fork.calls.latest")}</p>
+              <ul className="text-xs text-ink-3 space-y-0.5">
+                {state.notices.map((n) => (
+                  <li key={`${n.at}-${n.app}`} className="flex gap-2">
+                    <span className="tabular-nums shrink-0">
+                      {new Date(n.at).toLocaleString(i18n.language, {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    <span className="min-w-0 truncate text-ink-2">{n.app}</span>
+                    <span className="flex-1 min-w-0">
+                      {t(`fork.calls.outcome.${n.outcome}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {state.ignored.length > 0 && (
             <div className="px-4 py-3 flex flex-wrap items-center gap-2 text-sm">
               {t("fork.calls.ignored")}
