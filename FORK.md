@@ -15,16 +15,19 @@ Instaladores prontos ficam em
 
 ## O que o fork acrescenta
 
-| Aba                 | O que faz                                                                                                                                                                                                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                           |
-| **Transcrições**    | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
-| **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                         |
-| **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                      |
+| Aba                 | O que faz                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                                                                                                                                                                                                                     |
+| **Transcrições**    | Transcrever um arquivo; busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, exportar todos os resultados (CSV, Markdown, TXT, JSON). Cada transcrição abre numa página só dela, que pode ocupar a janela toda, em três etapas: **Texto** (parágrafos, tamanho da letra, busca, player), **Pessoas** (separar as vozes, dar nomes, quanto cada um falou, ler só uma pessoa) e **Resumo**. Copiar, exportar em TXT, Markdown, SRT ou JSON |
+| **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                                                                                                                                                                                   |
+| **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                                                                                                                                                                                                                |
 
 **Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
+
+**Backup diário e sincronia entre computadores**, no Painel: veja
+[Backup e sincronia](#backup-e-sincronia).
 
 **Barra de gravação móvel**: arraste a barrinha que aparece ao gravar para onde
 quiser. Veja [Mover a barra de gravação](#mover-a-barra-de-gravação).
@@ -36,7 +39,7 @@ testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
 Em cima disso, nas abas Painel e Transcrições:
 
 - **Resumo de cada conversa**, com assuntos, decisões e tarefas (Transcrições >
-  detalhe).
+  abrir uma > Resumo).
 - **Resumo da semana**, com os assuntos principais (Painel).
 - **Etiquetas** por cliente ou projeto: na conversa, como filtro, nas
   exportações e como tempo por etiqueta no Painel.
@@ -46,6 +49,7 @@ e as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png) e
 [da semana](docs/fork/resumo-semana.png).
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
+[uma transcrição](docs/fork/transcricao-texto.png), [as pessoas dela](docs/fork/transcricao-pessoas.png),
 [Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md); o que aprendemos e o que falta conferir em
 [docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md).
@@ -64,12 +68,13 @@ handy-afos/
 │   ├── fork/                       tudo da interface do fork
 │   │   ├── i18n.ts                 textos do fork em português e inglês
 │   │   ├── dashboard/              aba Painel + exportar/importar dados
-│   │   ├── transcriptions/         aba Transcrições (lista, player, exportação)
+│   │   ├── transcriptions/         aba Transcrições (lista, leitura, pessoas, exportação)
 │   │   ├── participants/           aba Participantes
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── iphone/                 Painel > iPhone
 │   │   ├── overlay/                barra de gravação: arrastar e animações
 │   │   ├── prompts/                prompts prontos e campo de teste
+│   │   ├── sync/                   Painel > Backup e sincronia
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
@@ -97,14 +102,15 @@ handy-afos/
             ├── overlay_drag.rs     posição da barra de gravação
             ├── prompts.rs          prompts no ícone do Handy e campo de teste
             ├── files.rs            salvar exportação, achar a gravação
-            └── backup.rs           exportar/importar dados
+            ├── sync/               sincronia: o que muda (items.rs), pasta (folder.rs)
+            └── backup.rs           exportar/importar dados e backup diário
 ```
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
 - `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
   `fork::calls::init(...)`, `fork::iphone::init(...)`,
-  `fork::summaries::init(...)` e os comandos `fork::...` na lista de comandos.
+  `fork::summaries::init(...)`, `fork::sync::init(...)` e os comandos `fork::...` na lista de comandos.
 - `src-tauri/src/main.rs`: abre o processo que separa vozes.
 - `src-tauri/src/engine_supervisor/`, `src-tauri/src/catalog/mod.rs` e
   `src-tauri/src/managers/` (`model.rs`, `transcription.rs`,
@@ -141,7 +147,8 @@ de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 
 Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
 do app e nunca vão para o git. O texto de uma conversa só sai do computador se
-você escolher um serviço externo para os resumos e autorizar o envio, ou se usar
+você ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
+escolher), se escolher um serviço externo para os resumos e autorizar o envio, ou se usar
 o pós-processamento do Handy com um serviço externo.
 
 ## Como o Painel conta
@@ -239,6 +246,53 @@ falando.
 - O workflow **Fork Mac Check** compila e testa esta parte num Mac do GitHub.
   Roda só à mão, para não gastar minutos do GitHub.
 
+## Backup e sincronia
+
+Fica em **Painel > Backup e sincronia**. São duas chaves, desligadas de fábrica
+e separadas em cada computador.
+
+**Backup diário.** Uma vez por dia o Handy salva uma pasta `Handy-backup-<data>`
+com transcrições, pessoas, etiquetas, resumos e configurações. Guarda os 7
+últimos e mais um por semana das 4 semanas anteriores. Cada cópia é conferida
+antes de valer. Ficam de fora as gravações, que são grandes, e as chaves de API.
+Para voltar a um backup, use **Importar dados…** e escolha a pasta: as gravações
+e as chaves que estão no computador continuam lá.
+
+**Sincronia.** O que você transcreve em um computador aparece no outro: texto,
+falas, nomes das pessoas, vozes conhecidas, etiquetas e resumos. Palavras
+personalizadas e prompts novos também passam, mas um que já existe nunca é
+trocado nem removido.
+
+- **Pasta:** a mesma nos dois. Com a mesma conta do iCloud, use a sugerida
+  (iCloud Drive > Handy > Sincronia). Com contas diferentes, qualquer pasta que os
+  dois enxerguem: uma pasta compartilhada do iCloud, Google Drive, Dropbox.
+- **Só receber:** o computador recebe, mas não envia as próprias conversas. Serve
+  para um computador do trabalho cujas conversas não podem sair dele.
+- **Gravações:** a chave **Incluir as gravações** copia o áudio de arquivos e
+  chamadas. Vem desligada porque uma hora de chamada ocupa uns 115 MB. O áudio dos
+  ditados não vai, porque o Handy apaga os antigos.
+- **Apagar:** apagar uma conversa (botão **Apagar** na transcrição, ou no
+  Histórico) apaga nos outros também. O texto sai dos arquivos de sincronia de cada
+  computador cerca de um dia depois, com o Handy aberto, e dos backups quando eles
+  vencem.
+- **Conversas recebidas** aparecem no Painel, em Transcrições e em Participantes,
+  mas não no Histórico, que é só deste computador.
+- Os computadores não precisam estar ligados ao mesmo tempo. O Handy confere a
+  pasta a cada 10 segundos.
+- **Importar dados desliga a sincronia.** Senão, uma conversa que você quis
+  recuperar seria apagada de novo.
+- Os arquivos da pasta não têm criptografia própria: quem abre a pasta lê os
+  textos.
+
+**Por que não perde conversas.** Cada computador só escreve na própria subpasta e
+nunca muda um arquivo pronto, então a nuvem não tem o que misturar. Cada mudança
+(um nome, uma etiqueta, um resumo) viaja separada. Se os dois mudarem a mesma
+coisa, vale a última. Só o que você apagou de propósito é apagado: um banco
+perdido ou antigo não apaga nada nos outros. Se a pasta for esvaziada, ela é
+preenchida de novo.
+
+Tela: [backup e sincronia](docs/fork/sincronia.png).
+
 ## Usar com o iPhone
 
 Fica em **Painel > iPhone**. São duas chaves, desligadas de fábrica:
@@ -265,7 +319,7 @@ Regras que vale saber:
 
 ## Mover a barra de gravação
 
-- **Arraste** a barra por qualquer parte dela, menos o X. A posição fica salva.
+- **Arraste** a barra por qualquer parte dela, menos os botões. A posição fica salva.
 - **Duplo clique** nela, ou escolher de novo Topo ou Base nas configurações,
   devolve a barra ao lugar padrão.
 - Com mais de uma tela, a barra continua aparecendo na tela em que está o
@@ -275,6 +329,13 @@ Regras que vale saber:
 - No Linux com Wayland o sistema não deixa escolher a posição, então não há
   arrasto.
 - A posição fica em `overlay_position.json`, fora da exportação de dados.
+
+## Parar pela barra de gravação
+
+O botão redondo e colorido, à esquerda da barra, para a gravação e segue para a
+transcrição, como o atalho. Vale para qualquer gravação de ditado, também a que
+começou com pós-processamento. O **X**, à direita, continua **descartando** a
+gravação. O botão fica cinza até o microfone começar a captar.
 
 ## Animação da barra de gravação
 
@@ -311,7 +372,23 @@ Em **Pós-Processamento**, abaixo do editor de prompts do Handy:
 - **Troca rápida**: ícone do Handy > **Prompt**, sem abrir as configurações.
   Aparece com o pós-processamento ligado e pelo menos dois prompts.
 
-Tela: [prompts](docs/fork/prompts.png).
+Telas: [prompts](docs/fork/prompts.png), [as duas etapas](docs/fork/etapas.png).
+
+**Transcrever ou pós-processar.** O topo da tela explica as duas etapas e mostra
+o atalho de cada uma. Na barra de gravação, a segunda etapa aparece como
+"Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Handy
+não passam pelo pós-processamento.
+
+**Textos longos** (`src-tauri/src/fork/long_text.rs`):
+
+- O tempo máximo é de 1 minuto a cada 3.000 caracteres (uns 3 minutos e meio de
+  fala), até 4 minutos.
+- Com um modelo neste computador, um texto que falha inteiro é refeito em partes,
+  cortadas no fim das frases. Se uma parte falha, sai o texto original. Um prompt
+  de e-mail ou ata pode então repetir a saudação ou os títulos em cada parte.
+- Com um modelo neste computador, acima de 12.000 caracteres (uns 15 minutos) o
+  texto sai na hora, como foi transcrito, com um aviso que indica o Resumo.
+- Com um serviço na internet não há limite de tamanho, só o de tempo.
 
 **Apple Intelligence.** O Handy oficial pede a resposta dentro de um campo
 estruturado. O fork pede texto simples, põe o ditado entre marcas e usa sempre a
@@ -442,6 +519,9 @@ depende dos certificados do autor original; pode ser desativado em
 Actions > Main Branch Build > Disable workflow.
 
 ## Levar o Handy para outro computador
+
+Para usar os dois ao mesmo tempo, prefira a [sincronia](#backup-e-sincronia).
+Para mudar de computador de uma vez, com gravações e configurações:
 
 1. Instale o Handy deste fork no outro computador (página **Releases**).
 2. No computador atual: **Painel > Seus dados > Exportar dados…**. Isso cria

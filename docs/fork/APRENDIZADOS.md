@@ -90,6 +90,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
   não entram.
 
+## Sincronia
+
+- Um dado novo a sincronizar entra em três lugares de `sync/items.rs`: `gather`
+  (ler), `apply_one` (gravar) e `KINDS` (ordem). Gravar e ler de novo precisa dar
+  o mesmo valor; senão os computadores ficam mandando a mudança um para o outro
+  sem parar. O teste `conversations_cross_whole_and_nothing_echoes` pega isso.
+- Mudar o significado de um campo já enviado pede aumentar `FORMAT` em
+  `sync/folder.rs`: versões antigas então avisam em vez de ler errado.
+- O id de uma conversa não vale em outro computador. As recebidas têm id negativo;
+  o nome comum fica em `sync_entries`.
+- Texto vazio não quer dizer apagado. Só `deleted_at` quer.
+
 ## Pós-processamento com a Apple Intelligence
 
 - O que mais atrapalha é pedir a resposta num campo estruturado, como o Handy
@@ -98,6 +110,10 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Mesmo com o melhor prompt, cerca de 40% dos ditados novos saem com algum erro,
   e às vezes o conteúdo muda (uma data trocada). Para textos importantes, use um
   modelo maior.
+- A transcrição inteira ia num pedido só, com 1 minuto de limite. Uma reunião de
+  1h20 (estimativa: 60 mil caracteres ou mais) não cabe no modelo da Apple. A
+  chamada a ele também travava a tarefa, então nem o limite nem o cancelar
+  funcionavam. Agora roda numa thread própria.
 - Sem Xcode, o código Swift do app não compila no Mac. O teste de prompts
   (`scripts/fork-prompt-bench/bench.swift`) roda só com as Command Line Tools.
 
@@ -117,8 +133,17 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - O workflow `Main Branch Build` do Handy oficial falha aqui, porque usa os
   certificados do autor. Pode ser desativado.
 
+## Telas
+
+- A janela do app abre com 720 × 600. Confira cada tela nesse tamanho: a aba
+  Transcrições mostrava o detalhe abaixo da lista, fora da vista, e parecia que
+  clicar não fazia nada.
+- O app inteiro tem `select-none`. Texto para ler precisa de `select-text`.
+
 ## Ainda não conferido num Mac de verdade
 
+- Transcrições: a página de leitura só foi testada no Chromium, com dados de
+  exemplo.
 - Chamadas: uma chamada real, com o som dela na gravação, e apps fora do Chrome.
   No workflow manual `Fork Mac Check`, com uma página que imita o Meet, o aviso
   apareceu entrando no mudo e com o microfone aberto, e a leitura do mudo
@@ -129,6 +154,11 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
+- Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que
+  demoram a chegar ou só existem na nuvem). Foi testado com dois Handys no Linux
+  e uma pasta comum.
+- Textos longos no pós-processamento: testado com um servidor de mentira. Falta
+  ver com a Apple Intelligence o tempo, o corte em partes, o cancelar e o aviso.
 - Barra de gravação: na 0.10.3007 a animação parou num Mac, e isso não se
   repetiu no Linux nem num Mac do GitHub. **Ainda não corrigido.** As seis
   animações novas não mexem nisso.

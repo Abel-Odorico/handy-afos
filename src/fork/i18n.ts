@@ -13,6 +13,76 @@ const bundles: Record<string, Record<string, unknown>> = {
     fork: {
       transcriptions: {
         title: "Transcriptions",
+        transcribeFile: "Transcribe a file…",
+        transcribeFailed: "Couldn't open the file picker.",
+        working_one:
+          "Transcribing {{count}} file. It shows up here when it's done.",
+        working_other:
+          "Transcribing {{count}} files. They show up here when they're done.",
+        seeProgress: "See progress",
+        more: "Show more ({{count}} left)",
+        open: "Open",
+        emptyTitle: "Nothing transcribed yet",
+        emptyHint:
+          "Dictate with your shortcut, or pick an audio or video file. Then open it here to read it, see who spoke and get a summary.",
+        reader: {
+          back: "Transcriptions",
+          previous: "Newer transcription",
+          next: "Older transcription",
+          place: "{{n}} of {{count}}",
+          expand: "Expand",
+          shrink: "Shrink",
+          steps: "Steps of this transcription",
+          text: "Text",
+          people: "People",
+          summary: "Summary",
+          done: "Done",
+          namesMissing_one: "{{count}} without a name",
+          namesMissing_other: "{{count}} without names",
+          peopleCount_one: "{{count}} person",
+          peopleCount_other: "{{count}} people",
+          separating: "Separating…",
+          queued: "In the queue",
+          toSeparate: "See who spoke",
+          toSummarize: "Make a summary",
+          onlyVoice: "Show only {{name}}",
+          everyone: "Everyone",
+          whoHint: "Want to see who said each part?",
+          whoAction: "Separate the people",
+          playFrom: "Play from {{time}}",
+          searchHere: "Search in this transcription",
+          noHits: "nothing found",
+          hitOf: "{{n}} of {{hits}}",
+          previousHit: "Previous match",
+          nextHit: "Next match",
+          smaller: "Smaller text",
+          larger: "Larger text",
+          back10: "Back 10 seconds",
+          forward10: "Forward 10 seconds",
+          speed: "Speed",
+          speedValue: "{{speed}}×",
+          noAudio:
+            "Handy has already deleted the recording, so only the text is left.",
+          noText: "There's no text left to summarize.",
+        },
+        people: {
+          intro:
+            "Handy listens to the recording again and finds who spoke in each part. Then you name each person, and see how much each one spoke.",
+          separate: "Separate the people",
+          queued: "Waiting for the recording before it.",
+          noRecording:
+            "Handy has already deleted this recording, so its voices can't be separated anymore. To keep the next ones, change History > Recording retention.",
+          nameHint:
+            "Write each person's name. Handy remembers the voice and recognizes it in the next recordings.",
+          whoIs: "{{name}}: who is it?",
+          recognized: "Recognized by voice. Is it right?",
+          read: "Read what they said",
+          alsoIn_one: "Also in {{count}} other conversation:",
+          alsoIn_other: "Also in {{count}} other conversations:",
+          wrong:
+            "Voices mixed up, or someone missing? Separate again. If you know how many people spoke, choose the number.",
+          openTab: "Open in Participants",
+        },
         search: "Search",
         searchPlaceholder: "Search everything you've dictated or transcribed",
         kind: { all: "All", dictation: "Dictation", file: "Files" },
@@ -22,8 +92,6 @@ const bundles: Record<string, Record<string, unknown>> = {
         nothingFound: "Nothing found for “{{query}}”.",
         dictationOf: "Dictation, {{date}}",
         voicesSeparated: "voices separated",
-        noRecording:
-          "Handy has already deleted this recording, so it can't be played. To keep recordings, change History > Recording retention.",
         play: "Play",
         pause: "Pause",
         position: "Position",
@@ -31,12 +99,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         copied: "Copied.",
         copyFailed: "Couldn't copy.",
         exported: "Saved to {{path}}",
-        hits_one: "{{count}} line with “{{query}}”",
-        hits_other: "{{count}} lines with “{{query}}”",
         estimatedTimes:
           "Times are estimated from the text. Separate the voices to get exact times per line.",
-        separateVoices: "Separate voices",
-        seeParticipants: "See participants",
         filters: {
           period: "Period",
           anyTime: "Any time",
@@ -135,6 +199,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitle: "Call",
         entryTitleIn: "Call on {{app}}",
       },
+      overlayStop: "Stop and transcribe",
       animation: {
         title: "Recording Animation",
         description:
@@ -291,7 +356,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         importConfirm: "Import and restart",
         cancel: "Cancel",
         pickExportFolder: "Choose where to save the export",
-        pickImportFolder: "Choose a Handy data folder (Handy-dados-…)",
+        pickImportFolder:
+          "Choose a Handy data folder (Handy-dados-… or Handy-backup-…)",
         confirmImport:
           "This replaces this computer's Handy history, recordings, dashboard and settings with the ones in the export, then restarts Handy. The current data is kept in the backups-before-import folder.",
         working: "Working…",
@@ -379,6 +445,75 @@ const bundles: Record<string, Record<string, unknown>> = {
     fork: {
       transcriptions: {
         title: "Transcrições",
+        transcribeFile: "Transcrever arquivo…",
+        transcribeFailed: "Não deu para abrir a escolha de arquivos.",
+        working_one:
+          "Transcrevendo {{count}} arquivo. Ele aparece aqui quando terminar.",
+        working_other:
+          "Transcrevendo {{count}} arquivos. Eles aparecem aqui quando terminarem.",
+        seeProgress: "Ver andamento",
+        more: "Mostrar mais (faltam {{count}})",
+        open: "Abrir",
+        emptyTitle: "Nada transcrito ainda",
+        emptyHint:
+          "Dite com o seu atalho ou escolha um arquivo de áudio ou vídeo. Depois abra aqui para ler, ver quem falou e fazer um resumo.",
+        reader: {
+          back: "Transcrições",
+          previous: "Transcrição mais nova",
+          next: "Transcrição mais antiga",
+          place: "{{n}} de {{count}}",
+          expand: "Ampliar",
+          shrink: "Reduzir",
+          steps: "Etapas desta transcrição",
+          text: "Texto",
+          people: "Pessoas",
+          summary: "Resumo",
+          done: "Pronto",
+          namesMissing_one: "{{count}} sem nome",
+          namesMissing_other: "{{count}} sem nome",
+          peopleCount_one: "{{count}} pessoa",
+          peopleCount_other: "{{count}} pessoas",
+          separating: "Separando…",
+          queued: "Na fila",
+          toSeparate: "Ver quem falou",
+          toSummarize: "Fazer um resumo",
+          onlyVoice: "Mostrar só {{name}}",
+          everyone: "Todos",
+          whoHint: "Quer ver quem falou cada parte?",
+          whoAction: "Separar as pessoas",
+          playFrom: "Tocar a partir de {{time}}",
+          searchHere: "Buscar nesta transcrição",
+          noHits: "nada encontrado",
+          hitOf: "{{n}} de {{hits}}",
+          previousHit: "Resultado anterior",
+          nextHit: "Próximo resultado",
+          smaller: "Diminuir o texto",
+          larger: "Aumentar o texto",
+          back10: "Voltar 10 segundos",
+          forward10: "Avançar 10 segundos",
+          speed: "Velocidade",
+          speedValue: "{{speed}}×",
+          noAudio: "O Handy já apagou a gravação; ficou só o texto.",
+          noText: "Não há mais texto para resumir.",
+        },
+        people: {
+          intro:
+            "O Handy ouve a gravação de novo e descobre quem falou em cada parte. Depois você dá nome a cada pessoa e vê quanto cada uma falou.",
+          separate: "Separar as pessoas",
+          queued: "Esperando a gravação anterior terminar.",
+          noRecording:
+            "O Handy já apagou esta gravação, então não dá mais para separar as vozes. Para guardar as próximas, mude Histórico > Retenção de gravações.",
+          nameHint:
+            "Escreva o nome de cada pessoa. O Handy lembra da voz e a reconhece nas próximas gravações.",
+          whoIs: "{{name}}: quem é?",
+          recognized: "Reconhecida pela voz. Está certo?",
+          read: "Ler o que disse",
+          alsoIn_one: "Também em mais {{count}} conversa:",
+          alsoIn_other: "Também em mais {{count}} conversas:",
+          wrong:
+            "Vozes misturadas ou alguém faltando? Separe de novo. Se souber quantas pessoas falaram, escolha o número.",
+          openTab: "Abrir em Participantes",
+        },
         search: "Buscar",
         searchPlaceholder: "Buscar em tudo que você já ditou ou transcreveu",
         kind: { all: "Tudo", dictation: "Ditado", file: "Arquivos" },
@@ -388,8 +523,6 @@ const bundles: Record<string, Record<string, unknown>> = {
         nothingFound: "Nada encontrado para “{{query}}”.",
         dictationOf: "Ditado de {{date}}",
         voicesSeparated: "vozes separadas",
-        noRecording:
-          "O Handy já apagou esta gravação, então não dá para tocar. Para manter as gravações, mude Histórico > Retenção de gravações.",
         play: "Tocar",
         pause: "Pausar",
         position: "Posição",
@@ -397,12 +530,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         copied: "Copiado.",
         copyFailed: "Não deu para copiar.",
         exported: "Salvo em {{path}}",
-        hits_one: "{{count}} trecho com “{{query}}”",
-        hits_other: "{{count}} trechos com “{{query}}”",
         estimatedTimes:
           "Os tempos são estimados pelo texto. Separe as vozes para ter o tempo exato de cada fala.",
-        separateVoices: "Separar vozes",
-        seeParticipants: "Ver participantes",
         filters: {
           period: "Período",
           anyTime: "Qualquer data",
@@ -502,6 +631,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitle: "Chamada",
         entryTitleIn: "Chamada em {{app}}",
       },
+      overlayStop: "Parar e transcrever",
       animation: {
         title: "Animação da Gravação",
         description:
@@ -659,7 +789,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         importConfirm: "Importar e reiniciar",
         cancel: "Cancelar",
         pickExportFolder: "Escolha onde salvar a exportação",
-        pickImportFolder: "Escolha uma pasta de dados do Handy (Handy-dados-…)",
+        pickImportFolder:
+          "Escolha uma pasta de dados do Handy (Handy-dados-… ou Handy-backup-…)",
         confirmImport:
           "Isso substitui o histórico, as gravações, o painel e as configurações do Handy deste computador pelos da exportação e reinicia o Handy. Os dados atuais ficam guardados na pasta backups-before-import.",
         working: "Trabalhando…",

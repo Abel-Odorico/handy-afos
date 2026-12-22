@@ -11,6 +11,7 @@ import {
   type Tag,
   type TagsOverview,
 } from "@/bindings";
+import { DATA_CHANGED_EVENT } from "../shared/useForkEvents";
 
 /** Sent by src-tauri/src/fork/summaries.rs. */
 export const SUMMARIES_CHANGED_EVENT = "fork-summaries-changed";
@@ -54,6 +55,10 @@ export function useTags() {
   const data = useTagStore((s) => s.data);
   useEffect(() => {
     refreshTags();
+    const unlisten = listen(DATA_CHANGED_EVENT, refreshTags);
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, []);
   return useMemo(() => {
     const byId = new Map((data?.tags ?? []).map((t) => [t.id, t]));

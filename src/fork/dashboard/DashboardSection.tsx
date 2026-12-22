@@ -9,6 +9,7 @@ import { summarize as summarizePeople, usePeople } from "../shared/usePeople";
 import { IphoneSection } from "../iphone/IphoneSection";
 import { TagBreakdown } from "../insights/Tags";
 import { WeekSummary } from "../insights/WeekSummary";
+import { SyncSection } from "../sync/SyncSection";
 import { DataTransfer } from "./DataTransfer";
 import { WeekHeatmap } from "./WeekHeatmap";
 import {
@@ -508,6 +509,7 @@ export const DashboardSection: React.FC = () => {
       )}
 
       <IphoneSection />
+      <SyncSection />
       <DataTransfer />
     </div>
   );

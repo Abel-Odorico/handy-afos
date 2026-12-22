@@ -227,6 +227,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     fork::calls::init(app_handle); // Fork: call detection
     fork::iphone::init(app_handle); // Fork: iPhone folders
     fork::summaries::init(app_handle); // Fork: automatic summaries
+    fork::sync::init(app_handle); // Fork: backup and sync between computers
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -850,6 +851,7 @@ pub fn run(cli_args: CliArgs) {
             fork::overlay_drag::fork_overlay_drag_move, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_drag_end, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_reset, // Fork: overlay drag
+            fork::overlay_stop::fork_overlay_stop, // Fork: overlay stop button
             fork::ai::fork_ai_status,              // Fork: summaries
             fork::ai::fork_ai_set_provider,        // Fork: summaries
             fork::ai::fork_ai_allow_host,          // Fork: summaries
@@ -867,6 +869,10 @@ pub fn run(cli_args: CliArgs) {
             fork::tags::fork_untag_entry,          // Fork: tags
             fork::tags::fork_rename_tag,           // Fork: tags
             fork::tags::fork_delete_tag,           // Fork: tags
+            fork::dashboard::fork_delete_entry,    // Fork: transcriptions
+            fork::sync::fork_sync_status,          // Fork: backup and sync
+            fork::sync::fork_sync_configure,       // Fork: backup and sync
+            fork::sync::fork_sync_now,             // Fork: backup and sync
             commands::history::get_history_entries,
             commands::history::toggle_history_entry_saved,
             commands::history::get_audio_file_path,

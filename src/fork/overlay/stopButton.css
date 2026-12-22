@@ -1,0 +1,33 @@
+.fork-stop {
+  width: 24px;
+  height: 24px;
+  margin-left: -6px; /* .sbase-l is padded for the dot */
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: var(--s-muted);
+  transition:
+    background-color 180ms ease,
+    transform 120ms ease;
+}
+.fork-stop.ready {
+  background: var(--s-accent);
+  animation: sdot-pulse 1.9s infinite;
+}
+.fork-stop i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-background);
+}
+.fork-stop:hover {
+  transform: scale(1.1);
+}
+.fork-stop:active {
+  transform: scale(0.95);
+}

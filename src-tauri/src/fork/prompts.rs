@@ -5,7 +5,8 @@ use log::{error, info};
 use tauri::menu::{CheckMenuItem, Submenu};
 use tauri::{AppHandle, Emitter};
 
-use crate::actions::{post_process_transcription, PostProcessOutcome, POST_PROCESS_TIMEOUT};
+use super::long_text::{self, LongOutcome};
+use crate::actions::PostProcessOutcome;
 use crate::settings::{get_settings, AppSettings};
 use crate::{shortcut, tray};
 
@@ -85,16 +86,14 @@ pub fn fork_prompts_changed(app: AppHandle) {
 #[specta::specta]
 pub async fn fork_try_prompt(app: AppHandle, text: String) -> Result<String, String> {
     let settings = get_settings(&app);
-    match tokio::time::timeout(
-        POST_PROCESS_TIMEOUT,
-        post_process_transcription(&settings, &text),
-    )
-    .await
-    {
-        Ok(PostProcessOutcome::Done(result)) if !result.trim().is_empty() => Ok(result),
-        Ok(PostProcessOutcome::Skipped) => Ok(String::new()),
-        Ok(_) => Err("failed".into()),
-        Err(_) => Err("timeout".into()),
+    match long_text::post_process(&settings, &text).await {
+        LongOutcome::Processed(PostProcessOutcome::Done(result)) if !result.trim().is_empty() => {
+            Ok(result)
+        }
+        LongOutcome::Processed(PostProcessOutcome::Skipped) => Ok(String::new()),
+        LongOutcome::Processed(_) => Err("failed".into()),
+        LongOutcome::TimedOut => Err("timeout".into()),
+        LongOutcome::TooLong => Err("too_long".into()),
     }
 }
 

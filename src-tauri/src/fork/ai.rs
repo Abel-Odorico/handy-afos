@@ -115,7 +115,7 @@ pub fn auto_enabled(conn: &Connection) -> bool {
 
 /// Where a provider sends text: `None` for this computer. An address that
 /// can't be read counts as external.
-fn external_host(provider: &PostProcessProvider, model: &str) -> Option<String> {
+pub(super) fn external_host(provider: &PostProcessProvider, model: &str) -> Option<String> {
     if provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
         return None;
     }
