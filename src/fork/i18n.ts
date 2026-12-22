@@ -183,6 +183,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitle: "Call",
         entryTitleIn: "Call on {{app}}",
       },
+      overlayStop: "Stop and transcribe",
       animation: {
         title: "Recording Animation",
         description:
@@ -597,6 +598,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitle: "Chamada",
         entryTitleIn: "Chamada em {{app}}",
       },
+      overlayStop: "Parar e transcrever",
       animation: {
         title: "Animação da Gravação",
         description:

@@ -1210,6 +1210,13 @@ async forkOverlayReset() : Promise<OverlayPosition> {
     return await TAURI_INVOKE("fork_overlay_reset");
 },
 /**
+ * Ends the current recording, as its shortcut would. Does nothing if there is
+ * none.
+ */
+async forkOverlayStop() : Promise<void> {
+    await TAURI_INVOKE("fork_overlay_stop");
+},
+/**
  * How summaries are set up, and what's missing for them to run.
  */
 async forkAiStatus() : Promise<Result<AiStatus, string>> {
