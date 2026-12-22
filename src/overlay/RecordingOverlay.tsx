@@ -12,9 +12,10 @@ import type {
 } from "@/bindings";
 import {
   ListeningAnimation,
-  readAnimation,
   WorkingAnimation,
+  Words,
 } from "@/fork/overlay/animations"; // Fork
+import { readLook, splitWords } from "@/fork/overlay/look"; // Fork
 import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
@@ -98,7 +99,10 @@ const RecordingOverlay: React.FC = () => {
   const pinnedRef = useRef(true);
   const direction = getLanguageDirection(i18n.language);
   const drag = useOverlayDrag(setPosition); // Fork: drag the overlay
-  const [animation, setAnimation] = useState(readAnimation); // Fork
+  const [look, setLook] = useState(readLook); // Fork: animation, colors, words
+  useLayoutEffect(() => {
+    document.documentElement.dataset.forkColors = look.colors;
+  }, [look.colors]);
 
   useEffect(() => {
     const setupEventListeners = async () => {
@@ -129,7 +133,7 @@ const RecordingOverlay: React.FC = () => {
         } catch {
           // Keep the previous/default placement if settings can't be read.
         }
-        setAnimation(readAnimation()); // Fork
+        setLook(readLook()); // Fork
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
@@ -284,8 +288,9 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
+  const { animation } = look; // Fork
   const waveform =
-    animation === "bars" ? (
+    animation === "bars" && look.colors === "pink" ? (
       <div className={`swave ${captureReady ? "ready" : "arming"}`}>
         {levels.map((v, i) => (
           <i
@@ -303,6 +308,11 @@ const RecordingOverlay: React.FC = () => {
         ready={captureReady}
       /> // Fork
     );
+
+  // Fork: the user's words, if any, beside the waveform and in place of the
+  // label. A model that is still loading is always announced.
+  const listeningWords = splitWords(look.listening);
+  const workingWords = modelLoading ? [] : splitWords(look.working);
 
   const cancelBtn = (
     <button
@@ -328,7 +338,14 @@ const RecordingOverlay: React.FC = () => {
       <div className="sbase-l">
         <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
       </div>
-      {waveform}
+      {listeningWords.length > 0 ? (
+        <div className="fork-listening">
+          {waveform}
+          <Words words={listeningWords} />
+        </div>
+      ) : (
+        waveform
+      )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
@@ -341,13 +358,15 @@ const RecordingOverlay: React.FC = () => {
   const workingRow = (label: string, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        {animation === "bars" ? (
+        {animation === "bars" && look.colors === "pink" ? (
           <span className="sspinner" />
         ) : (
           <WorkingAnimation animation={animation} /> // Fork
         )}
       </div>
-      <span className="swork-label">{label}</span>
+      <span className="swork-label">
+        {workingWords.length > 0 ? <Words words={workingWords} /> : label}
+      </span>
       <div className="sbase-r">{showCancel && cancelBtn}</div>
     </div>
   );

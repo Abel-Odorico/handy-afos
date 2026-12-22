@@ -131,6 +131,22 @@ const bundles: Record<string, Record<string, unknown>> = {
           dots: "Dots",
           glow: "Glow",
         },
+        colorsTitle: "Animation Colors",
+        colorsDescription:
+          "The colors of the recording overlay. They adapt to the light and the dark theme.",
+        colors: {
+          pink: "Pink",
+          ocean: "Ocean",
+          sunset: "Sunset",
+          aurora: "Aurora",
+        },
+        wordsTitle: "Overlay Words",
+        wordsDescription:
+          "Your own words on the recording overlay. Separate several with commas and they take turns. Short ones, up to about 15 letters, fit best. Left empty, Handy shows what it always did.",
+        listening: "While listening",
+        listeningPlaceholder: "I'm listening, Go on",
+        working: "While processing",
+        workingPlaceholder: "Thinking, Almost there",
       },
       update: {
         title: "A new version of Handy is available",
@@ -466,6 +482,22 @@ const bundles: Record<string, Record<string, unknown>> = {
           dots: "Pontos",
           glow: "Brilho",
         },
+        colorsTitle: "Cores da Animação",
+        colorsDescription:
+          "As cores da barra de gravação. Elas se ajustam ao tema claro e ao escuro.",
+        colors: {
+          pink: "Rosa",
+          ocean: "Oceano",
+          sunset: "Pôr do sol",
+          aurora: "Aurora",
+        },
+        wordsTitle: "Palavras da Barra",
+        wordsDescription:
+          "Suas palavras na barra de gravação. Separe várias com vírgula e elas se revezam. As curtas, de até umas 15 letras, cabem melhor. Em branco, o Handy mostra o de sempre.",
+        listening: "Enquanto escuta",
+        listeningPlaceholder: "Estou ouvindo, Pode falar",
+        working: "Enquanto processa",
+        workingPlaceholder: "Pensando, Quase lá",
       },
       update: {
         title: "Nova versão do Handy disponível",

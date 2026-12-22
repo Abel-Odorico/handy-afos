@@ -1,0 +1,75 @@
+/* Color pairs of the recording overlay: --fa leads and --fb goes with it. The
+   light ones are deep enough to stand out on the light card. */
+[data-fork-colors] {
+  --fa: #da5893;
+  --fb: #da5893;
+}
+[data-fork-colors="ocean"] {
+  --fa: #0b74d1;
+  --fb: #0c8f86;
+}
+[data-fork-colors="sunset"] {
+  --fa: #d9480f;
+  --fb: #b5267f;
+}
+[data-fork-colors="aurora"] {
+  --fa: #1f8a4c;
+  --fb: #7a3fd1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    &[data-fork-colors],
+    & [data-fork-colors] {
+      --fa: #f28cbb;
+      --fb: #f28cbb;
+    }
+    &[data-fork-colors="ocean"],
+    & [data-fork-colors="ocean"] {
+      --fa: #5cb4ff;
+      --fb: #4fe0cf;
+    }
+    &[data-fork-colors="sunset"],
+    & [data-fork-colors="sunset"] {
+      --fa: #ff9a4d;
+      --fb: #ff6fae;
+    }
+    &[data-fork-colors="aurora"],
+    & [data-fork-colors="aurora"] {
+      --fa: #6fe39a;
+      --fb: #b794ff;
+    }
+  }
+}
+:root[data-theme="dark"] {
+  &[data-fork-colors],
+  & [data-fork-colors] {
+    --fa: #f28cbb;
+    --fb: #f28cbb;
+  }
+  &[data-fork-colors="ocean"],
+  & [data-fork-colors="ocean"] {
+    --fa: #5cb4ff;
+    --fb: #4fe0cf;
+  }
+  &[data-fork-colors="sunset"],
+  & [data-fork-colors="sunset"] {
+    --fa: #ff9a4d;
+    --fb: #ff6fae;
+  }
+  &[data-fork-colors="aurora"],
+  & [data-fork-colors="aurora"] {
+    --fa: #6fe39a;
+    --fb: #b794ff;
+  }
+}
+
+/* The overlay's own page: the dot, the caret and the bars follow too. */
+:root[data-fork-colors] {
+  --s-accent: var(--fa);
+}
+@supports (color: color-mix(in srgb, red, red)) {
+  :root[data-fork-colors] {
+    --s-accent-soft: color-mix(in srgb, var(--fa) 20%, transparent);
+  }
+}
