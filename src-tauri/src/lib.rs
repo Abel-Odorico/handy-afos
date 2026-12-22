@@ -826,6 +826,7 @@ pub fn run(cli_args: CliArgs) {
             fork::calls::fork_call_state,          // Fork: calls
             fork::calls::fork_call_start,          // Fork: calls
             fork::calls::fork_call_stop,           // Fork: calls
+            fork::calls::fork_call_set_voice,      // Fork: calls
             fork::calls::fork_call_dismiss,        // Fork: calls
             fork::calls::fork_call_open,           // Fork: calls
             fork::calls::fork_call_set_enabled,    // Fork: calls

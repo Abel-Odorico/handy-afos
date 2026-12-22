@@ -10,9 +10,8 @@ use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::sync::{mpsc, Arc, LazyLock, Mutex, MutexGuard};
 use std::time::Duration;
-#[cfg(target_os = "macos")]
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -24,12 +23,17 @@ use crate::managers::transcription::TranscriptionManager;
 mod macos;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod mixer;
+#[cfg(target_os = "macos")]
+mod mute_macos;
 mod recorder;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod tracker;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod voice;
 mod window;
 
 use tracker::CallApp;
+use voice::{Choice, Judge, Mute, Verdict};
 
 /// Carries a [`CallState`] whenever it changes.
 const STATE_EVENT: &str = "fork-call-state";
@@ -38,6 +42,8 @@ const OPEN_EVENT: &str = "fork-open-entry";
 
 #[cfg(target_os = "macos")]
 const POLL: Duration = Duration::from_secs(2);
+/// How often the call's mute is read while recording.
+const MUTE_POLL: Duration = Duration::from_millis(250);
 /// An unanswered offer goes away; the Participants tab still has it.
 const OFFER_FOR: Duration = Duration::from_secs(60);
 /// How long "it's ready" stays up.
@@ -73,6 +79,32 @@ impl From<CallApp> for CallAppInfo {
     }
 }
 
+/// Whether the user's own voice is being recorded, and why.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum VoiceState {
+    /// Recorded: the call isn't muted.
+    Recording,
+    /// Recorded because the user said so; the call's mute can't be read.
+    RecordingUnchecked,
+    /// Not recorded: muted in the call.
+    Muted,
+    /// Not recorded: the call's mute can't be read.
+    Unknown,
+    /// Not recorded: the user turned it off.
+    Off,
+}
+
+fn voice_state(mute: Mute, choice: Choice) -> VoiceState {
+    match (choice, mute) {
+        (Choice::Off, _) => VoiceState::Off,
+        (_, Mute::Muted) => VoiceState::Muted,
+        (_, Mute::Open) => VoiceState::Recording,
+        (Choice::On, Mute::Unknown) => VoiceState::RecordingUnchecked,
+        (Choice::Follow, Mute::Unknown) => VoiceState::Unknown,
+    }
+}
+
 /// What the card and the Participants tab show.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct CallState {
@@ -89,6 +121,8 @@ pub struct CallState {
     pub current: Option<CallAppInfo>,
     /// Unix milliseconds, while recording.
     pub started_at: Option<i64>,
+    /// The user's own voice, while recording.
+    pub voice: Option<VoiceState>,
     /// The call's history entry, once recorded.
     pub entry_id: Option<i64>,
     /// Done, with who said what; otherwise only the text.
@@ -106,6 +140,8 @@ struct Inner {
     /// Calls going on, oldest first.
     current: Vec<CallApp>,
     started_at: Option<i64>,
+    choice: Choice,
+    mute: Mute,
     entry_id: Option<i64>,
     separated: bool,
     mic_only: bool,
@@ -126,6 +162,8 @@ static STATE: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
         app: None,
         current: Vec::new(),
         started_at: None,
+        choice: Choice::Follow,
+        mute: Mute::Unknown,
         entry_id: None,
         separated: false,
         mic_only: false,
@@ -152,6 +190,8 @@ impl Inner {
         self.phase = phase;
         self.app = app;
         self.started_at = None;
+        self.choice = Choice::Follow;
+        self.mute = Mute::Unknown;
         self.entry_id = None;
         self.separated = false;
         self.mic_only = false;
@@ -175,6 +215,8 @@ impl Inner {
             app: self.app.map(Into::into),
             current: self.current.first().map(|a| (*a).into()),
             started_at: self.started_at,
+            voice: (self.phase == CallPhase::Recording)
+                .then(|| voice_state(self.mute, self.choice)),
             entry_id: self.entry_id,
             separated: self.separated,
             mic_only: self.mic_only,
@@ -190,7 +232,8 @@ impl Inner {
         match self.phase {
             CallPhase::Idle => None,
             CallPhase::Offer => Some(176.0),
-            CallPhase::Recording | CallPhase::Processing => Some(64.0),
+            CallPhase::Processing => Some(64.0),
+            CallPhase::Recording => Some(116.0),
             CallPhase::Done | CallPhase::Failed => Some(120.0),
         }
     }
@@ -339,6 +382,51 @@ fn apply_event(s: &mut Inner, event: tracker::CallEvent) -> Option<u64> {
     }
 }
 
+/// Tells the recorder when the user's voice may be kept, until it stops
+/// listening.
+fn follow_mute(app: &AppHandle, call: Option<CallApp>, verdicts: &mpsc::Sender<Verdict>) {
+    #[cfg(target_os = "macos")]
+    let mut reader = call.map(mute_macos::MuteReader::new);
+    let mut judge = Judge::default();
+    loop {
+        let began = Instant::now();
+        let mute = match call {
+            // Started by hand with no call around: there is no mute to respect.
+            None => Mute::Open,
+            #[cfg(target_os = "macos")]
+            Some(call) => {
+                let listening = macos::audio_uses().is_ok_and(|uses| {
+                    uses.iter()
+                        .any(|u| u.input && tracker::identify(&u.bundle_id) == Some(call))
+                });
+                match reader.as_mut() {
+                    // An app that let go of the microphone hears nothing.
+                    _ if !listening => Mute::Muted,
+                    Some(reader) => reader.read(),
+                    None => Mute::Unknown,
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            Some(_) => Mute::Unknown,
+        };
+        let (open, changed) = {
+            let mut s = state();
+            let changed = std::mem::replace(&mut s.mute, mute) != mute;
+            (voice::may_record(mute, s.choice), changed)
+        };
+        if changed {
+            info!("The user's side of the call: {mute:?}");
+            publish(app);
+        }
+        if let Some(verdict) = judge.reading(began, Instant::now(), open) {
+            if verdicts.send(verdict).is_err() {
+                return;
+            }
+        }
+        std::thread::sleep(MUTE_POLL);
+    }
+}
+
 /// Record until stopped, then hand the recording to the history. Runs on its
 /// own thread for the whole call.
 fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
@@ -351,7 +439,11 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
             [&file_name, &title],
         )?;
         let mic = crate::settings::get_settings(app).selected_microphone;
-        let recorded = recorder::record(&path, mic.as_deref(), stop);
+        let (sender, verdicts) = mpsc::channel();
+        let call = state().app;
+        let handle = app.clone();
+        std::thread::spawn(move || follow_mute(&handle, call, &sender));
+        let recorded = recorder::record(&path, mic.as_deref(), stop, &verdicts);
         let recorded = match recorded {
             Ok(r) => r,
             Err(e) => {
@@ -554,6 +646,15 @@ pub fn fork_call_stop() {
     }
 }
 
+/// Record the user's own voice, or not, for the rest of this recording. Even
+/// when on, a call known to be muted isn't recorded.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_set_voice(app: AppHandle, on: bool) {
+    state().choice = if on { Choice::On } else { Choice::Off };
+    publish(&app);
+}
+
 /// Close the card. An offer is declined for this call; a recording's card
 /// stays, so recording is always visible.
 #[tauri::command]
@@ -637,6 +738,8 @@ mod tests {
             app: None,
             current: Vec::new(),
             started_at: None,
+            choice: Choice::Follow,
+            mute: Mute::Unknown,
             entry_id: None,
             separated: false,
             mic_only: false,

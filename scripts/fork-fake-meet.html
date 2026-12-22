@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Stands in for a call page in the Fork Mac Check workflow: a microphone
+     button whose label changes every 5 seconds, among other buttons. -->
+<title>Fake call</title>
+<button aria-label="Mute Ana's microphone">Ana</button>
+<button id="mic" aria-label="Turn off microphone (⌘ + d)">mic</button>
+<button aria-label="Turn off camera (⌘ + e)">cam</button>
+<script>
+  let open = true;
+  setInterval(() => {
+    open = !open;
+    document
+      .getElementById("mic")
+      .setAttribute(
+        "aria-label",
+        `Turn ${open ? "off" : "on"} microphone (⌘ + d)`,
+      );
+  }, 5000);
+</script>

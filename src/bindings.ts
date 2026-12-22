@@ -1069,6 +1069,13 @@ async forkCallStop() : Promise<void> {
     await TAURI_INVOKE("fork_call_stop");
 },
 /**
+ * Record the user's own voice, or not, for the rest of this recording. Even
+ * when on, a call known to be muted isn't recorded.
+ */
+async forkCallSetVoice(on: boolean) : Promise<void> {
+    await TAURI_INVOKE("fork_call_set_voice", { on });
+},
+/**
  * Close the card. An offer is declined for this call; a recording's card
  * stays, so recording is always visible.
  */
@@ -1404,6 +1411,10 @@ current: CallAppInfo | null;
  * Unix milliseconds, while recording.
  */
 started_at: number | null; 
+/**
+ * The user's own voice, while recording.
+ */
+voice: VoiceState | null; 
 /**
  * The call's history entry, once recorded.
  */
@@ -1864,6 +1875,30 @@ export type TranscriptionOutcome =
 "failed"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type VadBackend = "silero" | "earshot"
+/**
+ * Whether the user's own voice is being recorded, and why.
+ */
+export type VoiceState = 
+/**
+ * Recorded: the call isn't muted.
+ */
+"recording" | 
+/**
+ * Recorded because the user said so; the call's mute can't be read.
+ */
+"recording_unchecked" | 
+/**
+ * Not recorded: muted in the call.
+ */
+"muted" | 
+/**
+ * Not recorded: the call's mute can't be read.
+ */
+"unknown" | 
+/**
+ * Not recorded: the user turned it off.
+ */
+"off"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 
 /** tauri-specta globals **/

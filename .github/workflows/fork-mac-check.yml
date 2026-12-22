@@ -75,6 +75,17 @@ jobs:
         run: |
           cargo test --lib fork:: -- --nocapture
 
+      # Reads the mute button of a real page in Chrome, as in a Meet call.
+      - name: Follow the mute in Chrome
+        if: always()
+        timeout-minutes: 4
+        run: |
+          open -na "Google Chrome" --args --no-first-run --no-default-browser-check \
+            --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html"
+          sleep 10
+          cd src-tauri
+          cargo test --lib follows_the_mute -- --ignored --nocapture
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

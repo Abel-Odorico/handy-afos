@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { formatClock } from "../shared/format";
+import { VoiceLine } from "./VoiceLine";
 import { useCallState, useElapsed, useStartCall } from "./useCallState";
 
 export const CallCard: React.FC = () => {
@@ -68,20 +69,23 @@ export const CallCard: React.FC = () => {
       )}
 
       {state.phase === "recording" && (
-        <div className="flex items-center gap-3">
-          <span className="w-2.5 h-2.5 rounded-full bg-error animate-pulse shrink-0" />
-          <p className="flex-1 min-w-0 truncate text-sm font-medium">
-            {app
-              ? t("fork.calls.recordingIn", { app: app.name })
-              : t("fork.calls.recording")}
-          </p>
-          <span className="text-sm tabular-nums text-ink-2">
-            {formatClock(elapsed)}
-          </span>
-          <Button size="sm" onClick={() => commands.forkCallStop()}>
-            {t("fork.calls.stop")}
-          </Button>
-        </div>
+        <>
+          <div className="flex items-center gap-3">
+            <span className="w-2.5 h-2.5 rounded-full bg-error animate-pulse shrink-0" />
+            <p className="flex-1 min-w-0 truncate text-sm font-medium">
+              {app
+                ? t("fork.calls.recordingIn", { app: app.name })
+                : t("fork.calls.recording")}
+            </p>
+            <span className="text-sm tabular-nums text-ink-2">
+              {formatClock(elapsed)}
+            </span>
+            <Button size="sm" onClick={() => commands.forkCallStop()}>
+              {t("fork.calls.stop")}
+            </Button>
+          </div>
+          {state.voice && <VoiceLine voice={state.voice} />}
+        </>
       )}
 
       {state.phase === "processing" && (
