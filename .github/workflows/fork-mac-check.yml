@@ -1,13 +1,11 @@
 # Fork-only: checks the parts of the fork that exist only on macOS (calls,
 # voice separation), which upstream's Linux tests never compile. macOS minutes
-# are expensive in a private repository, so it runs by hand or when this file
-# changes, not on every push.
+# are expensive in a private repository, so it runs only by hand: Actions >
+# Fork Mac Check > Run workflow.
 name: "Fork Mac Check"
 
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/fork-mac-check.yml"]
 
 concurrency:
   group: fork-mac-check-${{ github.ref }}
@@ -74,6 +72,17 @@ jobs:
         working-directory: src-tauri
         run: |
           cargo test --lib fork:: -- --nocapture
+
+      # Reads the mute button of a real page in Chrome, as in a Meet call.
+      - name: Follow the mute in Chrome
+        if: always()
+        timeout-minutes: 4
+        run: |
+          open -na "Google Chrome" --args --no-first-run --no-default-browser-check \
+            --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html"
+          sleep 10
+          cd src-tauri
+          cargo test --lib follows_the_mute -- --ignored --nocapture
 
       - uses: actions/upload-artifact@v4
         if: always()

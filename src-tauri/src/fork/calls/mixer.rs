@@ -7,8 +7,9 @@ use rubato::{Fft, FixedSync, Indexing, Resampler};
 use std::collections::VecDeque;
 
 pub const RATE: usize = 16_000;
-/// Audio a source gathers before it plays, so uneven delivery isn't heard.
-const PREBUFFER: usize = RATE * 3 / 10;
+/// Audio a source gathers before it plays, so uneven delivery isn't heard. The
+/// microphone comes in bursts, after checking that the call isn't muted.
+pub const PREBUFFER: usize = RATE * 2;
 const RESAMPLER_CHUNK: usize = 1024;
 
 #[derive(Default)]
@@ -136,12 +137,12 @@ mod tests {
     #[test]
     fn mixes_both_sources_and_keeps_time_when_one_is_missing() {
         let mut m = Mixer::default();
-        m.push_mic(&vec![0.25; RATE]);
-        m.push_system(&vec![0.5; RATE]);
+        m.push_mic(&vec![0.25; PREBUFFER]);
+        m.push_system(&vec![0.5; PREBUFFER]);
         let first = m.take_until(500);
         assert_eq!(first.len(), RATE / 2);
         assert!(first.iter().all(|s| *s == 0.75));
-        // Three more seconds, with half a second left in each source.
+        // Three more seconds, with less than that left in each source.
         let rest = m.take_until(3500);
         assert_eq!(rest.len(), 3 * RATE);
         assert_eq!(rest[0], 0.75);
@@ -154,7 +155,7 @@ mod tests {
         let mut m = Mixer::default();
         m.push_mic(&[0.5; 160]);
         assert!(m.take_until(100).iter().all(|s| *s == 0.0));
-        m.push_mic(&vec![0.5; RATE * 5]);
+        m.push_mic(&vec![0.5; RATE * 10]);
         assert!(m.take_until(200).iter().all(|s| *s == 0.5));
         assert!(m.mic.queue.len() <= PREBUFFER);
         assert!(!m.system_heard());

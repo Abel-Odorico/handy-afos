@@ -6,6 +6,7 @@ import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import "../i18n";
 import { formatClock } from "../shared/format";
+import { VoiceLine } from "./VoiceLine";
 import { useCallState, useElapsed, useStartCall } from "./useCallState";
 
 /** Call detection in the Participants tab: on or off, and by hand. */
@@ -73,6 +74,7 @@ export const CallsPanel: React.FC = () => {
                 </Button>
               )}
             </div>
+            {recording && state.voice && <VoiceLine voice={state.voice} />}
             <p className="text-xs text-ink-3">
               {t("fork.calls.consent")} {t("fork.calls.micNote")}
             </p>

@@ -227,7 +227,7 @@ panic = "unwind"
 sherpa-onnx = "2.0.4"
 # Fork: call detection and recording the computer's sound (src/fork/calls).
 # All but rtrb are versions Tauri and handy-recorder already pull in.
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFDictionary"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2", "objc2-foundation", "objc2-core-audio-types"] }
 objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 rtrb = "0.4"

@@ -155,8 +155,19 @@ falando.
   site: qualquer página que use microfone e som conta como chamada.
 - **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
   Participantes). Grava o microfone escolhido no Handy e tudo o que o Mac toca,
-  inclusive música e notificações. O aviso fica na tela enquanto grava. O
-  microfone é gravado mesmo se você se silenciar no app da chamada.
+  inclusive música e notificações. O aviso fica na tela enquanto grava.
+- **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
+  mudo. O Handy lê, pela permissão de Acessibilidade, o nome do botão de
+  microfone do app (nunca aperta nada), 4 vezes por segundo, e só grava os
+  trechos em que duas leituras seguidas disseram "aberto". Na dúvida, grava
+  silêncio no lugar da sua voz; a dos outros continua. Os nomes reconhecidos, em
+  português e inglês, estão em `calls/voice.rs`:
+  - Zoom (menu Reunião), Google Meet, Teams e Slack: lê o mudo. No navegador, a
+    aba da chamada precisa ser a que está à frente na janela dela.
+  - WhatsApp, FaceTime e outros: o botão se chama só "Mudo" ou "Silenciar", que
+    pode ser outra coisa. A sua voz começa desligada, e **Gravar minha voz** no
+    aviso liga; aí o mudo do app não é respeitado.
+  - **Gravar agora**, sem chamada: não há mudo para seguir, então grava a sua voz.
 - **Parar:** pelo botão, ou sozinho 15 segundos depois que o app solta o
   microfone. A gravação entra no Histórico como arquivo, fica até você apagar
   (~115 MB por hora) e é separada por voz. Se o Handy fechar no meio, o que foi
@@ -168,7 +179,7 @@ falando.
 - Em desenvolvimento, `HANDY_FORK_FAKE_CALL=zoom bun run tauri dev` finge uma
   chamada, para ver o aviso.
 - O workflow **Fork Mac Check** compila e testa esta parte num Mac do GitHub.
-  Roda só à mão ou quando o próprio arquivo dele muda, para gastar poucos minutos.
+  Roda só à mão, para não gastar minutos do GitHub.
 
 ## Usar com o iPhone
 

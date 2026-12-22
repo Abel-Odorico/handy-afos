@@ -88,8 +88,18 @@ const bundles: Record<string, Record<string, unknown>> = {
         offerTitle: "Looks like you're in a call",
         offerText: "{{app}}. Do you want to transcribe it?",
         consent: "Let everyone know the conversation will be recorded.",
-        micNote:
-          "Your microphone is recorded even when you mute yourself in the call.",
+        micNote: "While you're muted in the call, your voice isn't recorded.",
+        voice: {
+          recording: "Your voice is being recorded.",
+          recording_unchecked:
+            "Your voice is being recorded. If you mute yourself, turn it off here too.",
+          muted: "You're muted: your voice isn't being recorded.",
+          unknown:
+            "Can't tell if you're muted, so your voice isn't being recorded.",
+          off: "Your voice isn't being recorded.",
+          turnOn: "Record my voice",
+          turnOff: "Turn off",
+        },
         accept: "Transcribe",
         decline: "Not now",
         neverFor: "Never ask in {{app}}",
@@ -390,7 +400,17 @@ const bundles: Record<string, Record<string, unknown>> = {
         offerText: "{{app}}. Quer transcrever?",
         consent: "Avise os participantes de que a conversa será gravada.",
         micNote:
-          "Seu microfone é gravado mesmo quando você se silencia na chamada.",
+          "Enquanto você estiver no mudo na chamada, sua voz não é gravada.",
+        voice: {
+          recording: "Sua voz está sendo gravada.",
+          recording_unchecked:
+            "Sua voz está sendo gravada. Se ficar no mudo, desligue aqui também.",
+          muted: "Você está no mudo: sua voz não é gravada.",
+          unknown: "Não sei se você está no mudo, então sua voz não é gravada.",
+          off: "Sua voz não está sendo gravada.",
+          turnOn: "Gravar minha voz",
+          turnOff: "Desligar",
+        },
         accept: "Transcrever",
         decline: "Agora não",
         neverFor: "Nunca perguntar em {{app}}",

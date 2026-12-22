@@ -12,27 +12,30 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::mixer::{Mixer, RATE};
+use super::mixer::{Mixer, PREBUFFER, RATE};
+use super::voice::{Verdict, VoiceGate};
 
 const TICK: Duration = Duration::from_millis(100);
+/// What the mixer still holds when the recording stops.
+const TAIL_MS: u64 = (PREBUFFER * 1000 / RATE) as u64;
 const REOPEN_EVERY: Duration = Duration::from_secs(3);
 /// How often the file is made readable, in case Handy quits mid-call.
 const FLUSH_EVERY: Duration = Duration::from_secs(5);
 
 /// Collects the microphone between ticks.
-struct MicSink(Arc<Mutex<Vec<f32>>>);
+struct MicSink(Arc<Mutex<Vec<(Instant, Vec<f32>)>>>);
 
 impl Sink for MicSink {
     fn process_chunk(&mut self, chunk: AudioChunk<'_>) {
         if let Ok(mut samples) = self.0.lock() {
-            samples.extend_from_slice(&chunk.samples[..chunk.valid_frames]);
+            samples.push((Instant::now(), chunk.samples[..chunk.valid_frames].to_vec()));
         }
     }
 }
 
 struct Mic {
     _recorder: Recorder<MicSink>,
-    samples: Arc<Mutex<Vec<f32>>>,
+    samples: Arc<Mutex<Vec<(Instant, Vec<f32>)>>>,
     failed: Arc<AtomicBool>,
 }
 
@@ -195,7 +198,13 @@ pub struct Recorded {
 }
 
 /// Records into `path` until `stop`. An error means nothing was recorded.
-pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<Recorded> {
+/// The microphone is written only where `verdicts` allow it (see `voice.rs`).
+pub fn record(
+    path: &Path,
+    mic_name: Option<&str>,
+    stop: &AtomicBool,
+    verdicts: &mpsc::Receiver<Verdict>,
+) -> Result<Recorded> {
     let mut mic = Some(Mic::open(mic_name)?);
     let mut system = SystemSource::default();
     let mut wav = hound::WavWriter::create(
@@ -209,6 +218,7 @@ pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<
     )?;
 
     let mut mixer = Mixer::default();
+    let mut gate = VoiceGate::default();
     let started = Instant::now();
     let mut last_open = started;
     let mut last_flush = started;
@@ -220,12 +230,18 @@ pub fn record(path: &Path, mic_name: Option<&str>, stop: &AtomicBool) -> Result<
                 .lock()
                 .map(|mut s| std::mem::take(&mut *s))
                 .unwrap_or_default();
-            mixer.push_mic(&samples);
+            for (arrived, samples) in samples {
+                gate.push(arrived, samples);
+            }
         }
+        for verdict in verdicts.try_iter() {
+            gate.verdict(verdict);
+        }
+        mixer.push_mic(&gate.drain(Instant::now()));
         let samples = system.read(mixer.system_heard());
         mixer.push_system(&samples);
         let written = mixer
-            .take_until(started.elapsed().as_millis() as u64)
+            .take_until(started.elapsed().as_millis() as u64 + if stopping { TAIL_MS } else { 0 })
             .into_iter()
             .try_for_each(|s| wav.write_sample((s * i16::MAX as f32) as i16));
         if let Err(e) = written {
