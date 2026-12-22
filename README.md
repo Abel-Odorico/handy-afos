@@ -3,7 +3,8 @@
 <!-- Fork: aviso deste fork (FORK.md) -->
 
 > **Este é o Handy do Abel**, com as abas **Painel**, **Transcrições** e
-> **Participantes**. Instaladores em
+> **Participantes**, chamadas, iPhone, resumos, prompts por finalidade e
+> atualização dentro do app. Instaladores em
 > [Releases](https://github.com/Abel-Odorico/handy-afos/releases/latest);
 > estrutura, o que mudou e como atualizar em [FORK.md](FORK.md).
 

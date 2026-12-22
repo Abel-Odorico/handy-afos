@@ -47,14 +47,15 @@ e as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png) e
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
 [Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
-[docs/fork/PLANO.md](docs/fork/PLANO.md).
+[docs/fork/PLANO.md](docs/fork/PLANO.md); o que aprendemos e o que falta conferir em
+[docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md).
 
 ## Estrutura do repositório
 
 ```text
 handy-afos/
 ├── FORK.md                         este guia
-├── docs/fork/                      plano, telas e prévia (preview.html)
+├── docs/fork/                      plano, aprendizados, telas e prévia
 ├── scripts/
 │   └── fork-fetch-diarization-models.sh   baixa os modelos de voz (Mac)
 ├── .github/workflows/
@@ -349,6 +350,9 @@ publica os arquivos na página **Releases**.
 - O app de Mac não é notarizado pela Apple: na primeira vez, clique com o botão
   direito no Handy > Abrir, ou libere em Ajustes do Sistema > Privacidade e
   Segurança.
+- Se faltar uma parte (por exemplo, o GitHub cancelar os jobs de Mac por falta
+  de máquinas), a Release fica como rascunho. Veja
+  [APRENDIZADOS.md](docs/fork/APRENDIZADOS.md#instaladores-e-versões).
 - Atualização automática: veja a seção abaixo.
 
 ## Atualização automática
@@ -359,7 +363,12 @@ baixa, instala e abre de novo sozinho (`src/fork/update/UpdatePrompt.tsx`).
 Ele confere ao abrir e a cada 4 horas, e respeita a opção do Handy de procurar
 atualizações.
 
-Para funcionar, uma vez só:
+O aviso lista os commits desde a versão anterior (a partir da 0.10.3009).
+Para procurar na hora, use **Verificar atualizações** no rodapé ou no menu do
+ícone. Já está ligado neste repositório desde a 0.10.3006, que foi a última a
+ser instalada à mão.
+
+Como foi ligado, uma vez só (não repita):
 
 1. **Chaves.** O workflow `Fork Keys` (`.github/workflows/fork-keys.yml`)
    cria as chaves dentro do GitHub, sem passar por ninguém: a chave que assina

@@ -1,0 +1,123 @@
+# Aprendizados do fork
+
+O que se descobriu ao construir este fork e o que ainda falta conferir. Serve
+para quem for mexer nele depois (pessoa ou IA), para não repetir os mesmos
+tropeços. O guia de uso e a estrutura estão no [FORK.md](../../FORK.md), e a
+situação de cada recurso no [PLANO.md](PLANO.md).
+
+## Branches
+
+- `main`: espelho do Handy oficial mais o fork. Recebe o fork pelo PR da
+  `fork/combined`.
+- `fork/combined`: integração. Cada recurso nasce numa branch própria e o PR é
+  mesclado aqui. É a fonte dos instaladores.
+- `fork-release`: enviar commits para ela gera um instalador. Ela só avança
+  com o mesmo conteúdo da `fork/combined`, sem commits próprios.
+- `fork-keys`: só existe para rodar o `Fork Keys` uma vez. Não use de novo
+  (veja abaixo).
+
+## Instaladores e versões
+
+- A versão é `0.10.<patch × 1000 + número da execução>` do workflow
+  `Fork Release`. Assim cada build é mais novo que o anterior, também para o
+  atualizador.
+- A publicação só acontece se Mac Apple, Mac Intel e Windows compilarem. Se uma
+  parte falha, a Release fica como **rascunho** e o app não a vê.
+- O GitHub às vezes cancela os jobs de Mac sem começar ("The job was not
+  acquired by Runner..."): faltam máquinas Mac. Não é erro do código. Espere a
+  execução terminar e use **Re-run failed jobs**, que mantém o mesmo número de
+  versão. Se já houver código novo, é mais simples gerar a versão seguinte e
+  deixar a outra como rascunho.
+- Num repositório privado, os minutos de Mac do Actions acabam rápido (o Mac
+  conta 10 vezes mais). Quando acabaram, todos os jobs foram recusados. No
+  repositório público os minutos não são cobrados.
+- Do ambiente da IA não é possível criar, editar nem publicar uma Release, nem
+  apagar branches remotas. Gerar versões é sempre enviando commits para
+  `fork-release`.
+
+## Atualização automática
+
+- As chaves são geradas uma vez, dentro do GitHub (`fork-keys.yml`), e vão para
+  um único segredo `FORK_KEYS`. **Nunca gere chaves de novo:** apps já
+  instalados só aceitam atualizações assinadas com a chave atual. O workflow se
+  recusa a rodar se o segredo já existe ou se o repositório é público (num
+  repositório público qualquer um baixa os artifacts).
+- Chaves nunca passam por chat, por arquivos de projeto nem pelo git.
+- O app de Mac é assinado com um certificado próprio, não da Apple. Mesmo sem
+  ser confiável, ele dá ao app a mesma identidade em todas as versões
+  (`identifier "com.pais.handy" and certificate leaf = H"..."`). Por isso o
+  macOS mantém Microfone e Acessibilidade depois de atualizar. Com assinatura
+  "ad-hoc", cada versão vira um app novo e o macOS pede tudo de novo.
+- O app baixa a atualização sem login, então as Releases precisam ser
+  públicas.
+- O texto do aviso vem de `notes` no `latest.json`. Até a 0.10.3008 ia vazio. A
+  partir da 0.10.3009, o workflow coloca ali a lista de commits desde a versão
+  anterior.
+- Para procurar na hora: **Verificar atualizações** no rodapé ou no menu do
+  ícone (recurso do Handy oficial, que usa o mesmo endereço).
+- A primeira versão assinada (0.10.3006) foi instalada à mão. As seguintes
+  chegam pelo aviso.
+
+## Juntar branches
+
+- Conflitos quase sempre estão nas linhas `Fork` dos arquivos do Handy
+  (`lib.rs`, `Sidebar.tsx`) e nos docs. A solução foi juntar os dois lados.
+- `src/bindings.ts` não se resolve à mão: gere de novo. No Linux, um teste
+  temporário em `lib.rs` copia o bloco `Builder` do specta de `run()` e exporta
+  o arquivo. Depois, troque o comentário da versão Linux de
+  `is_laptop` pelo da versão Mac, que é a que vale no app.
+- Tabelas novas vão em `db.rs`. Colunas acrescentadas depois de a tabela já
+  existir entram na lista `ADDED_COLUMNS`, que as cria em bancos antigos.
+- Apagar uma conversa do histórico também apaga as falas e vozes dela no
+  `dashboard.db` (desde a 0.10.3005).
+
+## Vozes
+
+- Separação com sherpa-onnx dentro do app, só no Mac. No Windows as bibliotecas
+  usam outro runtime de C e não ligam com o Handy.
+- Limiar de agrupamento 0,7: numa gravação de teste com 4 vozes, 0,5 achou 5;
+  de 0,6 a 0,8 acharam 4.
+- Memória de vozes: semelhança mínima 0,5. No mesmo teste, pessoas diferentes
+  ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
+  não entram.
+
+## Pós-processamento com a Apple Intelligence
+
+- O que mais atrapalha é pedir a resposta num campo estruturado, como o Handy
+  oficial faz. Texto simples com o ditado entre marcas, e sempre a resposta mais
+  provável, funciona melhor. O tamanho do prompt pesou menos do que parecia.
+- Mesmo com o melhor prompt, cerca de 40% dos ditados novos saem com algum erro,
+  e às vezes o conteúdo muda (uma data trocada). Para textos importantes, use um
+  modelo maior.
+- Sem Xcode, o código Swift do app não compila no Mac. O teste de prompts
+  (`scripts/fork-prompt-bench/bench.swift`) roda só com as Command Line Tools.
+
+## Compilar e testar no Linux
+
+- Pacotes apt: `libgtk-3-dev libwebkit2gtk-4.1-dev
+libayatana-appindicator3-dev librsvg2-dev libasound2-dev libevdev-dev
+libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
+- Atrás de um proxy com certificado próprio, o download do sherpa-onnx falha:
+  baixe o arquivo à parte e aponte `SHERPA_ONNX_ARCHIVE_DIR` para a pasta.
+- Para abrir o binário de debug: `LD_LIBRARY_PATH` na pasta `out/lib` de
+  `transcribe-cpp-sys` em `target/debug/build/`.
+- Teste do app de verdade no Linux: build de debug + `vite` + Xvfb +
+  WebKitWebDriver (`TAURI_AUTOMATION=true`, pacote `webkit2gtk-driver`).
+- `test_delete_reports_a_file_it_cant_remove` (do Handy oficial) falha quando
+  os testes rodam como root.
+- O workflow `Main Branch Build` do Handy oficial falha aqui, porque usa os
+  certificados do autor. Pode ser desativado.
+
+## Ainda não conferido num Mac de verdade
+
+- Chamadas: uma chamada real (som, quais apps são reconhecidos) e a leitura do
+  botão de mudo, que só foi checada na compilação. Há um teste pronto no
+  workflow manual `Fork Mac Check`.
+- iPhone: iCloud Drive de verdade, transcrição completa a partir da pasta, um
+  iPhone de verdade.
+- Resumos com a Apple Intelligence e a qualidade com um modelo real.
+- Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
+  ícone.
+- Barra de gravação: na 0.10.3007 a animação parou num Mac, e isso não se
+  repetiu no Linux nem num Mac do GitHub. **Ainda não corrigido.** As seis
+  animações novas não mexem nisso.
