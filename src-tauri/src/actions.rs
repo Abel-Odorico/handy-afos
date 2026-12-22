@@ -311,12 +311,8 @@ pub(crate) async fn post_process_transcription(
                     return PostProcessOutcome::Failed;
                 }
 
-                let token_limit = model.trim().parse::<i32>().unwrap_or(0);
-                return match apple_intelligence::process_text_with_system_prompt(
-                    &system_prompt,
-                    &user_content,
-                    token_limit,
-                ) {
+                // Fork: asks for plain text, which follows the prompt better.
+                return match apple_intelligence::clean_dictation(&system_prompt, &user_content) {
                     Ok(result) => {
                         if result.trim().is_empty() {
                             debug!("Apple Intelligence returned an empty response");

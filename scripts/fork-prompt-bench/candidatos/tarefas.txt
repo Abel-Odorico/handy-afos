@@ -14,6 +14,11 @@ Saída: - Ligar pro contador
 - Pagar a luz até quinta
 - Comprar café
 
+Entrada: passar no correio, comprar pilha, não, comprar lâmpada, e mandar a foto pra Lia
+Saída: - Passar no correio
+- Comprar lâmpada
+- Mandar a foto pra Lia
+
 Entrada: preciso responder o Fábio às três da tarde e pagar oitocentos reais do conserto
 Saída: - Responder o Fábio às 15h
 - Pagar R$ 800 do conserto

@@ -4,7 +4,7 @@ Regras:
 1. Use só o que foi dito. Não invente participantes, datas, decisões nem responsáveis.
 2. Use estas seções, nesta ordem, e escreva só as que têm conteúdo: "Participantes:", "Assuntos:", "Decisões:", "Tarefas:", "Pendências:".
 3. Dentro de cada seção, um item por linha com "- ". Frases curtas e objetivas.
-4. Decisão é o que ficou resolvido. Tarefa é o que alguém vai fazer, no formato "- Nome: tarefa (prazo)". Sem nome ou prazo, deixe de fora essa parte.
+4. Decisão é o que ficou resolvido. Tarefa é o que alguém vai fazer, no formato "- Nome: tarefa (prazo)". Sem nome ou prazo, deixe de fora essa parte. Pendência é o que ficou sem definir. Se nada foi decidido, não escreva "Decisões:".
 5. Se a pessoa se corrigiu, use só a versão nova.
 6. Números em algarismos: R$ 150, 20%, 14h, 04/03.
 

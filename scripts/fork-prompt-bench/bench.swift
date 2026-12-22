@@ -2,7 +2,7 @@
 // candidatos/atual.txt is the user's own prompt; it stays out of git.
 //   swiftc -O bench.swift -o /tmp/bench && /tmp/bench <this folder>
 // "exato" wants the very text of cases.json; "conteúdo" forgives capitals and
-// punctuation. Cases whose id starts with "n-" were written after the prompts
+// punctuation. Cases whose id starts with "z-" were written after the prompts
 // were tuned on the others, so they say how well a prompt generalizes.
 import Foundation
 import FoundationModels
@@ -47,10 +47,7 @@ let clean = cases.filter { $0.p == "limpo" }
 let text = Mode(name: "texto", tag: nil), tagged = Mode(name: "texto+transcript", tag: "transcript")
 let today = Mode(name: "hoje", greedy: false, schema: true, permissive: false, tag: nil)
 let runs: [(String, Mode, Int)] = [
-    ("atual", today, 2), ("atual", text, 1), ("atual", tagged, 1),
-    ("atual", Mode(name: "transcript sem greedy", greedy: false, tag: "transcript"), 2),
-    ("v2-exemplos", tagged, 1), ("v2-regras-exemplos", tagged, 1), ("v2-suas-regras", tagged, 1),
-    ("v2-regras-exemplos", text, 1), ("v2-regras-exemplos", today, 1),
+    ("atual", today, 2), ("atual", tagged, 1), ("v2-regras-exemplos", tagged, 1), ("v3", tagged, 1),
 ]
 for (p, m, times) in runs {
     let ins = prompt(p); var exact = 0, content = 0, fresh = 0, freshAll = 0, total = 0, secs = 0.0; var fails: [String] = []
@@ -59,7 +56,7 @@ for (p, m, times) in runs {
         let good = c.out.map(loose).contains(loose(o))
         if c.out.contains(o) { exact += 1 }
         if good { content += 1 } else { fails.append("\(c.id) => \(o.debugDescription)") }
-        if c.id.hasPrefix("n-") { freshAll += 1; if good { fresh += 1 } }
+        if c.id.hasPrefix("z-") { freshAll += 1; if good { fresh += 1 } }
     } }
     print("== \(p) | \(m.name): conteúdo \(content)/\(total) (novos \(fresh)/\(freshAll)), exato \(exact)/\(total), \(String(format: "%.2f", secs / Double(total)))s")
     if times == 1 { for f in fails { print("   ", f) } }

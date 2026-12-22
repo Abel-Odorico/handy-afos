@@ -29,6 +29,15 @@ public func processTextWithSystemPrompt(
     return responsePtr
 }
 
+// Fork: see apple_intelligence.swift.
+@_cdecl("fork_clean_dictation_apple")
+public func forkCleanDictation(
+    _ systemPrompt: UnsafePointer<CChar>,
+    _ dictation: UnsafePointer<CChar>
+) -> UnsafeMutablePointer<AppleLLMResponse> {
+    return processTextWithSystemPrompt(systemPrompt, dictation, maxTokens: 0)
+}
+
 @_cdecl("free_apple_llm_response")
 public func freeAppleLLMResponse(_ response: UnsafeMutablePointer<AppleLLMResponse>?) {
     guard let response = response else { return }

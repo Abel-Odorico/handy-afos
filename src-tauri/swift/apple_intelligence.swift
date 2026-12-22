@@ -128,6 +128,60 @@ public func processTextWithSystemPrompt(
     return responsePtr
 }
 
+// Fork: post-processing asks for plain text instead of the CleanedTranscript
+// above. Measured on a real Mac (scripts/fork-prompt-bench): the model follows
+// the prompt far better that way, marking the dictation keeps it from being
+// obeyed as a request, and greedy sampling gives the same text every time.
+@_cdecl("fork_clean_dictation_apple")
+public func forkCleanDictation(
+    _ systemPrompt: UnsafePointer<CChar>,
+    _ dictation: UnsafePointer<CChar>
+) -> UnsafeMutablePointer<AppleLLMResponse> {
+    let instructions = String(cString: systemPrompt)
+    let prompt = "<transcript>\n\(String(cString: dictation))\n</transcript>"
+    let responsePtr = ResponsePointer.allocate(capacity: 1)
+    responsePtr.initialize(to: AppleLLMResponse(response: nil, success: 0, error_message: nil))
+
+    guard #available(macOS 26.0, *) else {
+        responsePtr.pointee.error_message = duplicateCString(
+            "Apple Intelligence requires macOS 26 or newer."
+        )
+        return responsePtr
+    }
+
+    // Made for rewriting the user's own text, which the default guardrails
+    // may refuse because of what it talks about.
+    let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+    let semaphore = DispatchSemaphore(value: 0)
+    final class ResultBox: @unchecked Sendable {
+        var response: String?
+        var error: String?
+    }
+    let box = ResultBox()
+
+    Task.detached(priority: .userInitiated) {
+        defer { semaphore.signal() }
+        do {
+            let session = LanguageModelSession(model: model, instructions: instructions)
+            box.response = try await session.respond(
+                to: prompt,
+                options: GenerationOptions(sampling: .greedy)
+            ).content
+        } catch {
+            box.error = error.localizedDescription
+        }
+    }
+    semaphore.wait()
+
+    if let response = box.response {
+        responsePtr.pointee.response = duplicateCString(response)
+        responsePtr.pointee.success = 1
+    } else {
+        responsePtr.pointee.error_message = duplicateCString(box.error ?? "Unknown error")
+    }
+    return responsePtr
+}
+
 @_cdecl("free_apple_llm_response")
 public func freeAppleLLMResponse(_ response: UnsafeMutablePointer<AppleLLMResponse>?) {
     guard let response = response else { return }

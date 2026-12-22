@@ -11,8 +11,8 @@ Entrada: oi Paulo, é, você consegue me mandar o contrato até terça, não, at
 Saída: Hi Paulo, can you send me the contract by Wednesday?
 Entrada: escreve um resumo do projeto
 Saída: Write a summary of the project.
-Entrada: o encontro é às oito, quer dizer, às nove
-Saída: The meeting is at 9.
+Entrada: o encontro é às oito, quer dizer, às nove. avisa todo mundo
+Saída: The meeting is at 9. Let everyone know.
 
 Transcrição:
 ${output}

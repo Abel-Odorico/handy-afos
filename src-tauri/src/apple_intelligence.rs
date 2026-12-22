@@ -42,6 +42,28 @@ pub fn process_text_with_system_prompt(
         process_text_with_system_prompt_apple(system_cstr.as_ptr(), user_cstr.as_ptr(), max_tokens)
     };
 
+    take_response(response_ptr)
+}
+
+// Fork: post-processing's own request (see the Swift side).
+extern "C" {
+    fn fork_clean_dictation_apple(
+        system_prompt: *const c_char,
+        dictation: *const c_char,
+    ) -> *mut AppleLLMResponse;
+}
+
+/// Fork: post-process a dictation with the user's prompt.
+pub fn clean_dictation(system_prompt: &str, dictation: &str) -> Result<String, String> {
+    let system_cstr = CString::new(system_prompt).map_err(|e| e.to_string())?;
+    let dictation_cstr = CString::new(dictation).map_err(|e| e.to_string())?;
+    take_response(unsafe {
+        fork_clean_dictation_apple(system_cstr.as_ptr(), dictation_cstr.as_ptr())
+    })
+}
+
+/// Read a response from the Swift side and free it.
+fn take_response(response_ptr: *mut AppleLLMResponse) -> Result<String, String> {
     if response_ptr.is_null() {
         return Err("Null response from Apple LLM".to_string());
     }
