@@ -1012,13 +1012,14 @@ async forkSpeakersAvailable() : Promise<boolean> {
     return await TAURI_INVOKE("fork_speakers_available");
 },
 /**
- * Separate a transcription's recording by voice and transcribe each voice's
- * lines. `num_speakers` fixes how many voices to find; `None` guesses.
- * Progress arrives as `fork-speakers-progress` events.
+ * Separate a transcription's recording by voice and transcribe it. `max_voices`
+ * joins the most alike voices when more are found. It waits for a separation
+ * under way. Progress arrives as `fork-speakers-progress` events, and the
+ * conversation as it takes shape as `fork-speakers-live`.
  */
-async forkSeparateSpeakers(entryId: number, numSpeakers: number | null) : Promise<Result<SpeakerResult, string>> {
+async forkSeparateSpeakers(entryId: number, maxVoices: number | null) : Promise<Result<SpeakerResult, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("fork_separate_speakers", { entryId, numSpeakers }) };
+    return { status: "ok", data: await TAURI_INVOKE("fork_separate_speakers", { entryId, maxVoices }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1034,6 +1035,19 @@ async forkGetSpeakers(entryId: number) : Promise<Result<SpeakerResult | null, st
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * The separation under way, whoever asked for it (the user, a call or the
+ * iPhone folder).
+ */
+async forkSpeakersProgress() : Promise<SpeakerProgress | null> {
+    return await TAURI_INVOKE("fork_speakers_progress");
+},
+/**
+ * Stop separating `entry_id`; what it had before stays as it was.
+ */
+async forkCancelSpeakers(entryId: number) : Promise<void> {
+    await TAURI_INVOKE("fork_cancel_speakers", { entryId });
 },
 /**
  * Name a voice (or confirm a recognized name) and remember its voice print
@@ -1453,10 +1467,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -2097,6 +2109,18 @@ export type SpeakerName = { speaker: number; name: string;
  */
 recognized: boolean }
 /**
+ * Where a separation is.
+ */
+export type SpeakerProgress = { entry_id: number; stage: SpeakerStage; 
+/**
+ * Of this stage.
+ */
+percent: number; 
+/**
+ * Seconds left in this stage, once there's enough to tell.
+ */
+seconds_left: number | null }
+/**
  * A separated recording.
  */
 export type SpeakerResult = { entry_id: number; 
@@ -2113,6 +2137,15 @@ export type SpeakerSegment = { start_ms: number; end_ms: number;
  * 0-based voice number, in order of first appearance.
  */
 speaker: number; text: string }
+export type SpeakerStage = "starting" | 
+/**
+ * Fetching the voice model, the first time.
+ */
+"downloading" | "separating" | "transcribing" | 
+/**
+ * Over, whether it worked or not.
+ */
+"finished"
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */

@@ -36,6 +36,8 @@ use tauri_specta::Event;
 use transcribe_cpp::{Backend, RunOptions, Task, Transcript};
 
 mod chunked;
+#[path = "../fork/timed.rs"]
+mod fork_timed; // Fork: transcription by voice
 mod job;
 mod live;
 pub mod policy;

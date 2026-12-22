@@ -23,6 +23,15 @@ export function formatClock(ms: number): string {
 export const countWords = (text: string) =>
   text.trim().split(/\s+/).filter(Boolean).length;
 
+/** How many times a voice took the floor: its lines in a row are one turn. */
+export const turnsOf = (
+  segments: SpeakerResult["segments"],
+  speaker: number,
+) =>
+  segments.filter(
+    (s, i) => s.speaker === speaker && segments[i - 1]?.speaker !== speaker,
+  ).length;
+
 /** Lowercase without accents, for search. */
 export const normalize = (text: string) =>
   text

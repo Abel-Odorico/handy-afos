@@ -15,4 +15,6 @@ pub mod prompts;
 pub mod speakers;
 pub mod summaries;
 pub mod tags;
+pub mod turns;
+pub mod voice_worker;
 pub mod voices;

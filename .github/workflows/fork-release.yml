@@ -73,7 +73,7 @@ jobs:
                 ${{ toJSON(steps.notes.outputs.notes) }},
                 "",
                 "Build of this fork with the Painel, Transcrições and Participantes tabs.",
-                "Voice separation (Participantes) works on macOS only; on Windows that tab says so.",
+                "Voice separation (Participantes) downloads its model (~109 MB) the first time. Recognizing a voice you named works on macOS only.",
                 "",
                 "- macOS with Apple chip (M1 or newer): `aarch64.dmg`",
                 "- macOS with Intel chip: `x64.dmg`",
@@ -209,9 +209,9 @@ jobs:
 
       - run: bun install
 
-      # Voice separation (Participants tab) runs on macOS only; its models
-      # are bundled as app resources.
-      - name: Download voice separation models (macOS)
+      # Recognizing people by voice (Participants tab) runs on macOS only; its
+      # model is bundled as an app resource.
+      - name: Download the voice recognition model (macOS)
         if: runner.os == 'macOS'
         run: scripts/fork-fetch-diarization-models.sh
 

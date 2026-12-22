@@ -495,7 +495,7 @@ fn retry(app: &AppHandle, conn: &Connection, id: i64) -> Result<()> {
 }
 
 fn separate(app: &AppHandle, conn: &Connection, id: i64, entry_id: i64) -> Result<()> {
-    if !speakers::fork_speakers_available(app.clone()) {
+    if !speakers::fork_speakers_available() {
         return set_status(conn, id, "done", None);
     }
     if speakers::is_busy() {

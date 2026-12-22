@@ -1,38 +1,45 @@
 //! Voice separation ("who spoke when") for the Participants tab.
 //!
-//! A recording is split by voice with sherpa-onnx's offline speaker
-//! diarization (pyannote segmentation + a speaker-embedding model, both run
-//! locally through ONNX Runtime; the models ship in
-//! `resources/fork/diarization/`). Each voice's stretch of audio is then
-//! transcribed on its own with the model the user picked in Handy, so every
-//! line of text has a speaker and real start and end times.
+//! NVIDIA's Nemotron 3 Diarization (up to 8 voices) finds who speaks when. It
+//! runs in Handy's own engine, transcribe.cpp (`voice_worker`), and is
+//! downloaded the first time it's needed. The recording is then transcribed
+//! once, with the model the user picked in Handy, and each stretch of text goes
+//! to the voice speaking at that time (`timed`, `turns`).
+//!
+//! On macOS a speaker-embedding model (sherpa-onnx, in
+//! `resources/fork/diarization/`) also takes a print of each voice, to
+//! recognize people across recordings (`voices`).
 //!
 //! Results live in the fork's database (`speaker_runs`, `speaker_segments`,
 //! `speaker_names`); voices start as "Pessoa 1", "Pessoa 2"… and can be
-//! renamed. Separation is available on macOS builds; elsewhere the command
-//! reports that it isn't.
+//! renamed.
 
 use anyhow::{anyhow, bail, Result};
+use hf_hub::api::tokio::CancellationToken;
 use log::info;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Listener, Manager};
 
 use super::db::{self, history_paths, open};
+use super::turns::{self, Turn};
+use super::voice_worker::diarize;
 use super::voices;
+use crate::managers::model::fork_voice_model::VOICE_MODEL_ID;
+use crate::managers::model::ModelManager;
 use crate::managers::transcription::{ChunkControl, TranscriptionManager};
 
 /// Event the UI listens to while a separation runs.
 pub const PROGRESS_EVENT: &str = "fork-speakers-progress";
-
-/// Stretches shorter than this are folded into their neighbours.
-const MIN_SEGMENT_MS: i64 = 600;
-/// Two stretches of the same voice closer than this become one line.
-const MERGE_GAP_MS: i64 = 1200;
+/// The conversation so far, as a [`SpeakerResult`]: turns not transcribed yet
+/// have no text.
+pub const LIVE_EVENT: &str = "fork-speakers-live";
+/// The error of a separation the user stopped.
+const CANCELLED: &str = "cancelled";
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct SpeakerSegment {
@@ -64,96 +71,189 @@ pub struct SpeakerResult {
     pub names: Vec<SpeakerName>,
 }
 
-#[derive(Clone, Debug, Serialize)]
-struct Progress {
-    entry_id: i64,
-    /// "separating" or "transcribing".
-    stage: &'static str,
-    percent: u32,
+/// Where a separation is.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct SpeakerProgress {
+    pub entry_id: i64,
+    pub stage: SpeakerStage,
+    /// Of this stage.
+    pub percent: u32,
+    /// Seconds left in this stage, once there's enough to tell.
+    pub seconds_left: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeakerStage {
+    Starting,
+    /// Fetching the voice model, the first time.
+    Downloading,
+    Separating,
+    Transcribing,
+    /// Over, whether it worked or not.
+    Finished,
 }
 
 /// One separation at a time: it holds the transcription model.
 static RUNNING: Mutex<()> = Mutex::new(());
 
+struct Current {
+    progress: SpeakerProgress,
+    cancel: CancellationToken,
+}
+
+/// The separation under way, for the UI to ask about and to stop.
+static CURRENT: Mutex<Option<Current>> = Mutex::new(None);
+
+fn current() -> MutexGuard<'static, Option<Current>> {
+    CURRENT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Tells the UI how a separation is going.
+#[derive(Clone)]
+struct Reporter {
+    app: AppHandle,
+    entry_id: i64,
+    cancel: CancellationToken,
+}
+
+impl Reporter {
+    fn start(app: &AppHandle, entry_id: i64) -> Self {
+        let reporter = Self {
+            app: app.clone(),
+            entry_id,
+            cancel: CancellationToken::new(),
+        };
+        *current() = Some(Current {
+            progress: reporter.progress(SpeakerStage::Starting, 0, None),
+            cancel: reporter.cancel.clone(),
+        });
+        reporter.emit(SpeakerStage::Starting, 0, None);
+        reporter
+    }
+
+    fn progress(
+        &self,
+        stage: SpeakerStage,
+        percent: u32,
+        seconds_left: Option<u32>,
+    ) -> SpeakerProgress {
+        SpeakerProgress {
+            entry_id: self.entry_id,
+            stage,
+            percent: percent.min(100),
+            seconds_left,
+        }
+    }
+
+    fn emit(&self, stage: SpeakerStage, percent: u32, seconds_left: Option<u32>) {
+        let progress = self.progress(stage, percent, seconds_left);
+        if let Some(c) = current().as_mut() {
+            c.progress = progress.clone();
+        }
+        let _ = self.app.emit(PROGRESS_EVENT, progress);
+    }
+
+    /// `done` of `total` since `started`.
+    fn step(&self, stage: SpeakerStage, started: Instant, done: usize, total: usize) {
+        let share = done as f64 / total.max(1) as f64;
+        let elapsed = started.elapsed().as_secs_f64();
+        let left = (done > 0 && elapsed > 2.0).then(|| (elapsed / share - elapsed).ceil() as u32);
+        self.emit(stage, (share * 100.0) as u32, left);
+    }
+
+    /// Waits out dictation; an error once the user stops the separation.
+    fn proceed(&self) -> Result<()> {
+        while !self.cancel.is_cancelled() && crate::tray::dictation_in_progress(&self.app) {
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        if self.cancel.is_cancelled() {
+            bail!(CANCELLED);
+        }
+        Ok(())
+    }
+}
+
+/// Says it's over however the separation ends.
+struct Finish(Reporter);
+
+impl Drop for Finish {
+    fn drop(&mut self) {
+        self.0.emit(SpeakerStage::Finished, 100, None);
+        *current() = None;
+    }
+}
+
+/// Progress of the transcription half.
+struct Transcribing<'a> {
+    reporter: &'a Reporter,
+    started: Instant,
+}
+
+impl ChunkControl for Transcribing<'_> {
+    fn proceed(&self) -> bool {
+        self.reporter.proceed().is_ok()
+    }
+    fn progress(&self, done: usize, total: usize) {
+        self.reporter
+            .step(SpeakerStage::Transcribing, self.started, done, total);
+    }
+}
+
 /// Whether this build can separate voices.
 #[tauri::command]
 #[specta::specta]
-pub fn fork_speakers_available(app: AppHandle) -> bool {
-    cfg!(target_os = "macos") && model_paths(&app).is_ok()
+pub fn fork_speakers_available() -> bool {
+    crate::catalog::voice_model().is_some()
 }
 
-fn model_paths(app: &AppHandle) -> Result<(String, String)> {
-    let resolve = |name: &str| -> Result<String> {
-        let path = app.path().resolve(
-            format!("resources/fork/diarization/{name}"),
+/// The voice model's file, downloading it the first time.
+fn voice_model(reporter: &Reporter) -> Result<std::path::PathBuf> {
+    let models = Arc::clone(&reporter.app.state::<Arc<ModelManager>>());
+    if let Some(path) = models.voice_model_path() {
+        return Ok(path);
+    }
+    reporter.emit(SpeakerStage::Downloading, 0, None);
+    let listener = {
+        let reporter = reporter.clone();
+        let started = Instant::now();
+        reporter
+            .app
+            .clone()
+            .listen("model-download-progress", move |event| {
+                #[derive(Deserialize)]
+                struct Download {
+                    model_id: String,
+                    downloaded: usize,
+                    total: usize,
+                }
+                if let Ok(d) = serde_json::from_str::<Download>(event.payload()) {
+                    if d.model_id == VOICE_MODEL_ID {
+                        reporter.step(SpeakerStage::Downloading, started, d.downloaded, d.total);
+                    }
+                }
+            })
+    };
+    let fetched = tauri::async_runtime::block_on(models.fetch_voice_model(&reporter.cancel));
+    reporter.app.unlisten(listener);
+    fetched?.ok_or_else(|| anyhow!(CANCELLED))
+}
+
+/// The model that takes voice prints, where it's bundled.
+fn print_model(app: &AppHandle) -> Option<String> {
+    let path = app
+        .path()
+        .resolve(
+            "resources/fork/diarization/embedding.onnx",
             tauri::path::BaseDirectory::Resource,
-        )?;
-        if !path.is_file() {
-            bail!("Voice separation model missing: {}", path.display());
-        }
-        Ok(path.to_string_lossy().into_owned())
-    };
-    Ok((resolve("segmentation.onnx")?, resolve("embedding.onnx")?))
+        )
+        .ok()?;
+    path.is_file().then(|| path.to_string_lossy().into_owned())
 }
 
-/// Raw "who spoke when" for 16 kHz mono `samples`: (start s, end s, voice).
+/// A voice print for each voice, from up to 30 s of its longest turns.
 #[cfg(target_os = "macos")]
-fn diarize(
-    models: (String, String),
-    samples: &[f32],
-    num_speakers: Option<i32>,
-    mut progress: impl FnMut(u32),
-) -> Result<Vec<(f32, f32, i32)>> {
-    use sherpa_onnx::{
-        FastClusteringConfig, OfflineSpeakerDiarization, OfflineSpeakerDiarizationConfig,
-        OfflineSpeakerSegmentationModelConfig, OfflineSpeakerSegmentationPyannoteModelConfig,
-        SpeakerEmbeddingExtractorConfig,
-    };
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().min(8)) as i32;
-    let config = OfflineSpeakerDiarizationConfig {
-        segmentation: OfflineSpeakerSegmentationModelConfig {
-            pyannote: OfflineSpeakerSegmentationPyannoteModelConfig {
-                model: Some(models.0),
-                ..Default::default()
-            },
-            num_threads: threads,
-            ..Default::default()
-        },
-        embedding: SpeakerEmbeddingExtractorConfig {
-            model: Some(models.1),
-            num_threads: threads,
-            ..Default::default()
-        },
-        clustering: FastClusteringConfig {
-            num_clusters: num_speakers.filter(|n| *n > 0).unwrap_or(-1),
-            threshold: 0.7,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    let sd = OfflineSpeakerDiarization::create(&config)
-        .ok_or_else(|| anyhow!("Could not load the voice separation models"))?;
-    let result = sd
-        .process_with_callback(samples, |done, total| {
-            if total > 0 {
-                progress((done.max(0) as u32 * 100) / total as u32);
-            }
-        })
-        .ok_or_else(|| anyhow!("Voice separation failed"))?;
-    Ok(result
-        .sort_by_start_time()
-        .into_iter()
-        .map(|s| (s.start, s.end, s.speaker))
-        .collect())
-}
-
-/// A voice print for each voice, from up to 30 s of its lines.
-#[cfg(target_os = "macos")]
-fn voice_prints(
-    embedding_model: String,
-    samples: &[f32],
-    lines: &[(i64, i64, i32)],
-) -> Vec<(i32, Vec<f32>)> {
+fn voice_prints(embedding_model: String, samples: &[f32], turns: &[Turn]) -> Vec<(i32, Vec<f32>)> {
     use sherpa_onnx::{SpeakerEmbeddingExtractor, SpeakerEmbeddingExtractorConfig};
     let Some(extractor) = SpeakerEmbeddingExtractor::create(&SpeakerEmbeddingExtractorConfig {
         model: Some(embedding_model),
@@ -162,13 +262,15 @@ fn voice_prints(
     }) else {
         return Vec::new();
     };
-    let voices = lines.iter().map(|l| l.2).max().map_or(0, |m| m + 1);
+    let voices = turns.iter().map(|t| t.speaker).max().map_or(0, |m| m + 1);
     (0..voices)
         .filter_map(|voice| {
             let mut audio: Vec<f32> = Vec::new();
-            for &(start, end, _) in lines.iter().filter(|l| l.2 == voice) {
-                let from = (start * 16) as usize;
-                let to = ((end * 16) as usize).min(samples.len());
+            let mut own: Vec<&Turn> = turns.iter().filter(|t| t.speaker == voice).collect();
+            own.sort_by_key(|t| t.start_ms - t.end_ms);
+            for turn in own {
+                let from = (turn.start_ms * 16) as usize;
+                let to = ((turn.end_ms * 16) as usize).min(samples.len());
                 audio.extend_from_slice(&samples[from.min(to)..to]);
                 if audio.len() >= 30 * 16_000 {
                     break;
@@ -189,67 +291,8 @@ fn voice_prints(
 }
 
 #[cfg(not(target_os = "macos"))]
-fn voice_prints(_: String, _: &[f32], _: &[(i64, i64, i32)]) -> Vec<(i32, Vec<f32>)> {
+fn voice_prints(_: String, _: &[f32], _: &[Turn]) -> Vec<(i32, Vec<f32>)> {
     Vec::new()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn diarize(
-    _models: (String, String),
-    _samples: &[f32],
-    _num_speakers: Option<i32>,
-    _progress: impl FnMut(u32),
-) -> Result<Vec<(f32, f32, i32)>> {
-    bail!("Voice separation is only available in the macOS build for now")
-}
-
-/// Clean up raw turns into readable lines: drop blips, join a voice's
-/// consecutive turns, and number voices by first appearance.
-fn tidy(raw: &[(f32, f32, i32)], total_ms: i64) -> Vec<(i64, i64, i32)> {
-    let mut turns: Vec<(i64, i64, i32)> = raw
-        .iter()
-        .map(|&(s, e, v)| ((s * 1000.0) as i64, ((e * 1000.0) as i64).min(total_ms), v))
-        .filter(|&(s, e, _)| e > s)
-        .collect();
-    turns.sort_by_key(|t| t.0);
-
-    let mut merged: Vec<(i64, i64, i32)> = Vec::new();
-    for t in turns {
-        if let Some(last) = merged.last_mut() {
-            if last.2 == t.2 && t.0 - last.1 <= MERGE_GAP_MS {
-                last.1 = last.1.max(t.1);
-                continue;
-            }
-        }
-        merged.push(t);
-    }
-    // Fold blips into the line before (or drop a leading one).
-    let mut lines: Vec<(i64, i64, i32)> = Vec::new();
-    for t in merged {
-        if t.1 - t.0 < MIN_SEGMENT_MS {
-            if let Some(last) = lines.last_mut() {
-                last.1 = last.1.max(t.1);
-            }
-            continue;
-        }
-        match lines.last_mut() {
-            Some(last) if last.2 == t.2 => last.1 = last.1.max(t.1),
-            _ => lines.push(t),
-        }
-    }
-    // Renumber voices 0, 1, 2… by first appearance.
-    let mut order: Vec<i32> = Vec::new();
-    for l in &mut lines {
-        let idx = match order.iter().position(|v| *v == l.2) {
-            Some(i) => i,
-            None => {
-                order.push(l.2);
-                order.len() - 1
-            }
-        };
-        l.2 = idx as i32;
-    }
-    lines
 }
 
 /// Waits out dictation, like Handy's own background transcriptions.
@@ -265,17 +308,6 @@ impl ChunkControl for YieldToDictation<'_> {
         true
     }
     fn progress(&self, _done: usize, _total: usize) {}
-}
-
-fn emit(app: &AppHandle, entry_id: i64, stage: &'static str, percent: u32) {
-    let _ = app.emit(
-        PROGRESS_EVENT,
-        Progress {
-            entry_id,
-            stage,
-            percent: percent.min(100),
-        },
-    );
 }
 
 fn recording_of(app: &AppHandle, entry_id: i64) -> Result<std::path::PathBuf> {
@@ -316,84 +348,110 @@ pub(super) fn is_busy() -> bool {
 pub(super) fn run(
     app: &AppHandle,
     entry_id: i64,
-    num_speakers: Option<i32>,
+    max_voices: Option<i32>,
 ) -> Result<SpeakerResult> {
     let _guard = RUNNING
         .try_lock()
         .map_err(|_| anyhow!("Another recording is being separated; try again when it finishes"))?;
-    separate(app, entry_id, num_speakers)
+    separate(app, entry_id, max_voices)
 }
 
-/// Like the command, but waits for its turn: for recorded calls.
-pub(super) fn run_when_free(app: &AppHandle, entry_id: i64) -> Result<SpeakerResult> {
+/// Like [`run`], but waits for its turn.
+pub(super) fn run_when_free(
+    app: &AppHandle,
+    entry_id: i64,
+    max_voices: Option<i32>,
+) -> Result<SpeakerResult> {
     let _guard = RUNNING.lock().unwrap_or_else(|p| p.into_inner());
-    separate(app, entry_id, None)
+    separate(app, entry_id, max_voices)
 }
 
-fn separate(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result<SpeakerResult> {
-    let models = model_paths(app)?;
+fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<SpeakerResult> {
+    let reporter = Reporter::start(app, entry_id);
+    let _finish = Finish(reporter.clone());
+
     let path = recording_of(app, entry_id)?;
+    let model = voice_model(&reporter)?;
     let samples = crate::audio_toolkit::decode_audio_file(&path)?;
     if samples.is_empty() {
         bail!("The recording has no audio");
     }
     let total_ms = samples.len() as i64 * 1000 / 16_000;
 
-    emit(app, entry_id, "separating", 0);
-    let embedding_model = models.1.clone();
-    let raw = diarize(models, &samples, num_speakers, |p| {
-        emit(app, entry_id, "separating", p)
+    let started = Instant::now();
+    let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
+    let raw = diarize(&model, &samples, tm.may_use_gpu(), &mut |done| {
+        reporter.step(SpeakerStage::Separating, started, done, samples.len());
+        reporter.proceed()
     })?;
-    let lines = tidy(&raw, total_ms);
-    if lines.is_empty() {
+    let mut turns = turns::tidy(raw, total_ms);
+    if turns.is_empty() {
         bail!("No speech was found in the recording");
     }
-    info!("Separated entry {entry_id} into {} lines", lines.len());
-    let prints = voice_prints(embedding_model, &samples, &lines);
+    let mut prints = match print_model(app) {
+        Some(model) => voice_prints(model, &samples, &turns),
+        None => Vec::new(),
+    };
+    let max = max_voices
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|n| *n > 0);
+    turns::join_voices(&mut turns, &mut prints, max);
+    let num_speakers = turns.iter().map(|t| t.speaker).max().map_or(0, |m| m + 1);
+    info!(
+        "Entry {entry_id}: {num_speakers} voices in {} turns, {:.1}s for {:.0}s of audio",
+        turns.len(),
+        started.elapsed().as_secs_f64(),
+        total_ms as f64 / 1000.0
+    );
 
-    let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
-    tm.set_job_active(true);
-    let control = YieldToDictation { app };
-    let mut segments = Vec::new();
-    let transcribed = (|| -> Result<()> {
-        for (i, &(start, end, speaker)) in lines.iter().enumerate() {
-            emit(
-                app,
-                entry_id,
-                "transcribing",
-                (i * 100 / lines.len()) as u32,
+    let db_path = db::path(app)?;
+    let mut live = SpeakerResult {
+        entry_id,
+        created_at: chrono::Utc::now().timestamp(),
+        num_speakers,
+        duration_ms: total_ms,
+        segments: Vec::new(),
+        names: voices::assign(&prints, &voices::known(&open(&db_path)?)?)
+            .into_iter()
+            .map(|(speaker, name)| SpeakerName {
+                speaker,
+                name,
+                recognized: true,
+            })
+            .collect(),
+    };
+    let mut show = |lines: &[SpeakerSegment], until_ms: i64| {
+        live.segments = lines.to_vec();
+        live.segments
+            .extend(
+                turns
+                    .iter()
+                    .filter(|t| t.end_ms > until_ms)
+                    .map(|t| SpeakerSegment {
+                        start_ms: t.start_ms.max(until_ms),
+                        end_ms: t.end_ms,
+                        speaker: t.speaker,
+                        text: String::new(),
+                    }),
             );
-            let from = (start * 16) as usize;
-            let to = ((end * 16) as usize).min(samples.len());
-            let text = tm
-                .transcribe_in_chunks(samples[from..to].to_vec(), &control)?
-                .map(|t| t.text.trim().to_string())
-                .unwrap_or_default();
-            if !text.is_empty() {
-                segments.push(SpeakerSegment {
-                    start_ms: start,
-                    end_ms: end,
-                    speaker,
-                    text,
-                });
-            }
-        }
-        Ok(())
-    })();
+        let _ = app.emit(LIVE_EVENT, &live);
+    };
+    show(&[], 0);
+
+    tm.set_job_active(true);
+    let control = Transcribing {
+        reporter: &reporter,
+        started: Instant::now(),
+    };
+    let transcribed = tm.transcribe_by_voice(&samples, &turns, &control, &mut show);
     tm.set_job_active(false);
     if !crate::tray::dictation_in_progress(app) {
         tm.maybe_unload_immediately("voice separation");
     }
-    transcribed?;
-    emit(app, entry_id, "transcribing", 100);
+    let segments = transcribed?.ok_or_else(|| anyhow!(CANCELLED))?;
 
-    let num_speakers = segments
-        .iter()
-        .map(|s| s.speaker)
-        .max()
-        .map_or(0, |m| m + 1);
     save(
-        &db::path(app)?,
+        &db_path,
         entry_id,
         total_ms,
         num_speakers,
@@ -401,7 +459,7 @@ fn separate(app: &AppHandle, entry_id: i64, num_speakers: Option<i32>) -> Result
         &prints,
     )?;
     super::iphone::mark_dirty();
-    load(&db::path(app)?, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
+    load(&db_path, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
 }
 
 fn save(
@@ -504,20 +562,41 @@ pub(super) fn load(db_path: &Path, entry_id: i64) -> Result<Option<SpeakerResult
     }))
 }
 
-/// Separate a transcription's recording by voice and transcribe each voice's
-/// lines. `num_speakers` fixes how many voices to find; `None` guesses.
-/// Progress arrives as `fork-speakers-progress` events.
+/// Separate a transcription's recording by voice and transcribe it. `max_voices`
+/// joins the most alike voices when more are found. It waits for a separation
+/// under way. Progress arrives as `fork-speakers-progress` events, and the
+/// conversation as it takes shape as `fork-speakers-live`.
 #[tauri::command]
 #[specta::specta]
 pub async fn fork_separate_speakers(
     app: AppHandle,
     entry_id: i64,
-    num_speakers: Option<i32>,
+    max_voices: Option<i32>,
 ) -> Result<SpeakerResult, String> {
-    tauri::async_runtime::spawn_blocking(move || run(&app, entry_id, num_speakers))
+    tauri::async_runtime::spawn_blocking(move || run_when_free(&app, entry_id, max_voices))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
+}
+
+/// The separation under way, whoever asked for it (the user, a call or the
+/// iPhone folder).
+#[tauri::command]
+#[specta::specta]
+pub fn fork_speakers_progress() -> Option<SpeakerProgress> {
+    current().as_ref().map(|c| c.progress.clone())
+}
+
+/// Stop separating `entry_id`; what it had before stays as it was.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_cancel_speakers(entry_id: i64) {
+    if let Some(c) = current()
+        .as_ref()
+        .filter(|c| c.progress.entry_id == entry_id)
+    {
+        c.cancel.cancel();
+    }
 }
 
 /// A transcription's separated voices, if it has been separated.
@@ -564,22 +643,6 @@ pub fn fork_rename_speaker(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tidy_merges_a_voices_turns_drops_blips_and_renumbers() {
-        let raw = [
-            (0.0, 2.0, 3),
-            (2.5, 4.0, 3), // same voice, short gap: joins the first line
-            (4.1, 4.3, 1), // short, but joins the same voice's next turn
-            (5.0, 9.0, 1),
-            (9.05, 9.15, 2), // blip of another voice: folded into the line before
-            (9.2, 12.0, 3),
-        ];
-        assert_eq!(
-            tidy(&raw, 11_000),
-            vec![(0, 4000, 0), (4100, 9150, 1), (9200, 11_000, 0)]
-        );
-    }
 
     #[test]
     fn save_load_and_names_round_trip() {
@@ -647,24 +710,5 @@ mod tests {
         assert_eq!(names.len(), 1);
         assert_eq!((names[0].speaker, names[0].recognized), (1, true));
         assert_eq!(names[0].name, "Ana");
-    }
-
-    /// Runs the real models: set FORK_DIARIZATION_DIR to a folder with
-    /// segmentation.onnx, embedding.onnx and a multi-speaker test.wav.
-    #[cfg(target_os = "macos")]
-    #[test]
-    #[ignore]
-    fn diarize_finds_several_voices_in_a_real_recording() {
-        let dir = std::path::PathBuf::from(std::env::var("FORK_DIARIZATION_DIR").unwrap());
-        let samples = crate::audio_toolkit::decode_audio_file(&dir.join("test.wav")).unwrap();
-        let models = (
-            dir.join("segmentation.onnx").to_string_lossy().into_owned(),
-            dir.join("embedding.onnx").to_string_lossy().into_owned(),
-        );
-        let raw = diarize(models, &samples, None, |_| {}).unwrap();
-        let lines = tidy(&raw, samples.len() as i64 / 16);
-        let voices = lines.iter().map(|l| l.2).max().unwrap() + 1;
-        println!("{voices} voices, {} lines: {lines:?}", lines.len());
-        assert!(voices >= 2);
     }
 }

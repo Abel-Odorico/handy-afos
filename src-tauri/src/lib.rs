@@ -11,6 +11,7 @@ mod clipboard;
 mod commands;
 pub mod engine_supervisor;
 mod fork; // Fork-only features (see FORK.md)
+pub use fork::voice_worker::run_if_worker as run_voice_worker; // Fork
 mod helpers;
 mod input;
 mod language_detection;
@@ -826,6 +827,8 @@ pub fn run(cli_args: CliArgs) {
             fork::speakers::fork_speakers_available, // Fork: participants
             fork::speakers::fork_separate_speakers, // Fork: participants
             fork::speakers::fork_get_speakers,     // Fork: participants
+            fork::speakers::fork_speakers_progress, // Fork: participants
+            fork::speakers::fork_cancel_speakers,  // Fork: participants
             fork::speakers::fork_rename_speaker,   // Fork: participants
             fork::calls::fork_call_state,          // Fork: calls
             fork::calls::fork_call_start,          // Fork: calls

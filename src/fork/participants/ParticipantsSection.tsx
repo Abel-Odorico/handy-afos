@@ -1,16 +1,18 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
 import { commands, type DashboardEvent, type SpeakerResult } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "../i18n";
 import { useForkEvents } from "../shared/useForkEvents";
 import { openTranscription, useForkSelection } from "../shared/navigation";
+import { SeparationProgress } from "./SeparationProgress";
+import { useSeparations } from "./separations";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { PeopleList } from "./PeopleList";
 import { CallsPanel } from "../calls/CallsPanel";
 import {
+  turnsOf,
   countWords,
   formatClock,
   formatDuration,
@@ -18,14 +20,7 @@ import {
   speakerName,
 } from "../shared/format";
 
-const PROGRESS_EVENT = "fork-speakers-progress";
-const SPEAKER_CHOICES = [0, 2, 3, 4, 5, 6]; // 0 = guess
-
-interface Progress {
-  entry_id: number;
-  stage: "separating" | "transcribing";
-  percent: number;
-}
+const SPEAKER_CHOICES = [0, 2, 3, 4, 5, 6, 7, 8]; // 0 = as many as there are
 
 export const ParticipantsSection: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -33,12 +28,23 @@ export const ParticipantsSection: React.FC = () => {
   const { data, reload } = useForkEvents(null);
   const { participantsEntryId, selectForParticipants } = useForkSelection();
   const [available, setAvailable] = useState<boolean | null>(null);
-  const [result, setResult] = useState<SpeakerResult | null>(null);
+  const [saved, setSaved] = useState<SpeakerResult | null>(null);
   const [numSpeakers, setNumSpeakers] = useState(0);
-  const [running, setRunning] = useState<number | null>(null);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [focus, setFocus] = useState<number | null>(null);
+  const {
+    progress,
+    cancelling,
+    live,
+    queue,
+    errors,
+    finished,
+    separate,
+    cancel,
+  } = useSeparations();
+  const underWay = progress?.entry_id ?? queue[0]?.entryId ?? null;
+  const isBusy = (id: number) =>
+    id === underWay || queue.some((r) => r.entryId === id);
   const people = usePeople();
   const peopleList = useMemo(() => summarize(people), [people]);
 
@@ -57,13 +63,14 @@ export const ParticipantsSection: React.FC = () => {
 
   useEffect(() => {
     commands.forkSpeakersAvailable().then(setAvailable);
-    const unlisten = listen<Progress>(PROGRESS_EVENT, (e) =>
-      setProgress(e.payload),
-    );
-    return () => {
-      unlisten.then((fn) => fn());
-    };
   }, []);
+
+  const seen = useRef(finished);
+  useEffect(() => {
+    if (seen.current === finished) return;
+    seen.current = finished;
+    reload();
+  }, [finished, reload]);
 
   const separated = useMemo(
     () => (data ?? []).filter((e) => e.has_speakers).reverse(),
@@ -86,46 +93,41 @@ export const ParticipantsSection: React.FC = () => {
     null;
 
   useEffect(() => {
-    setResult(null);
+    setSaved(null);
     setFocus(null);
-    setError(null);
+  }, [current?.entry_id]);
+
+  useEffect(() => {
+    setLoadError(null);
     if (!current) return;
     let cancelled = false;
     commands.forkGetSpeakers(current.entry_id).then((r) => {
       if (cancelled) return;
-      if (r.status === "ok") setResult(r.data);
-      else setError(r.error);
+      if (r.status === "ok") setSaved(r.data);
+      else setLoadError(r.error);
     });
     return () => {
       cancelled = true;
     };
-  }, [current?.entry_id, current?.has_speakers]);
+  }, [current?.entry_id, current?.has_speakers, finished]);
 
-  const separate = async (entryId: number) => {
-    selectForParticipants(entryId);
-    setRunning(entryId);
-    setProgress(null);
-    setError(null);
-    const r = await commands.forkSeparateSpeakers(
-      entryId,
-      numSpeakers > 0 ? numSpeakers : null,
-    );
-    setRunning(null);
-    setProgress(null);
-    if (r.status === "ok") {
-      setResult(r.data);
-      reload();
-      refreshPeople();
-    } else {
-      setError(r.error);
-    }
+  // While it's being separated, the conversation as it takes shape.
+  const isLive = live !== null && live.entry_id === current?.entry_id;
+  const result = isLive ? live : saved;
+
+  const start = (entryId: number) => {
+    // Show the first one asked for; the others wait their turn.
+    if (underWay === null) selectForParticipants(entryId);
+    separate(entryId, numSpeakers);
   };
+  const error =
+    loadError ?? (current ? (errors[current.entry_id] ?? null) : null);
 
   const rename = async (speaker: number, name: string) => {
-    if (!result) return;
+    if (!result || isLive) return;
     await commands.forkRenameSpeaker(result.entry_id, speaker, name);
     const r = await commands.forkGetSpeakers(result.entry_id);
-    if (r.status === "ok") setResult(r.data);
+    if (r.status === "ok") setSaved(r.data);
     refreshPeople();
   };
 
@@ -149,22 +151,21 @@ export const ParticipantsSection: React.FC = () => {
         speaker,
         ms: mine.reduce((a, s) => a + (s.end_ms - s.start_ms), 0),
         words: mine.reduce((a, s) => a + countWords(s.text), 0),
-        turns: mine.length,
+        turns: turnsOf(result.segments, speaker),
       };
     });
   }, [result]);
   const spokenMs = stats.reduce((a, s) => a + s.ms, 0) || 1;
-  const totalTurns = result?.segments.length || 1;
+  const totalTurns = stats.reduce((a, s) => a + s.turns, 0) || 1;
 
-  const segments = result?.segments.filter(
-    (s) => focus === null || s.speaker === focus,
+  const lines = result?.segments.filter(
+    (s) => s.text && (focus === null || s.speaker === focus),
   );
 
-  const progressText = progress
-    ? t(`fork.participants.stage.${progress.stage}`, {
-        percent: progress.percent,
-      })
-    : t("fork.participants.stage.starting");
+  const titleById = (id: number) => {
+    const e = data?.find((d) => d.entry_id === id);
+    return e ? titleOf(e) : `#${id}`;
+  };
 
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
@@ -181,6 +182,16 @@ export const ParticipantsSection: React.FC = () => {
         </p>
       )}
 
+      {progress && (
+        <SeparationProgress
+          title={titleById(progress.entry_id)}
+          progress={progress}
+          waiting={queue.filter((r) => r.entryId !== underWay).length}
+          cancelling={cancelling}
+          onCancel={() => cancel(progress.entry_id)}
+        />
+      )}
+
       <CallsPanel />
 
       {peopleList.length > 0 && (
@@ -190,10 +201,7 @@ export const ParticipantsSection: React.FC = () => {
         >
           <PeopleList
             people={peopleList}
-            titleOf={(id) => {
-              const e = data?.find((d) => d.entry_id === id);
-              return e ? titleOf(e) : `#${id}`;
-            }}
+            titleOf={titleById}
             onOpen={(id) => selectForParticipants(id)}
           />
         </SettingsGroup>
@@ -266,21 +274,20 @@ export const ParticipantsSection: React.FC = () => {
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={running !== null || available === false}
-                  onClick={() => separate(e.entry_id)}
+                  disabled={available === false || e.entry_id === underWay}
+                  onClick={() =>
+                    isBusy(e.entry_id) ? cancel(e.entry_id) : start(e.entry_id)
+                  }
                 >
-                  {running === e.entry_id
-                    ? progressText
-                    : t("fork.participants.separate")}
+                  {e.entry_id === underWay
+                    ? t("fork.participants.inProgress")
+                    : isBusy(e.entry_id)
+                      ? t("fork.participants.leaveQueue")
+                      : t("fork.participants.separate")}
                 </Button>
               </div>
             ))}
           </div>
-          {running !== null && (
-            <p className="text-xs text-ink-2">
-              {progressText} {t("fork.participants.takesAWhile")}
-            </p>
-          )}
           {error && <p className="text-xs text-error break-words">{error}</p>}
         </div>
       </SettingsGroup>
@@ -293,11 +300,11 @@ export const ParticipantsSection: React.FC = () => {
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={running !== null || available === false}
-                onClick={() => separate(current.entry_id)}
+                disabled={available === false || isBusy(current.entry_id)}
+                onClick={() => start(current.entry_id)}
               >
-                {running === current.entry_id
-                  ? progressText
+                {isBusy(current.entry_id)
+                  ? t("fork.participants.inProgress")
                   : t("fork.participants.redo")}
               </Button>
               <Button
@@ -335,7 +342,11 @@ export const ParticipantsSection: React.FC = () => {
                           width: `${((s.end_ms - s.start_ms) / result.duration_ms) * 100}%`,
                           background: speakerColor(s.speaker),
                           opacity:
-                            focus === null || focus === s.speaker ? 1 : 0.25,
+                            focus !== null && focus !== s.speaker
+                              ? 0.25
+                              : s.text
+                                ? 1
+                                : 0.5,
                         }}
                       />
                     </React.Fragment>
@@ -378,13 +389,14 @@ export const ParticipantsSection: React.FC = () => {
                       onKeyDown={(e) => {
                         if (e.key === "Enter") e.currentTarget.blur();
                       }}
+                      disabled={isLive}
                       aria-label={t("fork.participants.rename", {
                         n: s.speaker + 1,
                       })}
                       className="flex-1 min-w-0 bg-transparent text-sm font-medium border-b border-transparent hover:border-line focus:border-logo-primary outline-none"
                     />
                   </div>
-                  {recognized(s.speaker) && (
+                  {recognized(s.speaker) && !isLive && (
                     <div className="flex items-center gap-2 text-xs">
                       <span className="px-1.5 py-0.5 rounded bg-logo-primary/15 text-ink-2">
                         {t("fork.participants.recognized")}
@@ -456,29 +468,40 @@ export const ParticipantsSection: React.FC = () => {
             }
           >
             <div className="divide-y divide-line">
-              {segments?.map((s, i) => (
-                <button
-                  key={i}
-                  onClick={() =>
-                    openTranscription(current.entry_id, s.start_ms)
-                  }
-                  className="w-full text-start px-4 py-2 flex gap-3 cursor-pointer hover:bg-line/60"
-                >
-                  <span className="text-xs text-ink-3 tabular-nums w-12 shrink-0 pt-0.5">
-                    {formatClock(s.start_ms)}
-                  </span>
-                  <span className="flex-1">
-                    <span className="flex items-center gap-1.5 text-xs font-medium">
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ background: speakerColor(s.speaker) }}
-                      />
-                      {nameOf(s.speaker)}
+              {lines?.map((s, i) => {
+                // One name over everything a person says in a row.
+                const sameVoice = lines[i - 1]?.speaker === s.speaker;
+                return (
+                  <button
+                    key={s.start_ms}
+                    onClick={() =>
+                      openTranscription(current.entry_id, s.start_ms)
+                    }
+                    className="w-full text-start px-4 py-2 flex gap-3 cursor-pointer hover:bg-line/60"
+                  >
+                    <span className="text-xs text-ink-3 tabular-nums w-12 shrink-0 pt-0.5">
+                      {formatClock(s.start_ms)}
                     </span>
-                    <span className="text-sm">{s.text}</span>
-                  </span>
-                </button>
-              ))}
+                    <span className="flex-1">
+                      {!sameVoice && (
+                        <span className="flex items-center gap-1.5 text-xs font-medium">
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ background: speakerColor(s.speaker) }}
+                          />
+                          {nameOf(s.speaker)}
+                        </span>
+                      )}
+                      <span className="text-sm">{s.text}</span>
+                    </span>
+                  </button>
+                );
+              })}
+              {isLive && (
+                <p className="px-4 py-3 text-xs text-ink-3 animate-pulse">
+                  {t("fork.participants.moreComing")}
+                </p>
+              )}
             </div>
           </SettingsGroup>
         </>

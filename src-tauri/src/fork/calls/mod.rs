@@ -543,7 +543,7 @@ fn finish(app: &AppHandle, entry_id: i64, mic_only: bool) {
 /// Returns whether the voices were separated.
 fn transcribe(app: &AppHandle, entry_id: i64) -> Result<bool> {
     let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
-    let (text, language, separated) = match speakers::run_when_free(app, entry_id) {
+    let (text, language, separated) = match speakers::run_when_free(app, entry_id, None) {
         Ok(result) if !result.segments.is_empty() => {
             let lines: Vec<_> = result.segments.into_iter().map(|s| s.text).collect();
             (lines.join("\n"), None, true)

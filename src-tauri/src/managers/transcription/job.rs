@@ -15,7 +15,7 @@ use crate::engine_supervisor::EngineError;
 use crate::managers::audio::create_detector;
 
 /// Tries per chunk when a dictation's cancel interrupts it.
-const MAX_CHUNK_ATTEMPTS: usize = 3;
+pub(super) const MAX_CHUNK_ATTEMPTS: usize = 3;
 
 /// Audio handed to the chunker at a time: the first chunk is transcribed
 /// without scoring the whole file first. Cuts match the whole-file plan (a
