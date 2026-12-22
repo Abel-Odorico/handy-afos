@@ -342,7 +342,23 @@ Em **Pós-Processamento**, abaixo do editor de prompts do Handy:
 - **Troca rápida**: ícone do Handy > **Prompt**, sem abrir as configurações.
   Aparece com o pós-processamento ligado e pelo menos dois prompts.
 
-Tela: [prompts](docs/fork/prompts.png).
+Telas: [prompts](docs/fork/prompts.png), [as duas etapas](docs/fork/etapas.png).
+
+**Transcrever ou pós-processar.** O topo da tela explica as duas etapas e mostra
+o atalho de cada uma. Na barra de gravação, a segunda etapa aparece como
+"Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Handy
+não passam pelo pós-processamento.
+
+**Textos longos** (`src-tauri/src/fork/long_text.rs`):
+
+- O tempo máximo é de 1 minuto a cada 3.000 caracteres (uns 3 minutos e meio de
+  fala), até 4 minutos.
+- Com um modelo neste computador, um texto que falha inteiro é refeito em partes,
+  cortadas no fim das frases. Se uma parte falha, sai o texto original. Um prompt
+  de e-mail ou ata pode então repetir a saudação ou os títulos em cada parte.
+- Com um modelo neste computador, acima de 12.000 caracteres (uns 15 minutos) o
+  texto sai na hora, como foi transcrito, com um aviso que indica o Resumo.
+- Com um serviço na internet não há limite de tamanho, só o de tempo.
 
 **Apple Intelligence.** O Handy oficial pede a resposta dentro de um campo
 estruturado. O fork pede texto simples, põe o ditado entre marcas e usa sempre a

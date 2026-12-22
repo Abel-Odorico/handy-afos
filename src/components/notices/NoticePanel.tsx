@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import type { NoticeLevel } from "@/bindings";
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
+import { longTextNotice } from "@/fork/prompts/notice"; // Fork
 import { noticeDisplay } from "@/lib/notices";
 import { type LocalNotice, useNoticeStore } from "@/stores/noticeStore";
 
@@ -142,6 +143,7 @@ export const NoticePanel: React.FC = () => {
           title: t(title),
           explanation: explanation?.(t),
           detail: notice.detail,
+          ...longTextNotice(notice, t), // Fork
           onDismiss: () => dismiss(notice),
         };
       }),
