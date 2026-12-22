@@ -67,7 +67,7 @@ handy-afos/
 │   │   ├── participants/           aba Participantes
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── iphone/                 Painel > iPhone
-│   │   ├── overlay/                arrastar a barra de gravação
+│   │   ├── overlay/                barra de gravação: arrastar e animações
 │   │   ├── prompts/                prompts prontos e campo de teste
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
 │   │   └── shared/                 dados, formatos e navegação entre abas
@@ -103,6 +103,9 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/overlay.rs`: duas chamadas a `fork::overlay_drag::adjust`, que
   trocam a posição calculada pela que você escolheu.
 - `src-tauri/src/shortcut/mod.rs`: escolher Topo ou Base esquece essa posição.
+- `src/overlay/RecordingOverlay.tsx`: o arrasto (`useOverlayDrag`), de que lado
+  a barra cresce (`forkOverlayEdge`) e a animação escolhida.
+- `src/components/settings/advanced/AdvancedSettings.tsx`: a escolha da animação.
 - `src/components/settings/post-processing/PostProcessingSettings.tsx`: os
   prompts prontos e o campo de teste, abaixo do editor de prompts.
 - `src-tauri/src/tray.rs`: o submenu Prompt.
@@ -110,8 +113,6 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   a chamada `apple_intelligence::clean_dictation`.
 - `src-tauri/src/apple_intelligence.rs` e `src-tauri/swift/`: o pedido em texto
   simples (`fork_clean_dictation_apple`).
-- `src/overlay/RecordingOverlay.tsx`: o arrasto (`useOverlayDrag`) e de que lado
-  a barra cresce (`forkOverlayEdge`).
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
@@ -240,6 +241,15 @@ Regras que vale saber:
 - No Linux com Wayland o sistema não deixa escolher a posição, então não há
   arrasto.
 - A posição fica em `overlay_position.json`, fora da exportação de dados.
+
+## Animação da barra de gravação
+
+Em **Avançado > Animação da Gravação** há seis opções: Barras (a original),
+Onda, Espectro, Esfera, Pontos e Brilho. Cada uma tem um movimento para quando o
+Handy escuta, que segue o volume da voz, e outro para quando processa. A escolha
+vale a partir da próxima gravação e fica só neste computador. Para criar outra,
+acrescente o nome em `ANIMATIONS` (`src/fork/overlay/animations.tsx`), os dois
+desenhos e o texto em `src/fork/i18n.ts`.
 
 ## Prompts do pós-processamento
 

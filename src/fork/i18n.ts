@@ -119,6 +119,19 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitle: "Call",
         entryTitleIn: "Call on {{app}}",
       },
+      animation: {
+        title: "Recording Animation",
+        description:
+          "How the overlay moves while it listens and while it processes. The change applies from the next recording.",
+        options: {
+          bars: "Bars",
+          wave: "Wave",
+          spectrum: "Spectrum",
+          orb: "Orb",
+          dots: "Dots",
+          glow: "Glow",
+        },
+      },
       update: {
         title: "A new version of Handy is available",
         versions: "You have {{current}}; the new one is {{next}}.",
@@ -429,6 +442,19 @@ const bundles: Record<string, Record<string, unknown>> = {
         open: "Abrir",
         entryTitle: "Chamada",
         entryTitleIn: "Chamada em {{app}}",
+      },
+      animation: {
+        title: "Animação da Gravação",
+        description:
+          "Como a barra se mexe enquanto escuta e enquanto processa. A mudança vale a partir da próxima gravação.",
+        options: {
+          bars: "Barras",
+          wave: "Onda",
+          spectrum: "Espectro",
+          orb: "Esfera",
+          dots: "Pontos",
+          glow: "Brilho",
+        },
       },
       update: {
         title: "Nova versão do Handy disponível",
