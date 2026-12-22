@@ -72,6 +72,8 @@ struct MenuInputs {
     update_checks_enabled: bool,
     /// The language submenu, when the selected model has languages to pick.
     language: Option<LanguageMenu>,
+    /// Fork: the post-processing prompt submenu.
+    prompts: Option<crate::fork::prompts::PromptMenu>,
 }
 
 /// What the language submenu shows: `(code, name)` entries, with codes as
@@ -384,6 +386,7 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
     TrayDesired {
         icon_path: get_icon_path(theme, icon_state, badge),
         menu: MenuInputs {
+            prompts: crate::fork::prompts::menu(&settings), // Fork
             busy: icon_state.is_busy(),
             models_locked,
             secure_input,
@@ -751,6 +754,10 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
                 &quit_i,
             ],
         )?;
+        // Fork: below the language submenu, which goes in above it next.
+        if let Some(prompts) = &inputs.prompts {
+            menu.insert(&crate::fork::prompts::submenu(app, prompts)?, 5)?;
+        }
         // Right below the model submenu: version, separator, copy, separator, model.
         if let Some(language) = &inputs.language {
             menu.insert(&language_submenu(app, &strings, language)?, 5)?;
@@ -1059,6 +1066,7 @@ mod tests {
             locale: "en".to_string(),
             update_checks_enabled: true,
             language: None,
+            prompts: None, // Fork
         }
     }
 

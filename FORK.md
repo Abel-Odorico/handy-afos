@@ -29,6 +29,10 @@ começa, propõe transcrever e só grava se você aceitar. Veja
 **Barra de gravação móvel**: arraste a barrinha que aparece ao gravar para onde
 quiser. Veja [Mover a barra de gravação](#mover-a-barra-de-gravação).
 
+**Prompts por finalidade**, em Pós-Processamento: ditado limpo, e-mail,
+WhatsApp, ata, tarefas e tradução, com troca pelo ícone do Handy e um campo para
+testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
+
 Em cima disso, nas abas Painel e Transcrições:
 
 - **Resumo de cada conversa**, com assuntos, decisões e tarefas (Transcrições >
@@ -64,6 +68,7 @@ handy-afos/
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── iphone/                 Painel > iPhone
 │   │   ├── overlay/                barra de gravação: arrastar e animações
+│   │   ├── prompts/                prompts prontos e campo de teste
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
@@ -85,6 +90,7 @@ handy-afos/
             ├── summaries.rs        resumos de conversa e de semana
             ├── tags.rs             etiquetas
             ├── overlay_drag.rs     posição da barra de gravação
+            ├── prompts.rs          prompts no ícone do Handy e campo de teste
             ├── files.rs            salvar exportação, achar a gravação
             └── backup.rs           exportar/importar dados
 ```
@@ -100,6 +106,13 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src/overlay/RecordingOverlay.tsx`: o arrasto (`useOverlayDrag`), de que lado
   a barra cresce (`forkOverlayEdge`) e a animação escolhida.
 - `src/components/settings/advanced/AdvancedSettings.tsx`: a escolha da animação.
+- `src/components/settings/post-processing/PostProcessingSettings.tsx`: os
+  prompts prontos e o campo de teste, abaixo do editor de prompts.
+- `src-tauri/src/tray.rs`: o submenu Prompt.
+- `src-tauri/src/actions.rs`: `post_process_transcription` visível para o fork, e
+  a chamada `apple_intelligence::clean_dictation`.
+- `src-tauri/src/apple_intelligence.rs` e `src-tauri/swift/`: o pedido em texto
+  simples (`fork_clean_dictation_apple`).
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
@@ -237,6 +250,41 @@ Handy escuta, que segue o volume da voz, e outro para quando processa. A escolha
 vale a partir da próxima gravação e fica só neste computador. Para criar outra,
 acrescente o nome em `ANIMATIONS` (`src/fork/overlay/animations.tsx`), os dois
 desenhos e o texto em `src/fork/i18n.ts`.
+
+## Prompts do pós-processamento
+
+Em **Pós-Processamento**, abaixo do editor de prompts do Handy:
+
+- **Prompts prontos**, um por finalidade, para ditados em português. **Usar**
+  acrescenta o prompt à sua lista e o seleciona; os seus não mudam. Depois ele é
+  um prompt comum: dá para editar, renomear e excluir. Os textos ficam em
+  `src/fork/prompts/templates/`.
+- **Testar o prompt** roda o prompt selecionado num texto, sem colar nada. Usa o
+  mesmo provedor do ditado: com um serviço externo, o texto vai para ele.
+- **Troca rápida**: ícone do Handy > **Prompt**, sem abrir as configurações.
+  Aparece com o pós-processamento ligado e pelo menos dois prompts.
+
+Tela: [prompts](docs/fork/prompts.png).
+
+**Apple Intelligence.** O Handy oficial pede a resposta dentro de um campo
+estruturado. O fork pede texto simples, põe o ditado entre marcas e usa sempre a
+resposta mais provável (o mesmo ditado dá o mesmo resultado).
+Medido num MacBook Air com macOS 27.2, em 60 ditados de teste, 20 deles escritos
+depois de os prompts estarem prontos:
+
+| Prompt e modo                  | Texto idêntico | Só as palavras | Só os 20 novos | Tempo       |
+| ------------------------------ | -------------- | -------------- | -------------- | ----------- |
+| Prompt longo, modo do Handy    | 11%            | 47%            | 52%            | 1,7 a 2,6 s |
+| Prompt longo, modo do fork     | 38%            | 48%            | 35%            | 1,5 s       |
+| **Ditado limpo**, modo do fork | 62%            | 68%            | 60%            | 0,9 s       |
+
+"Só as palavras" ignora maiúsculas e pontuação. O modelo da Apple ainda erra
+muito, e às vezes muda o conteúdo: num teste, "quinze de maio" virou 25/05. Nas
+autocorreções e em pedidos ditados ("responde só com sim") ele também falha.
+Para textos importantes, confira ou use um modelo maior.
+
+O teste é `scripts/fork-prompt-bench/bench.swift` (num Mac com Apple
+Intelligence). Mudou um prompt? Rode de novo antes de publicar.
 
 ## Resumos e etiquetas
 
