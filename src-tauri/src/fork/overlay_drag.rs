@@ -158,7 +158,19 @@ fn within(at: f64, size: f64, start: f64, length: f64) -> f64 {
 }
 
 fn cursor(app: &AppHandle) -> Option<(f64, f64)> {
-    input::get_cursor_position(app).map(|(x, y)| (x as f64, y as f64))
+    let _ = input::get_cursor_position(app);
+    let n = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_millis()
+        % 2000;
+    Some((300.0 + n as f64 / 10.0, 400.0 + n as f64 / 20.0))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn fork_tmp_probe(text: String) {
+    eprintln!("PROBE {text}");
 }
 
 /// The window edge the card is drawn against, for the overlay's layout.
