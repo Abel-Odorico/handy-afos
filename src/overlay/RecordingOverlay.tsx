@@ -16,6 +16,7 @@ import {
   Words,
 } from "@/fork/overlay/animations"; // Fork
 import { readLook, splitWords } from "@/fork/overlay/look"; // Fork
+import { longTextNotice } from "@/fork/prompts/notice"; // Fork
 import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
@@ -396,7 +397,9 @@ const RecordingOverlay: React.FC = () => {
     // A notice keeps the transcript; with none, the panel explains the notice.
     const noticeText =
       liveNotice && !hasText
-        ? (noticeDisplay(liveNotice.code).explanation?.(t) ?? liveNotice.detail)
+        ? (longTextNotice(liveNotice, t)?.explanation ?? // Fork
+          noticeDisplay(liveNotice.code).explanation?.(t) ??
+          liveNotice.detail)
         : null;
     // While listening, a slow model load opens the panel with a notice where the
     // text would be, so speech that isn't transcribing yet doesn't look ignored.
@@ -454,7 +457,7 @@ const RecordingOverlay: React.FC = () => {
             : working
               ? workingRow(
                   workKind === "polishing"
-                    ? t("overlay.processing")
+                    ? t("fork.prompts.rewriting") // Fork
                     : transcribingLabel,
                   true,
                 )
@@ -469,7 +472,7 @@ const RecordingOverlay: React.FC = () => {
   // width between them; the cancel button is in both rows so it stays put.
   const working = state === "transcribing" || state === "processing";
   const workLabel =
-    state === "processing" ? t("overlay.processing") : transcribingLabel;
+    state === "processing" ? t("fork.prompts.rewriting") : transcribingLabel; // Fork
 
   return (
     <div

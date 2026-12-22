@@ -312,7 +312,14 @@ pub(crate) async fn post_process_transcription(
                 }
 
                 // Fork: asks for plain text, which follows the prompt better.
-                return match apple_intelligence::clean_dictation(&system_prompt, &user_content) {
+                // It blocks until the model answers, so it runs on a thread of
+                // its own and the time limit and a cancel still work.
+                let reply = tauri::async_runtime::spawn_blocking(move || {
+                    apple_intelligence::clean_dictation(&system_prompt, &user_content)
+                })
+                .await
+                .unwrap_or_else(|e| Err(e.to_string()));
+                return match reply {
                     Ok(result) => {
                         if result.trim().is_empty() {
                             debug!("Apple Intelligence returned an empty response");
@@ -450,6 +457,8 @@ pub(crate) struct ProcessedTranscription {
     pub post_process_prompt: Option<String>,
     /// `final_text` is the bare transcript because post-processing failed.
     pub post_process_failed: bool,
+    /// Fork: it failed because the text is too long for the model.
+    pub post_process_too_long: bool,
 }
 
 pub(crate) async fn process_transcription_output(
@@ -462,23 +471,21 @@ pub(crate) async fn process_transcription_output(
     let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
+    let mut post_process_too_long = false; // Fork
 
     if post_process {
+        // Fork: long texts have their own time limit and rules.
+        use crate::fork::long_text::{self, LongOutcome};
         // A reply that's blank once cleaned is no better than none.
-        let outcome = match tokio::time::timeout(
-            POST_PROCESS_TIMEOUT,
-            post_process_transcription(&settings, &final_text),
-        )
-        .await
-        {
-            Ok(PostProcessOutcome::Done(text)) => non_blank_post_processed_text(text)
-                .map_or(PostProcessOutcome::Failed, PostProcessOutcome::Done),
-            Ok(outcome) => outcome,
-            Err(_) => {
-                warn!(
-                    "Post-processing timed out after {:?}; pasting the original transcription",
-                    POST_PROCESS_TIMEOUT
-                );
+        let outcome = match long_text::post_process(&settings, &final_text).await {
+            LongOutcome::Processed(PostProcessOutcome::Done(text)) => {
+                non_blank_post_processed_text(text)
+                    .map_or(PostProcessOutcome::Failed, PostProcessOutcome::Done)
+            }
+            LongOutcome::Processed(outcome) => outcome,
+            LongOutcome::TimedOut => PostProcessOutcome::Failed,
+            LongOutcome::TooLong => {
+                post_process_too_long = true;
                 PostProcessOutcome::Failed
             }
         };
@@ -507,6 +514,7 @@ pub(crate) async fn process_transcription_output(
         post_processed_text,
         post_process_prompt,
         post_process_failed,
+        post_process_too_long, // Fork
     }
 }
 
@@ -888,6 +896,7 @@ impl ShortcutAction for TranscribeAction {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
                                 let post_process_failed = processed.post_process_failed;
+                                let too_long = processed.post_process_too_long; // Fork
                                 let rm_for_paste = Arc::clone(&rm);
                                 // Taken before the paste thread exists, and so
                                 // before the next session can start.
@@ -928,6 +937,12 @@ impl ShortcutAction for TranscribeAction {
                                                         Notice::new(
                                                             NoticeCode::PostProcessFailed,
                                                             NoticeSource::Dictation,
+                                                        )
+                                                        // Fork
+                                                        .with_detail(
+                                                            crate::fork::long_text::notice_detail(
+                                                                too_long,
+                                                            ),
                                                         )
                                                     });
                                                     (TranscriptionOutcome::Typed, notice)

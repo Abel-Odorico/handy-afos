@@ -281,13 +281,16 @@ impl TranscriptionJobManager {
                 }
                 Ok(JobEnd::Finished {
                     post_process_failed,
+                    too_long,
                 }) => {
                     // Clear first, so the warning about this job survives it.
                     notices::clear(&self.app, NoticeSource::File);
                     if post_process_failed {
                         notices::raise(
                             &self.app,
-                            Notice::new(NoticeCode::FilePostProcessFailed, NoticeSource::File),
+                            Notice::new(NoticeCode::FilePostProcessFailed, NoticeSource::File)
+                                // Fork
+                                .with_detail(crate::fork::long_text::notice_detail(too_long)),
                         );
                     }
                     TranscriptionJobStatus::Finished
@@ -336,6 +339,7 @@ impl TranscriptionJobManager {
             return Ok(JobEnd::Cancelled);
         }
         let post_process_failed = processed.post_process_failed;
+        let too_long = processed.post_process_too_long; // Fork
         hm.update_transcription(
             entry.id,
             text,
@@ -345,13 +349,17 @@ impl TranscriptionJobManager {
         )?;
         Ok(JobEnd::Finished {
             post_process_failed,
+            too_long,
         })
     }
 }
 
 /// A cancelled job changes no notices.
 enum JobEnd {
-    Finished { post_process_failed: bool },
+    Finished {
+        post_process_failed: bool,
+        too_long: bool, // Fork
+    },
     Cancelled,
 }
 

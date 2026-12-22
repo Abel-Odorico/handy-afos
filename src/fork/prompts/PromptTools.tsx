@@ -112,11 +112,11 @@ const PromptTrial: React.FC = () => {
           }),
         });
       } else {
-        setError(
-          result.error === "timeout"
-            ? t("fork.prompts.try.timeout")
-            : t("fork.prompts.try.failed"),
-        );
+        const reasons: Record<string, string> = {
+          timeout: t("fork.prompts.try.timeout"),
+          too_long: t("fork.prompts.try.tooLong"),
+        };
+        setError(reasons[result.error] ?? t("fork.prompts.try.failed"));
       }
     } catch (e) {
       console.error("Failed to try the prompt:", e);
