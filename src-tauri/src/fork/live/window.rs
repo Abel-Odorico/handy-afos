@@ -29,7 +29,20 @@ pub fn set_open(app: &AppHandle, open: bool) {
             }
         }
         if let Some(window) = handle.get_webview_window(LABEL) {
-            let _ = window.show();
+            let shown = window.show();
+            // Handy is seldom the app in front, and macOS may then ignore the
+            // plain request.
+            #[cfg(target_os = "macos")]
+            {
+                use tauri_nspanel::ManagerExt;
+                if let Ok(panel) = handle.get_webview_panel(LABEL) {
+                    panel.show();
+                }
+            }
+            log::debug!(
+                "Live text: show {shown:?}, at {:?}",
+                window.outer_position()
+            );
         }
     });
 }
@@ -37,10 +50,7 @@ pub fn set_open(app: &AppHandle, open: bool) {
 /// Halfway down the right side of the screen the cursor is on: clear of the
 /// call card at the top and of the recording overlay in the middle.
 fn right_side(app: &AppHandle) -> Option<(f64, f64)> {
-    let cursor = app.cursor_position().ok();
-    let monitor = cursor
-        .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
-        .or_else(|| app.primary_monitor().ok().flatten())?;
+    let monitor = crate::overlay::get_monitor_with_cursor(app)?;
     let scale = monitor.scale_factor();
     let area = monitor.work_area();
     let (left, top) = (
@@ -76,7 +86,7 @@ fn create(app: &AppHandle) {
     let built = PanelBuilder::<_, panel::LivePanel>::new(app, LABEL)
         .url(tauri::WebviewUrl::App("src/fork/live/index.html".into()))
         .title("Handy")
-        .level(PanelLevel::Floating)
+        .level(PanelLevel::Status)
         .size(tauri::Size::Logical(tauri::LogicalSize::new(WIDTH, HEIGHT)))
         .has_shadow(true)
         .transparent(true)

@@ -41,7 +41,7 @@ jobs:
           ln -s debug src-tauri/target/Resources
           bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &
           sleep 5
-          RUST_LOG=info,handy_app_lib::fork=debug HANDY_FORK_FAKE_CALL=zoom ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
+          RUST_LOG=info,handy_app_lib::fork=debug HANDY_FORK_FAKE_CALL=zoom HANDY_FORK_SHOW_LIVE=1 ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
           APP=$!
           sleep 25
           screencapture -x "$RUNNER_TEMP/card.png" || true
@@ -60,15 +60,47 @@ jobs:
           print("SCREEN", CGDisplayBounds(CGMainDisplayID()))
           SWIFT
           echo "HANDY PID $APP"
-          swift "$RUNNER_TEMP/windows.swift"
+          swift "$RUNNER_TEMP/windows.swift" | tee "$RUNNER_TEMP/windows.txt"
           head -c 6000 "$RUNNER_TEMP/handy.log"
           kill -0 $APP
+          # The live text window is a panel of its own.
+          grep "^ONSCREEN .* 420 480$" "$RUNNER_TEMP/windows.txt"
           kill $APP
           sips -s format jpeg -s formatOptions 50 -Z 1200 "$RUNNER_TEMP/card.png" --out "$RUNNER_TEMP/card.jpg" >/dev/null
           echo "CARD-BEGIN"; base64 -i "$RUNNER_TEMP/card.jpg" | fold -w 200; echo "CARD-END"
 
+      # The real thing, without a fake call: Chrome on a page that sounds like
+      # a call. First joined muted (only the window's title tells), then with
+      # the microphone open on a page with any other title.
+      - name: Notice calls in Chrome
+        timeout-minutes: 5
+        run: |
+          pgrep -f vite >/dev/null || (bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &)
+          sleep 3
+          LOG="$RUNNER_TEMP/calls.log"
+          RUST_LOG=info,handy_app_lib::fork=debug ./src-tauri/target/debug/handy > "$LOG" 2>&1 &
+          APP=$!
+          trap 'grep -a "Using audio\|Call: \|Call card\|Noticing\|panic" "$LOG"; kill $APP $CHROME 2>/dev/null || true' EXIT
+          sleep 12
+          join() {
+            echo "Joining: $1"
+            # Not `open`, which hangs here.
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+              --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --use-mock-keychain \
+              --user-data-dir="$RUNNER_TEMP/chrome-$1" "file://$PWD/scripts/fork-fake-meet.html#$1" >/dev/null 2>&1 &
+            CHROME=$!
+            sleep 35
+            kill $CHROME || true
+            sleep 22
+          }
+          join sound-meet
+          join sound-mic
+          test "$(grep -ac "Call: Started" "$LOG")" = 2
+          test "$(grep -ac "Call: Ended" "$LOG")" = 2
+
       # After the card: these leave macOS' permission question on screen.
       - name: Run the fork's tests
+        if: always()
         working-directory: src-tauri
         run: |
           cargo test --lib fork:: -- --nocapture
@@ -78,11 +110,12 @@ jobs:
         if: always()
         timeout-minutes: 4
         run: |
-          open -na "Google Chrome" --args --no-first-run --no-default-browser-check \
-            --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html"
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+            --use-mock-keychain --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html" >/dev/null 2>&1 &
           sleep 10
           cd src-tauri
           cargo test --lib follows_the_mute -- --ignored --nocapture
+          kill %1 || true
 
       - uses: actions/upload-artifact@v4
         if: always()

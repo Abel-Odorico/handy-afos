@@ -144,7 +144,7 @@ fn load_config(app: &AppHandle) -> Result<IphoneConfig> {
 }
 
 /// iCloud Drive's folder on a Mac, when iCloud Drive is on.
-fn icloud_drive(app: &AppHandle) -> Option<PathBuf> {
+pub(super) fn icloud_drive(app: &AppHandle) -> Option<PathBuf> {
     if !cfg!(target_os = "macos") {
         return None;
     }
@@ -163,7 +163,7 @@ pub(super) fn portuguese(app: &AppHandle) -> bool {
 }
 
 /// `iCloud Drive/Handy/<name>`, created if needed.
-fn suggested_folder(app: &AppHandle, pt: &str, en: &str) -> Result<String> {
+pub(super) fn suggested_folder(app: &AppHandle, pt: &str, en: &str) -> Result<String> {
     let Some(drive) = icloud_drive(app) else {
         bail!("no_icloud");
     };
@@ -177,21 +177,21 @@ fn suggested_folder(app: &AppHandle, pt: &str, en: &str) -> Result<String> {
 // ---- Files not on this Mac yet ------------------------------------------
 
 /// The real name behind an older macOS placeholder, `.Name.m4a.icloud`.
-fn placeholder_target(name: &str) -> Option<&str> {
+pub(super) fn placeholder_target(name: &str) -> Option<&str> {
     name.strip_prefix('.')?.strip_suffix(".icloud")
 }
 
 /// Whether the file's contents are only in iCloud (macOS 14 and later keep
 /// such a file under its own name, without data).
 #[cfg(target_os = "macos")]
-fn is_dataless(meta: &std::fs::Metadata) -> bool {
+pub(super) fn is_dataless(meta: &std::fs::Metadata) -> bool {
     use std::os::macos::fs::MetadataExt;
     const SF_DATALESS: u32 = 0x4000_0000;
     meta.st_flags() & SF_DATALESS != 0
 }
 
 #[cfg(not(target_os = "macos"))]
-fn is_dataless(_: &std::fs::Metadata) -> bool {
+pub(super) fn is_dataless(_: &std::fs::Metadata) -> bool {
     false
 }
 

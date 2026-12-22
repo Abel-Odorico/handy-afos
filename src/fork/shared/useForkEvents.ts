@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { commands, events, type DashboardEvent } from "@/bindings";
+
+/** Sent by src-tauri/src/fork/sync when another computer's data came in. */
+export const DATA_CHANGED_EVENT = "fork-data-changed";
 
 /**
  * The fork's log of transcriptions made at or after `since` (Unix seconds),
@@ -27,8 +31,10 @@ export function useForkEvents(since: number | null = null) {
       clearTimeout(timer);
       timer = setTimeout(reload, 300);
     });
+    const unlistenSync = listen(DATA_CHANGED_EVENT, reload);
     return () => {
       clearTimeout(timer);
+      unlistenSync.then((fn) => fn());
       unlisten.then((fn) => fn());
     };
   }, [reload]);

@@ -21,6 +21,9 @@ const ADDED_COLUMNS: &[(&str, &str, &str)] = &[
     ("dashboard_events", "text", "TEXT"),
     ("dashboard_events", "file_name", "TEXT"),
     ("dashboard_events", "source_name", "TEXT"),
+    // Set when the user deletes the conversation, so that the deletion can be
+    // told from text that was never kept.
+    ("dashboard_events", "deleted_at", "INTEGER"),
     ("speaker_names", "recognized", "INTEGER NOT NULL DEFAULT 0"),
 ];
 
@@ -132,6 +135,23 @@ pub fn open(path: &Path) -> Result<Connection> {
             entry_id INTEGER NOT NULL,
             tag_id INTEGER NOT NULL,
             PRIMARY KEY (entry_id, tag_id)
+        );
+        -- Sync between computers; see `sync/items.rs`.
+        CREATE TABLE IF NOT EXISTS sync_entries (
+            uid TEXT PRIMARY KEY,
+            entry_id INTEGER NOT NULL UNIQUE
+        );
+        CREATE TABLE IF NOT EXISTS sync_items (
+            key TEXT PRIMARY KEY,
+            rank INTEGER NOT NULL,
+            version INTEGER NOT NULL,
+            hash TEXT NOT NULL,
+            pending TEXT,
+            sent INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sync_files (
+            name TEXT PRIMARY KEY,
+            obsolete_at INTEGER
         );",
     )?;
     for (table, column, kind) in ADDED_COLUMNS {

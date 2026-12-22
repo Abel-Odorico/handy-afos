@@ -1103,6 +1103,23 @@ async forkCallOpen() : Promise<void> {
     await TAURI_INVOKE("fork_call_open");
 },
 /**
+ * Show what an offer looks like, where it would show up.
+ */
+async forkCallExample() : Promise<void> {
+    await TAURI_INVOKE("fork_call_example");
+},
+/**
+ * Whether the offer plays a sound.
+ */
+async forkCallSetSound(on: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_sound", { on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Whether to offer when a call starts.
  */
 async forkCallSetEnabled(enabled: boolean) : Promise<Result<null, string>> {
@@ -1442,6 +1459,45 @@ async forkDeleteTag(tagId: number) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Delete a transcription and everything said in it, also one that Handy's
+ * history no longer has. Its numbers stay.
+ */
+async forkDeleteEntry(entryId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_entry", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkSyncStatus() : Promise<Result<SyncStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_sync_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save the switches and folders. One turned on without a folder gets one in
+ * iCloud Drive; `"no_icloud"` is returned when that isn't possible, and
+ * `"bad_folder"` for a folder inside Handy's own data.
+ */
+async forkSyncConfigure(config: SyncConfig) : Promise<Result<SyncStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_sync_configure", { config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sync and back up now.
+ */
+async forkSyncNow() : Promise<void> {
+    await TAURI_INVOKE("fork_sync_now");
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1708,6 +1764,35 @@ export type AutoUnavailableReason =
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
 export type CallAppInfo = { id: string; name: string }
+/**
+ * One line of "latest calls", so the user can tell a call Handy missed from
+ * an offer they didn't see.
+ */
+export type CallNotice = { 
+/**
+ * Unix milliseconds.
+ */
+at: number; app: string; outcome: CallOutcome }
+/**
+ * What became of a call Handy noticed.
+ */
+export type CallOutcome = 
+/**
+ * The offer is on the screen.
+ */
+"waiting" | "accepted" | "declined" | 
+/**
+ * The call ended without an answer.
+ */
+"unanswered" | 
+/**
+ * Offers are off, or off for this app.
+ */
+"not_asked" | 
+/**
+ * Not an app Handy knows makes calls, so it didn't offer.
+ */
+"unknown_app"
 export type CallPhase = "idle" | 
 /**
  * A call started and the user hasn't answered.
@@ -1730,9 +1815,25 @@ supported: boolean;
  */
 enabled: boolean; 
 /**
+ * Whether the offer plays a sound.
+ */
+sound: boolean; 
+/**
  * Apps never to ask about.
  */
-ignored: CallAppInfo[]; phase: CallPhase; 
+ignored: CallAppInfo[]; 
+/**
+ * The latest calls noticed, newest first.
+ */
+notices: CallNotice[]; phase: CallPhase; 
+/**
+ * The offer went unanswered for a while and is now a small reminder.
+ */
+reminder: boolean; 
+/**
+ * The offer only shows what one looks like.
+ */
+example: boolean; 
 /**
  * The call `phase` is about; `None` when started by hand.
  */
@@ -2277,6 +2378,58 @@ sent_to: string | null;
  * The conversation, or the week, has changed since.
  */
 outdated: boolean }
+export type SyncComputer = { name: string; this_one: boolean; 
+/**
+ * Unix seconds of the last change it sent.
+ */
+last_change: number }
+export type SyncConfig = { sync_enabled: boolean; sync_folder: string | null; 
+/**
+ * Receive the other computers' conversations but don't send this one's.
+ */
+receive_only: boolean; 
+/**
+ * Also sync the recordings of files and calls.
+ */
+audio_enabled: boolean; backup_enabled: boolean; backup_folder: string | null; 
+/**
+ * This computer's subfolder.
+ */
+computer: string | null; 
+/**
+ * Data was imported, which turned sync off.
+ */
+paused_by_import: boolean }
+export type SyncStatus = { config: SyncConfig; 
+/**
+ * Whether iCloud Drive is on, so folders can be suggested in it.
+ */
+icloud_available: boolean; 
+/**
+ * `"folder_missing"`, `"newer_version"`, `"unreadable_file"` or a system
+ * error.
+ */
+sync_problem: string | null; 
+/**
+ * `"folder_missing"`, `"damaged_copy"` or a system error.
+ */
+backup_problem: string | null; 
+/**
+ * Files still arriving from the cloud.
+ */
+waiting: number; 
+/**
+ * Unix seconds.
+ */
+last_sync: number | null; last_backup: number | null; computers: SyncComputer[]; 
+/**
+ * Conversations here that came from another computer.
+ */
+received: number; 
+/**
+ * Size of the recordings that would be sent.
+ */
+audio_bytes: number }
 export type Tag = { id: number; name: string; 
 /**
  * Index in the fork's color palette.

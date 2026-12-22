@@ -6,6 +6,8 @@
 //! `macos.rs` talks to CoreAudio, and `window.rs` shows the card.
 
 use anyhow::{anyhow, bail, Result};
+#[cfg(target_os = "macos")]
+use log::debug;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -43,8 +45,12 @@ const OPEN_EVENT: &str = "fork-open-entry";
 const POLL: Duration = Duration::from_secs(2);
 /// How often the call's mute is read while recording.
 const MUTE_POLL: Duration = Duration::from_millis(250);
-/// An unanswered offer goes away; the Participants tab still has it.
+/// An unanswered offer then shrinks to a reminder, up until the call ends.
 const OFFER_FOR: Duration = Duration::from_secs(60);
+/// How long the example offer stays up.
+const EXAMPLE_FOR: Duration = Duration::from_secs(15);
+/// How many calls the "latest" list remembers.
+const NOTICES: usize = 8;
 /// How long "it's ready" stays up.
 const DONE_FOR: Duration = Duration::from_secs(30);
 /// Shorter recordings are a misclick, not a call.
@@ -104,6 +110,32 @@ fn voice_state(mute: Mute, choice: Choice) -> VoiceState {
     }
 }
 
+/// What became of a call Handy noticed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum CallOutcome {
+    /// The offer is on the screen.
+    Waiting,
+    Accepted,
+    Declined,
+    /// The call ended without an answer.
+    Unanswered,
+    /// Offers are off, or off for this app.
+    NotAsked,
+    /// Not an app Handy knows makes calls, so it didn't offer.
+    UnknownApp,
+}
+
+/// One line of "latest calls", so the user can tell a call Handy missed from
+/// an offer they didn't see.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct CallNotice {
+    /// Unix milliseconds.
+    pub at: i64,
+    pub app: String,
+    pub outcome: CallOutcome,
+}
+
 /// What the card and the Participants tab show.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct CallState {
@@ -111,9 +143,17 @@ pub struct CallState {
     pub supported: bool,
     /// Whether to offer when a call starts.
     pub enabled: bool,
+    /// Whether the offer plays a sound.
+    pub sound: bool,
     /// Apps never to ask about.
     pub ignored: Vec<CallAppInfo>,
+    /// The latest calls noticed, newest first.
+    pub notices: Vec<CallNotice>,
     pub phase: CallPhase,
+    /// The offer went unanswered for a while and is now a small reminder.
+    pub reminder: bool,
+    /// The offer only shows what one looks like.
+    pub example: bool,
     /// The call `phase` is about; `None` when started by hand.
     pub app: Option<CallAppInfo>,
     /// The call going on now, answered or not.
@@ -133,8 +173,13 @@ pub struct CallState {
 
 struct Inner {
     enabled: bool,
+    sound: bool,
     ignored: Vec<CallApp>,
+    /// Newest first.
+    notices: Vec<CallNotice>,
     phase: CallPhase,
+    reminder: bool,
+    example: bool,
     app: Option<CallApp>,
     /// Calls going on, oldest first.
     current: Vec<CallApp>,
@@ -156,8 +201,12 @@ struct Inner {
 static STATE: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
     Mutex::new(Inner {
         enabled: true,
+        sound: true,
         ignored: Vec::new(),
+        notices: Vec::new(),
         phase: CallPhase::Idle,
+        reminder: false,
+        example: false,
         app: None,
         current: Vec::new(),
         started_at: None,
@@ -188,6 +237,8 @@ impl Inner {
     fn enter(&mut self, phase: CallPhase, app: Option<CallApp>) -> u64 {
         self.phase = phase;
         self.app = app;
+        self.reminder = false;
+        self.example = false;
         self.started_at = None;
         self.choice = Choice::Follow;
         self.mute = Mute::Unknown;
@@ -200,15 +251,35 @@ impl Inner {
         self.generation
     }
 
-    /// An offer or a recording keeps the card from an older call's progress.
-    fn card_is_free(&self) -> bool {
-        !matches!(self.phase, CallPhase::Offer | CallPhase::Recording)
+    fn note(&mut self, app: &str, outcome: CallOutcome) {
+        self.notices.insert(
+            0,
+            CallNotice {
+                at: chrono::Utc::now().timestamp_millis(),
+                app: app.into(),
+                outcome,
+            },
+        );
+        self.notices.truncate(NOTICES);
+    }
+
+    /// Says how the offer on the screen ended, if there is one.
+    fn settle(&mut self, outcome: CallOutcome) {
+        for notice in &mut self.notices {
+            if notice.outcome == CallOutcome::Waiting {
+                notice.outcome = outcome;
+            }
+        }
     }
 
     fn snapshot(&self) -> CallState {
         CallState {
             supported: supported(),
             enabled: self.enabled,
+            sound: self.sound,
+            notices: self.notices.clone(),
+            reminder: self.reminder,
+            example: self.example,
             ignored: self.ignored.iter().map(|a| (*a).into()).collect(),
             phase: self.phase,
             app: self.app.map(Into::into),
@@ -230,7 +301,8 @@ impl Inner {
         }
         match self.phase {
             CallPhase::Idle => None,
-            CallPhase::Offer => Some(176.0),
+            CallPhase::Offer if self.reminder => Some(84.0),
+            CallPhase::Offer => Some(196.0),
             CallPhase::Processing => Some(64.0),
             CallPhase::Recording => Some(116.0),
             CallPhase::Done | CallPhase::Failed => Some(120.0),
@@ -246,6 +318,34 @@ fn publish(app: &AppHandle) {
     };
     let _ = app.emit(STATE_EVENT, snapshot);
     window::update(app, height);
+}
+
+/// Keep the latest calls for the next time Handy opens.
+fn save_notices(app: &AppHandle) {
+    let notices = state().notices.clone();
+    let saved = serde_json::to_string(&notices)
+        .map_err(anyhow::Error::from)
+        .and_then(|json| write_setting(app, "calls_notices", &json));
+    if let Err(e) = saved {
+        warn!("Could not save the latest calls: {e}");
+    }
+}
+
+/// Shrink an unanswered offer to a reminder after a while.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn shrink(app: &AppHandle, generation: u64) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(OFFER_FOR);
+        {
+            let mut s = state();
+            if s.generation != generation {
+                return;
+            }
+            s.reminder = true;
+        }
+        publish(&app);
+    });
 }
 
 /// Go back to idle after `delay` if nothing else happened meanwhile.
@@ -294,6 +394,14 @@ pub fn init(app: &AppHandle) {
         if let Ok(Some(ignored)) = read_setting(app, "calls_ignored") {
             s.ignored = ignored.split(',').filter_map(tracker::by_id).collect();
         }
+        if let Ok(Some(sound)) = read_setting(app, "calls_sound") {
+            s.sound = sound == "1";
+        }
+        if let Ok(Some(notices)) = read_setting(app, "calls_notices") {
+            s.notices = serde_json::from_str(&notices).unwrap_or_default();
+            // Handy quit with the offer up.
+            s.settle(CallOutcome::Unanswered);
+        }
     }
     let handle = app.clone();
     std::thread::spawn(move || {
@@ -316,29 +424,61 @@ pub fn init(app: &AppHandle) {
     }
     #[cfg(target_os = "macos")]
     if supported() {
+        // Ready before the first call, like the recording overlay.
+        window::prepare(app);
         let handle = app.clone();
         std::thread::spawn(move || watch(&handle));
+    } else {
+        warn!("Noticing calls needs macOS 14.2 or newer");
     }
 }
 
 #[cfg(target_os = "macos")]
 fn watch(app: &AppHandle) {
     let mut tracker = tracker::CallTracker::default();
+    let mut unknown = tracker::UnknownApps::default();
     let mut warned = false;
+    let mut seen = Vec::new();
     loop {
         std::thread::sleep(POLL);
-        let uses = match macos::audio_uses() {
-            Ok(uses) => uses,
-            Err(e) => {
-                if !std::mem::replace(&mut warned, true) {
-                    warn!("Can't tell which apps are in a call: {e}");
+        // This thread never ends, so nothing else would free what macOS hands
+        // over in each round.
+        objc2::rc::autoreleasepool(|_| {
+            let uses = match macos::audio_uses() {
+                Ok(uses) => uses,
+                Err(e) => {
+                    if !std::mem::replace(&mut warned, true) {
+                        warn!("Can't tell which apps are in a call: {e}");
+                    }
+                    return;
                 }
-                continue;
+            };
+            let mut meetings: Vec<CallApp> = Vec::new();
+            for call in uses.iter().filter_map(|u| tracker::identify(&u.bundle_id)) {
+                if !meetings.contains(&call) && mute_macos::shows_meeting(call) {
+                    meetings.push(call);
+                }
             }
-        };
-        for event in tracker.tick(Instant::now(), &uses) {
-            on_event(app, event);
-        }
+            // For the log: what the decision was made from, when it changes.
+            let now: Vec<String> = uses
+                .iter()
+                .map(|u| format!("{} mic={} sound={}", u.bundle_id, u.input, u.output))
+                .chain(meetings.iter().map(|m| format!("{} meeting window", m.id)))
+                .collect();
+            if now != seen {
+                debug!("Using audio: [{}]", now.join(", "));
+                seen = now;
+            }
+            for event in tracker.tick(Instant::now(), &uses, &meetings) {
+                on_event(app, event);
+            }
+            for bundle_id in unknown.tick(Instant::now(), &uses) {
+                info!("Call: {bundle_id} may be in one, but isn't a known call app");
+                state().note(&bundle_id, CallOutcome::UnknownApp);
+                save_notices(app);
+                publish(app);
+            }
+        });
     }
 }
 
@@ -346,9 +486,16 @@ fn watch(app: &AppHandle) {
 fn on_event(app: &AppHandle, event: tracker::CallEvent) {
     info!("Call: {event:?}");
     let offer = apply_event(&mut state(), event);
+    save_notices(app);
+    if offer.is_some() {
+        window::move_to_user();
+    }
     publish(app);
     if let Some(generation) = offer {
-        expire(app, generation, OFFER_FOR);
+        if state().sound {
+            window::chime(app);
+        }
+        shrink(app, generation);
     }
 }
 
@@ -358,14 +505,24 @@ fn apply_event(s: &mut Inner, event: tracker::CallEvent) -> Option<u64> {
     match event {
         tracker::CallEvent::Started(call) => {
             s.current.push(call);
-            let ask = s.enabled && !s.ignored.contains(&call) && s.card_is_free();
-            ask.then(|| s.enter(CallPhase::Offer, Some(call)))
+            if s.phase == CallPhase::Recording {
+                return None;
+            }
+            // A newer call takes the place of an offer nobody answered.
+            if !s.enabled || s.ignored.contains(&call) {
+                s.note(call.name, CallOutcome::NotAsked);
+                return None;
+            }
+            s.settle(CallOutcome::Unanswered);
+            s.note(call.name, CallOutcome::Waiting);
+            Some(s.enter(CallPhase::Offer, Some(call)))
         }
         tracker::CallEvent::Ended(call) => {
             s.current.retain(|c| *c != call);
             if s.app == Some(call) {
                 match s.phase {
                     CallPhase::Offer => {
+                        s.settle(CallOutcome::Unanswered);
                         s.enter(CallPhase::Idle, None);
                     }
                     CallPhase::Recording => {
@@ -637,6 +794,7 @@ pub fn fork_call_start(app: AppHandle, title: String) -> Result<(), String> {
         if s.stop.is_some() {
             return Err("A call is already being recorded".into());
         }
+        s.settle(CallOutcome::Accepted);
         let call = match s.phase {
             CallPhase::Offer => s.app,
             _ => s.current.first().copied(),
@@ -646,6 +804,7 @@ pub fn fork_call_start(app: AppHandle, title: String) -> Result<(), String> {
         s.stop = Some(Arc::clone(&stop));
     }
     publish(&app);
+    save_notices(&app);
     std::thread::spawn(move || run_call(&app, title, &stop));
     Ok(())
 }
@@ -679,11 +838,47 @@ pub fn fork_call_dismiss(app: AppHandle) {
             CallPhase::Recording => return,
             CallPhase::Processing => s.dismissed = true,
             _ => {
+                s.settle(CallOutcome::Declined);
                 s.enter(CallPhase::Idle, None);
             }
         }
     }
     publish(&app);
+    save_notices(&app);
+}
+
+/// Show what an offer looks like, where it would show up.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_example(app: AppHandle) {
+    let generation = {
+        let mut s = state();
+        if !matches!(
+            s.phase,
+            CallPhase::Idle | CallPhase::Done | CallPhase::Failed
+        ) {
+            return;
+        }
+        let generation = s.enter(CallPhase::Offer, None);
+        s.example = true;
+        generation
+    };
+    window::move_to_user();
+    publish(&app);
+    if state().sound {
+        window::chime(&app);
+    }
+    expire(&app, generation, EXAMPLE_FOR);
+}
+
+/// Whether the offer plays a sound.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_set_sound(app: AppHandle, on: bool) -> Result<(), String> {
+    write_setting(&app, "calls_sound", if on { "1" } else { "0" }).map_err(|e| e.to_string())?;
+    state().sound = on;
+    publish(&app);
+    Ok(())
 }
 
 /// Show the finished call in the main window.
@@ -711,6 +906,7 @@ pub fn fork_call_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String
         let mut s = state();
         s.enabled = enabled;
         if !enabled && s.phase == CallPhase::Offer {
+            s.settle(CallOutcome::Declined);
             s.enter(CallPhase::Idle, None);
         }
     }
@@ -729,6 +925,7 @@ pub fn fork_call_set_ignored(app: AppHandle, app_id: String, ignored: bool) -> R
         if ignored {
             s.ignored.push(call);
             if s.phase == CallPhase::Offer && s.app == Some(call) {
+                s.settle(CallOutcome::Declined);
                 s.enter(CallPhase::Idle, None);
             }
         }
@@ -746,8 +943,12 @@ mod tests {
     fn idle() -> Inner {
         Inner {
             enabled: true,
+            sound: true,
             ignored: Vec::new(),
+            notices: Vec::new(),
             phase: CallPhase::Idle,
+            reminder: false,
+            example: false,
             app: None,
             current: Vec::new(),
             started_at: None,
@@ -782,6 +983,27 @@ mod tests {
         let mut off = idle();
         off.enabled = false;
         assert!(apply_event(&mut off, CallEvent::Started(zoom)).is_none());
+        assert_eq!(off.notices[0].outcome, CallOutcome::NotAsked);
+    }
+
+    #[test]
+    fn a_new_call_replaces_an_unanswered_offer_and_the_list_tells_both() {
+        let (zoom, teams) = (by_id("zoom").unwrap(), by_id("teams").unwrap());
+        let mut s = idle();
+        let first = apply_event(&mut s, CallEvent::Started(zoom));
+        s.reminder = true;
+        let second = apply_event(&mut s, CallEvent::Started(teams));
+        assert!(second > first);
+        assert_eq!(s.app, Some(teams));
+        assert!(!s.reminder);
+        let outcomes = |s: &Inner| s.notices.iter().map(|n| n.outcome).collect::<Vec<_>>();
+        assert_eq!(
+            outcomes(&s),
+            [CallOutcome::Waiting, CallOutcome::Unanswered]
+        );
+        apply_event(&mut s, CallEvent::Ended(teams));
+        assert_eq!(s.phase, CallPhase::Idle);
+        assert_eq!(outcomes(&s)[0], CallOutcome::Unanswered);
     }
 
     #[test]

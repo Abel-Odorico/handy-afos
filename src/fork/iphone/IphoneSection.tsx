@@ -11,6 +11,7 @@ import {
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { Button } from "@/components/ui/Button";
+import { FolderRow } from "../shared/FolderRow";
 import { openTranscription } from "../shared/navigation";
 
 /** Problems the backend names; anything else is a system error, shown as is. */
@@ -20,30 +21,6 @@ const KNOWN_PROBLEMS = [
   "no_icloud",
   "interrupted",
 ];
-
-/** "…/com~apple~CloudDocs/Handy/Gravações" as "iCloud Drive › Handy › Gravações". */
-const folderLabel = (path: string) => {
-  const inICloud = path.split("/com~apple~CloudDocs/")[1];
-  return inICloud ? ["iCloud Drive", ...inICloud.split("/")].join(" › ") : path;
-};
-
-const Folder: React.FC<{
-  path: string | null;
-  onChange: () => void;
-}> = ({ path, onChange }) => {
-  const { t } = useTranslation();
-  if (!path) return null;
-  return (
-    <div className="px-4 py-2 flex items-center justify-between gap-3">
-      <p className="text-xs text-ink-2 break-all" title={path}>
-        {folderLabel(path)}
-      </p>
-      <Button variant="secondary" size="sm" onClick={onChange}>
-        {t("fork.iphone.changeFolder")}
-      </Button>
-    </div>
-  );
-};
 
 /** iPhone recordings in, transcriptions out, through iCloud Drive folders. */
 export const IphoneSection: React.FC = () => {
@@ -134,7 +111,7 @@ export const IphoneSection: React.FC = () => {
         grouped
       />
       {config.watch_enabled && (
-        <Folder
+        <FolderRow
           path={config.watch_folder}
           onChange={() => pick("watch_folder")}
         />
@@ -149,7 +126,7 @@ export const IphoneSection: React.FC = () => {
       />
       {config.export_enabled && (
         <>
-          <Folder
+          <FolderRow
             path={config.export_folder}
             onChange={() => pick("export_folder")}
           />

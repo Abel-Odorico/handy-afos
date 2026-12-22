@@ -91,7 +91,7 @@ fn final_text<'a>(transcription: &'a str, post_processed: Option<&'a str>) -> (&
     }
 }
 
-fn preview(text: &str) -> String {
+pub(super) fn preview(text: &str) -> String {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.chars().count() <= PREVIEW_CHARS {
         flat
@@ -152,7 +152,8 @@ fn upsert(conn: &Connection, recordings_dir: &Path, row: Row<'_>, overwrite: boo
                 (entry_id, timestamp, kind, duration_ms, words, chars, language, post_processed,
                  preview, text, file_name, source_name)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
-             ON CONFLICT(entry_id) {conflict}"
+             ON CONFLICT(entry_id) {conflict}
+             WHERE dashboard_events.deleted_at IS NULL"
         ),
         params![
             row.entry_id,
@@ -311,17 +312,30 @@ pub fn get_dashboard_events(
     run().map_err(|e| e.to_string())
 }
 
+/// Delete a transcription and everything said in it, also one that Handy's
+/// history no longer has. Its numbers stay.
+#[tauri::command]
+#[specta::specta]
+pub async fn fork_delete_entry(app: AppHandle, entry_id: i64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || super::sync::delete_entry(&app, entry_id))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 /// An entry deleted from Handy's history: keep its numbers for the
 /// dashboard, but drop everything that holds what was said.
-fn forget_text(conn: &rusqlite::Connection, id: i64) -> anyhow::Result<()> {
+pub(super) fn forget_text(conn: &rusqlite::Connection, id: i64) -> anyhow::Result<()> {
     conn.execute(
         "DELETE FROM live_pieces WHERE file_name =
          (SELECT file_name FROM dashboard_events WHERE entry_id = ?1)",
         params![id],
     )?;
     conn.execute(
-        "UPDATE dashboard_events SET preview = NULL, text = NULL WHERE entry_id = ?1",
-        params![id],
+        "UPDATE dashboard_events
+         SET preview = NULL, text = NULL, deleted_at = COALESCE(deleted_at, ?2)
+         WHERE entry_id = ?1",
+        params![id, chrono::Utc::now().timestamp()],
     )?;
     for table in [
         "speaker_segments",

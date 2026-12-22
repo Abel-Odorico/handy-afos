@@ -533,6 +533,10 @@ pub fn is_settling(entry_id: i64) -> bool {
 /// Read the setting and recover what a sudden quit left behind. Call once,
 /// after the history manager is set up.
 pub fn init(app: &AppHandle) {
+    // To look at the window without a recording: see `fork-mac-check.yml`.
+    if cfg!(debug_assertions) && std::env::var_os("HANDY_FORK_SHOW_LIVE").is_some() {
+        fork_live_show(app.clone(), true);
+    }
     let mut left: Vec<String> = Vec::new();
     with_db(app, |conn| {
         let off: bool = conn.query_row(

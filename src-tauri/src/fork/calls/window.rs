@@ -2,11 +2,48 @@
 //! call and stays up while one is being recorded. It never takes the focus
 //! from the call.
 
+use std::sync::Mutex;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager};
 
 const LABEL: &str = "fork_call";
 const WIDTH: f64 = 340.0;
 const MARGIN: f64 = 12.0;
+
+/// Where the card is, while it stays up. Kept so it doesn't jump between
+/// screens when only its contents change.
+static CORNER: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+
+/// The next time it shows, the card goes to the screen the user is on.
+pub fn move_to_user() {
+    *CORNER.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+/// Creates the card, hidden, so it shows at once when a call starts.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn prepare(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if handle.get_webview_window(LABEL).is_none() {
+            create(&handle, 64.0);
+            if let Some(window) = handle.get_webview_window(LABEL) {
+                let _ = window.hide();
+            }
+        }
+    });
+}
+
+/// A short sound of the system's, so an offer isn't missed. Handy's own
+/// sounds are left out of a call's recording.
+pub fn chime(app: &AppHandle) {
+    let _ = app.run_on_main_thread(|| {
+        #[cfg(target_os = "macos")]
+        if let Some(sound) =
+            objc2_app_kit::NSSound::soundNamed(&objc2_foundation::NSString::from_str("Glass"))
+        {
+            sound.play();
+        }
+    });
+}
 
 /// Shows the card at `height`, or hides it with `None`.
 pub fn update(app: &AppHandle, height: Option<f64>) {
@@ -17,6 +54,7 @@ pub fn update(app: &AppHandle, height: Option<f64>) {
             if let Some(window) = handle.get_webview_window(LABEL) {
                 let _ = window.hide();
             }
+            move_to_user();
             return;
         };
         if handle.get_webview_window(LABEL).is_none() {
@@ -30,6 +68,15 @@ pub fn update(app: &AppHandle, height: Option<f64>) {
             let _ = window.set_position(LogicalPosition::new(x, y));
         }
         let shown = window.show();
+        // Handy is seldom the app in front, and macOS may then ignore the
+        // plain request.
+        #[cfg(target_os = "macos")]
+        {
+            use tauri_nspanel::ManagerExt;
+            if let Ok(panel) = handle.get_webview_panel(LABEL) {
+                panel.show();
+            }
+        }
         log::debug!(
             "Call card: show {shown:?}, visible {:?}, at {:?}, size {:?}",
             window.is_visible(),
@@ -39,9 +86,17 @@ pub fn update(app: &AppHandle, height: Option<f64>) {
     });
 }
 
-/// Top right of the main screen, below the menu bar.
+/// Top right of the screen the user is on, below the menu bar.
 fn corner(app: &AppHandle) -> Option<(f64, f64)> {
-    let monitor = app.primary_monitor().ok()??;
+    let mut corner = CORNER.lock().unwrap_or_else(|p| p.into_inner());
+    if corner.is_none() {
+        *corner = corner_of_user_screen(app);
+    }
+    *corner
+}
+
+fn corner_of_user_screen(app: &AppHandle) -> Option<(f64, f64)> {
+    let monitor = crate::overlay::get_monitor_with_cursor(app)?;
     let scale = monitor.scale_factor();
     let area = monitor.work_area();
     let x = (area.position.x as f64 + area.size.width as f64) / scale - WIDTH - MARGIN;
