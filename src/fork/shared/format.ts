@@ -24,10 +24,7 @@ export const countWords = (text: string) =>
   text.trim().split(/\s+/).filter(Boolean).length;
 
 /** How many times a voice took the floor: its lines in a row are one turn. */
-export const turnsOf = (
-  segments: SpeakerResult["segments"],
-  speaker: number,
-) =>
+export const turnsOf = (segments: SpeakerResult["segments"], speaker: number) =>
   segments.filter(
     (s, i) => s.speaker === speaker && segments[i - 1]?.speaker !== speaker,
   ).length;
