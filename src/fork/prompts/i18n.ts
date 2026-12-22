@@ -2,6 +2,29 @@
 import i18n from "@/i18n";
 
 const en = {
+  rewriting: "Rewriting with AI...",
+  tooLong:
+    "The text is too long for the AI on this computer, so it went out as transcribed. For a meeting, use Summary in Transcriptions.",
+  steps: {
+    title: "After you stop recording",
+    transcribe: {
+      name: "Transcribe",
+      about: "The audio becomes text, with the words you said. Always happens.",
+      shortcut: "{{keys}} does only this.",
+    },
+    rewrite: {
+      name: "Post-process",
+      about:
+        "An AI reads that text and rewrites it following the prompt you chose below. Optional, and it adds waiting time.",
+      shortcut: "{{keys}} does both steps.",
+    },
+    meetings: {
+      name: "In meetings",
+      about:
+        "Calls recorded by Handy are transcribed and split by person, without this rewriting. For the main points, use Summary. With an AI on this computer, texts over about 15 minutes of speech aren't rewritten either.",
+      open: "Open Transcriptions",
+    },
+  },
   title: "Ready-made prompts",
   description:
     "One per purpose, for dictation in Portuguese. Using one adds it to your list; the ones you have stay as they are. You can also switch prompts from the Handy icon's menu.",
@@ -37,11 +60,37 @@ const en = {
     took: "{{seconds}} s with “{{prompt}}”",
     failed:
       "The model gave no answer. Check the provider above, or try a shorter text.",
-    timeout: "The model took more than a minute, so Handy gave up.",
+    timeout: "The model took too long, so Handy gave up.",
+    tooLong:
+      "This text is too long for a model on this computer. Try a shorter part.",
   },
 };
 
 const pt: typeof en = {
+  rewriting: "Reescrevendo com IA...",
+  tooLong:
+    "O texto é longo demais para a IA deste computador, então saiu como foi transcrito. Para uma reunião, use o Resumo em Transcrições.",
+  steps: {
+    title: "Depois que você para de gravar",
+    transcribe: {
+      name: "Transcrever",
+      about:
+        "O áudio vira texto, com as palavras que você disse. Sempre acontece.",
+      shortcut: "{{keys}} faz só isto.",
+    },
+    rewrite: {
+      name: "Pós-processar",
+      about:
+        "Uma IA lê esse texto e o reescreve seguindo o prompt escolhido abaixo. É opcional e aumenta a espera.",
+      shortcut: "{{keys}} faz as duas etapas.",
+    },
+    meetings: {
+      name: "Em reuniões",
+      about:
+        "Chamadas gravadas pelo Handy são transcritas e separadas por pessoa, sem essa reescrita. Para os pontos principais, use o Resumo. Com uma IA deste computador, textos de mais de uns 15 minutos de fala também não são reescritos.",
+      open: "Abrir Transcrições",
+    },
+  },
   title: "Prompts prontos",
   description:
     "Um para cada finalidade, para ditados em português. Usar um deles o acrescenta à sua lista; os que você já tem ficam como estão. Também dá para trocar de prompt no menu do ícone do Handy.",
@@ -77,7 +126,9 @@ const pt: typeof en = {
     took: "{{seconds}} s com “{{prompt}}”",
     failed:
       "O modelo não respondeu. Confira o provedor acima ou tente um texto menor.",
-    timeout: "O modelo demorou mais de um minuto, então o Handy desistiu.",
+    timeout: "O modelo demorou demais, então o Handy desistiu.",
+    tooLong:
+      "Este texto é longo demais para um modelo deste computador. Teste um trecho menor.",
   },
 };
 
