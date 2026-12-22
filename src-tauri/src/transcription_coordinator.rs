@@ -209,6 +209,7 @@ enum Command {
     Input(InputEvent),
     Cancel { recording_was_active: bool },
     ProcessingFinished,
+    Stop, // Fork: stop button on the overlay
 }
 
 /// Decide whether a key-up should be deferred (so auto-repeat can cancel it)
@@ -514,6 +515,17 @@ impl CoordinatorState {
         }
     }
 
+    /// Fork: ends the current recording however it was started. Unlike a press,
+    /// it never starts one, so a late or repeated click does nothing.
+    fn on_stop(&mut self) -> Option<Effect> {
+        let Stage::Recording(binding_id) = &self.stage else {
+            return None;
+        };
+        let binding_id = binding_id.clone();
+        self.pending_release = None;
+        Some(self.begin_processing(binding_id, "overlay".to_string()))
+    }
+
     fn on_processing_finished(&mut self) -> Option<Effect> {
         self.stage = Stage::Idle;
         self.hold = None;
@@ -634,6 +646,12 @@ impl TranscriptionCoordinator {
                                 emit_recording_phase(&app, RecordingPhase::Cancelled);
                             }
                         }
+                        // Fork: stop button on the overlay
+                        Command::Stop => {
+                            if let Some(effect) = state.on_stop() {
+                                run_effect(&app, &mut state, effect);
+                            }
+                        }
                         Command::ProcessingFinished => {
                             if let Some(effect) = state.on_processing_finished() {
                                 run_effect(&app, &mut state, effect);
@@ -721,6 +739,13 @@ impl TranscriptionCoordinator {
             })
             .is_err()
         {
+            warn!("Transcription coordinator channel closed");
+        }
+    }
+
+    /// Fork: stop button on the overlay.
+    pub fn stop_recording(&self) {
+        if self.tx.send(Command::Stop).is_err() {
             warn!("Transcription coordinator channel closed");
         }
     }
@@ -1733,5 +1758,33 @@ mod tests {
             "held 400ms since the real key-down: must stop, not lock"
         );
         assert_eq!(state.stage, Stage::Processing);
+    }
+
+    /// Fork: the overlay's stop button ends a recording in any mode, and a
+    /// second click neither starts a recording nor queues one.
+    #[test]
+    fn stop_button_ends_a_recording_and_never_starts_one() {
+        for mode in [
+            ShortcutActivation::Toggle,
+            ShortcutActivation::PushToTalk,
+            ShortcutActivation::HoldOrToggle,
+        ] {
+            let mut state = CoordinatorState::new();
+            let t0 = Instant::now();
+            assert!(state.on_stop().is_none());
+            assert_eq!(state.stage, Stage::Idle);
+
+            assert!(state.on_input(input(mode, true), t0).is_some());
+            assert!(matches!(
+                state.on_stop(),
+                Some(Effect::Stop { binding_id, .. }) if binding_id == "transcribe"
+            ));
+            assert_eq!(state.stage, Stage::Processing);
+
+            assert!(state.on_stop().is_none());
+            assert!(state.on_input(input(mode, false), t0 + ms(900)).is_none());
+            assert!(state.on_processing_finished().is_none());
+            assert_eq!(state.stage, Stage::Idle);
+        }
     }
 }
