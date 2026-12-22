@@ -98,6 +98,10 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Mesmo com o melhor prompt, cerca de 40% dos ditados novos saem com algum erro,
   e às vezes o conteúdo muda (uma data trocada). Para textos importantes, use um
   modelo maior.
+- A transcrição inteira ia num pedido só, com 1 minuto de limite. Uma reunião de
+  1h20 (estimativa: 60 mil caracteres ou mais) não cabe no modelo da Apple. A
+  chamada a ele também travava a tarefa, então nem o limite nem o cancelar
+  funcionavam. Agora roda numa thread própria.
 - Sem Xcode, o código Swift do app não compila no Mac. O teste de prompts
   (`scripts/fork-prompt-bench/bench.swift`) roda só com as Command Line Tools.
 
@@ -137,6 +141,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
+- Textos longos no pós-processamento: testado com um servidor de mentira. Falta
+  ver com a Apple Intelligence o tempo, o corte em partes, o cancelar e o aviso.
 - Barra de gravação: na 0.10.3007 a animação parou num Mac, e isso não se
   repetiu no Linux nem num Mac do GitHub. **Ainda não corrigido.** As seis
   animações novas não mexem nisso.
