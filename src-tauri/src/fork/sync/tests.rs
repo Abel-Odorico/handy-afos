@@ -103,6 +103,9 @@ impl Mac {
             "SELECT name || hex(embedding) || samples FROM voices ORDER BY 1",
             "SELECT ifnull(s.uid, u.key) || u.report FROM summaries u
              LEFT JOIN sync_entries s ON u.key = 'entry:' || s.entry_id ORDER BY 1",
+            "SELECT s.uid || m.key || m.kind || m.source || m.text || ifnull(m.owner, '-')
+                || ifnull(m.due, '-') || ifnull(m.done_at, '-') || m.hidden || m.updated_at
+             FROM meeting_items m JOIN sync_entries s USING (entry_id) ORDER BY 1",
         ]
         .iter()
         .flat_map(|sql| self.list(sql))
@@ -148,7 +151,10 @@ fn conversations_cross_whole_and_nothing_echoes() {
          INSERT INTO tags VALUES (3, 'Ação/Média', 2);
          INSERT INTO entry_tags VALUES (1, 3);
          INSERT INTO summaries VALUES ('entry:1', 0, 1, '{\"s\":1}', 'h', 9, 'x', NULL),
-                                      ('week:2026-12-21', 0, 1, '{\"s\":2}', 'h', 9, 'x', NULL);",
+                                      ('week:2026-12-21', 0, 1, '{\"s\":2}', 'h', 9, 'x', NULL);
+         INSERT INTO meeting_items VALUES
+            (1, 'k1', 'task', 'Enviar', 'Enviar já', 'Ana', '2026-12-25', 7, 0, 1800000000001),
+            (1, 'k2', 'decision', 'Azul', 'Azul', NULL, NULL, NULL, 1, 5);",
     );
     b.say(1, 2000, "outra conversa");
     a.round(f, 1);
@@ -260,6 +266,7 @@ fn a_deletion_reaches_everyone_and_its_text_leaves_the_folder() {
     // Meanwhile the other computer still works on it.
     b.run("INSERT INTO speaker_names VALUES (-1, 0, 'Ana', 0)");
     b.run("INSERT INTO speaker_names VALUES (-2, 0, 'Ana', 0)");
+    b.run("INSERT INTO meeting_items VALUES (-1, 'k', 'task', 'segredo', 'segredo', NULL, NULL, 1, 0, 5)");
     dashboard::forget_text(&a.conn, 1).unwrap();
     a.round(f, 3);
     let applied = b.round(f, 4).applied;
@@ -269,6 +276,8 @@ fn a_deletion_reaches_everyone_and_its_text_leaves_the_folder() {
     assert_eq!(a.texts(), ["fica"]);
     assert_eq!(b.texts(), ["fica"]);
     assert_eq!(b.list("SELECT text FROM speaker_segments"), [""; 0]);
+    assert_eq!(b.list("SELECT text FROM meeting_items"), [""; 0]);
+    assert_eq!(a.list("SELECT text FROM meeting_items"), [""; 0]);
     // Its numbers stay, as they do without sync.
     assert_eq!(b.list("SELECT kind FROM dashboard_events").len(), 2);
 

@@ -22,6 +22,9 @@ Instaladores prontos ficam em
 | **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                                                                                                                                                                                   |
 | **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                                                                                                                                                                                                                |
 
+**Tarefas**, uma aba: as tarefas e decisões de todas as conversas resumidas, com
+responsável e prazo. Veja [Tarefas e decisões](#tarefas-e-decisões).
+
 **Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
@@ -76,8 +79,9 @@ handy-afos/
 │   │   ├── prompts/                prompts prontos e campo de teste
 │   │   ├── sync/                   Painel > Backup e sincronia
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
+│   │   ├── tasks/                  aba Tarefas (lista única de tarefas e decisões)
 │   │   └── shared/                 dados, formatos e navegação entre abas
-│   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
+│   ├── components/Sidebar.tsx      (upstream) recebe as 4 abas, linhas "Fork"
 │   └── bindings.ts                 (gerado) inclui os comandos do fork
 └── src-tauri/                      app nativo (Rust)
     ├── tauri.fork.conf.json        ajustes do build do fork
@@ -99,6 +103,8 @@ handy-afos/
             ├── ai.rs               modelo dos resumos e autorização de envio
             ├── summaries.rs        resumos de conversa e de semana
             ├── tags.rs             etiquetas
+            ├── tasks.rs            lista única de tarefas e decisões
+            ├── due.rs              "sexta", "dia 15": de palavras para data
             ├── overlay_drag.rs     posição da barra de gravação
             ├── prompts.rs          prompts no ícone do Handy e campo de teste
             ├── files.rs            salvar exportação, achar a gravação
@@ -130,7 +136,7 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/apple_intelligence.rs` e `src-tauri/swift/`: o pedido em texto
   simples (`fork_clean_dictation_apple`).
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
-  `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
+  `transcriptions`, `participants` e `tasks`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
   (só no macOS). `Cargo.lock` muda junto.
   As dependências das chamadas ficam no mesmo bloco.
@@ -238,14 +244,14 @@ Fica em **Painel > Backup e sincronia**. São duas chaves, desligadas de fábric
 e separadas em cada computador.
 
 **Backup diário.** Uma vez por dia o Handy salva uma pasta `Handy-backup-<data>`
-com transcrições, pessoas, etiquetas, resumos e configurações. Guarda os 7
+com transcrições, pessoas, etiquetas, resumos, tarefas e configurações. Guarda os 7
 últimos e mais um por semana das 4 semanas anteriores. Cada cópia é conferida
 antes de valer. Ficam de fora as gravações, que são grandes, e as chaves de API.
 Para voltar a um backup, use **Importar dados…** e escolha a pasta: as gravações
 e as chaves que estão no computador continuam lá.
 
 **Sincronia.** O que você transcreve em um computador aparece no outro: texto,
-falas, nomes das pessoas, vozes conhecidas, etiquetas e resumos. Palavras
+falas, nomes das pessoas, vozes conhecidas, etiquetas, resumos e tarefas. Palavras
 personalizadas e prompts novos também passam, mas um que já existe nunca é
 trocado nem removido.
 
@@ -427,6 +433,34 @@ Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
 
 Etiquetas não usam modelo nenhum e ficam em `dashboard.db`, então vão junto na
 exportação de dados para outro computador.
+
+## Tarefas e decisões
+
+A aba **Tarefas** junta as tarefas e decisões dos resumos de todas as conversas.
+Sem resumo, uma conversa não tem tarefas na lista.
+
+- **Conversas sem resumo:** a aba conta as dos últimos 30 dias com 150 palavras
+  ou mais e oferece resumir todas, uma por vez, mostrando antes quantos tokens
+  lê e para onde o texto vai. Valem o provedor e a autorização dos resumos.
+- **Responsável e prazo** vêm do que foi dito. O modelo só copia as palavras
+  ("sexta", "dia 15"); quem calcula a data é o Handy, a partir do dia da
+  conversa. "Sexta" é a próxima sexta; "semana que vem" é a sexta dela; "fim do
+  mês" é o último dia. O que não vira data ("quando der") aparece como foi dito.
+- **Nomes:** o responsável usa o nome dado à voz. Dar nome à "Pessoa 2" depois do
+  resumo já troca o nome na lista.
+- **Editar:** marque como feita, mude o texto, o responsável ou o prazo, ou tire da
+  lista. Filtros por situação, responsável e etiqueta, busca e **Copiar lista**.
+- **Resumir de novo não desfaz o que você mudou.** Um item alterado toma o lugar do
+  parecido no resumo novo. Se nenhum se parece, ele continua na lista. Como a
+  comparação é pelas palavras, uma tarefa escrita de outro jeito pode aparecer
+  repetida.
+- **Resumos antigos**, feitos antes desta aba, também entram. Neles, responsável e
+  prazo só aparecem quando a frase começa com um nome conhecido ou diz "até
+  sexta"; resuma de novo para o modelo separar os dois.
+- Apagar a conversa apaga as tarefas dela. As alterações vão no backup e na
+  sincronia; se os dois computadores mudarem a mesma tarefa, vale a última.
+
+Tela: [tarefas](docs/fork/tarefas.png).
 
 ## Puxar atualizações do Handy oficial
 

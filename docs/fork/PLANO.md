@@ -27,6 +27,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Resumo de cada conversa, com assuntos, decisões e tarefas                                     | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Resumo da semana no Painel                                                                    | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Backup diário e sincronia entre computadores, por uma pasta                                   | Pronto no código; falta testar com iCloud em dois Macs |
+| Tarefas e decisões de todas as conversas numa lista, com responsável e prazo                  | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Etiquetas por cliente ou projeto                                                              | Pronto                                                 |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                        | Pronto                                                 |
 | Separação de vozes no Windows                                                                 | Pronto no código; falta testar num Windows             |
@@ -60,6 +61,9 @@ está no [FORK.md](../../FORK.md).
 - **Resumos com os provedores do pós-processamento**: já existem no Handy, com
   chave e modelo. A escolha e a autorização de envio são próprias dos resumos,
   e a opção sem custo e sem envio (Apple Intelligence) aparece primeiro.
+- **Lista de tarefas lida dos resumos a cada vez**: só o que você muda é gravado
+  (`meeting_items`). Copiar as tarefas para uma tabela as duplicaria entre
+  computadores e a cada novo resumo.
 - **Formato em linhas (`SUMMARY:`, `TASK:`…) em vez de JSON**: modelos pequenos
   erram menos, e serve para todos os provedores.
   O que aprendemos no caminho e o que falta conferir num Mac: [APRENDIZADOS.md](APRENDIZADOS.md).

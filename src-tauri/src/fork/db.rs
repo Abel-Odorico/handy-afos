@@ -123,6 +123,21 @@ pub fn open(path: &Path) -> Result<Connection> {
             tag_id INTEGER NOT NULL,
             PRIMARY KEY (entry_id, tag_id)
         );
+        -- Tasks and decisions the user changed; the others come straight from
+        -- `summaries`. See `tasks.rs`.
+        CREATE TABLE IF NOT EXISTS meeting_items (
+            entry_id INTEGER NOT NULL,
+            key TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            source TEXT NOT NULL,
+            text TEXT NOT NULL,
+            owner TEXT,
+            due TEXT,
+            done_at INTEGER,
+            hidden INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (entry_id, key)
+        );
         -- Sync between computers; see `sync/items.rs`.
         CREATE TABLE IF NOT EXISTS sync_entries (
             uid TEXT PRIMARY KEY,

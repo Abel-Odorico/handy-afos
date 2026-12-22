@@ -867,6 +867,8 @@ pub fn run(cli_args: CliArgs) {
             fork::tags::fork_untag_entry,          // Fork: tags
             fork::tags::fork_rename_tag,           // Fork: tags
             fork::tags::fork_delete_tag,           // Fork: tags
+            fork::tasks::fork_tasks,               // Fork: task list
+            fork::tasks::fork_save_task,           // Fork: task list
             fork::dashboard::fork_delete_entry,    // Fork: transcriptions
             fork::sync::fork_sync_status,          // Fork: backup and sync
             fork::sync::fork_sync_configure,       // Fork: backup and sync
