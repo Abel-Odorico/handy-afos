@@ -50,7 +50,9 @@ jobs:
           RANGE=${PREV:+$PREV..}HEAD
           {
             echo "notes<<EOF_NOTES"
-            git log $RANGE --no-merges --format='- %s' -- src src-tauri .github | head -n 15
+            # Only features and fixes; chores, docs and work in progress stay out.
+            git log $RANGE --no-merges --format='%s' -- src src-tauri \
+              | grep -E '^(feat|fix)(\(.*\))?: ' | sed -E 's/^[a-z]+(\(.*\))?: /- /' | head -n 15 || true
             echo "EOF_NOTES"
           } >> "$GITHUB_OUTPUT"
 
