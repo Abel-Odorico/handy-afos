@@ -7,7 +7,7 @@ use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant};
 
-use super::tracker::{identify, CallApp};
+use super::tracker::{identify, is_meeting_window, CallApp};
 use super::voice::{read_label, Mute};
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -77,6 +77,45 @@ fn read(element: &CFType) -> Mute {
         .unwrap_or(Mute::Unknown)
 }
 
+/// The accessibility elements of this app's running copies.
+fn running(app: CallApp) -> Vec<Element> {
+    let elements: Vec<Element> = NSWorkspace::sharedWorkspace()
+        .runningApplications()
+        .iter()
+        .filter(|a| a.activationPolicy() == NSApplicationActivationPolicy::Regular)
+        .filter(|a| {
+            a.bundleIdentifier()
+                .is_some_and(|id| identify(&id.to_string()) == Some(app))
+        })
+        .filter_map(|a| {
+            // SAFETY: returns a retained element, or null.
+            unsafe {
+                NonNull::new(AXUIElementCreateApplication(a.processIdentifier()))
+                    .map(|e| CFRetained::from_raw(e))
+            }
+        })
+        .collect();
+    for element in &elements {
+        // SAFETY: a valid element. An app that hangs must not hang this.
+        unsafe { AXUIElementSetMessagingTimeout(element, 0.5) };
+    }
+    elements
+}
+
+/// Whether one of the app's windows is a meeting. Titles need nothing extra
+/// from the app, unlike the contents of its pages.
+pub fn shows_meeting(app: CallApp) -> bool {
+    // SAFETY: no arguments.
+    if unsafe { AXIsProcessTrusted() } == 0 {
+        return false;
+    }
+    running(app)
+        .iter()
+        .flat_map(|e| children(e, "AXWindows"))
+        .filter_map(|window| text(&window, "AXTitle"))
+        .any(|title| is_meeting_window(app, &title))
+}
+
 pub struct MuteReader {
     app: CallApp,
     elements: Vec<Element>,
@@ -90,26 +129,7 @@ unsafe impl Send for MuteReader {}
 
 impl MuteReader {
     pub fn new(app: CallApp) -> Self {
-        let elements: Vec<Element> = NSWorkspace::sharedWorkspace()
-            .runningApplications()
-            .iter()
-            .filter(|a| a.activationPolicy() == NSApplicationActivationPolicy::Regular)
-            .filter(|a| {
-                a.bundleIdentifier()
-                    .is_some_and(|id| identify(&id.to_string()) == Some(app))
-            })
-            .filter_map(|a| {
-                // SAFETY: returns a retained element, or null.
-                unsafe {
-                    NonNull::new(AXUIElementCreateApplication(a.processIdentifier()))
-                        .map(|e| CFRetained::from_raw(e))
-                }
-            })
-            .collect();
-        for element in &elements {
-            // SAFETY: a valid element. An app that hangs must not hang this.
-            unsafe { AXUIElementSetMessagingTimeout(element, 0.5) };
-        }
+        let elements = running(app);
         let reader = Self {
             app,
             elements,

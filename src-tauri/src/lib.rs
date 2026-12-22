@@ -836,6 +836,8 @@ pub fn run(cli_args: CliArgs) {
             fork::calls::fork_call_set_voice,      // Fork: calls
             fork::calls::fork_call_dismiss,        // Fork: calls
             fork::calls::fork_call_open,           // Fork: calls
+            fork::calls::fork_call_example,        // Fork: calls
+            fork::calls::fork_call_set_sound,      // Fork: calls
             fork::calls::fork_call_set_enabled,    // Fork: calls
             fork::calls::fork_call_set_ignored,    // Fork: calls
             fork::voices::fork_people_overview,    // Fork: voice memory

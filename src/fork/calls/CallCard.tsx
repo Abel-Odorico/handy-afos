@@ -2,7 +2,7 @@
 // (`card_height` in src-tauri/src/fork/calls/mod.rs).
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
+import { Phone, X } from "lucide-react";
 import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { formatClock } from "../shared/format";
@@ -16,6 +16,8 @@ export const CallCard: React.FC = () => {
   const elapsed = useElapsed(state?.started_at ?? null);
   if (!state || state.phase === "idle") return null;
   const app = state.app;
+  const accept = () =>
+    state.example ? commands.forkCallDismiss() : start(app?.name);
 
   const close = (
     <button
@@ -30,23 +32,51 @@ export const CallCard: React.FC = () => {
   return (
     <div
       role="status"
-      className="h-full flex flex-col justify-center gap-2 px-4 rounded-xl border border-line bg-background text-ink select-none"
+      className={`h-full flex flex-col justify-center gap-2 px-4 rounded-xl border bg-background text-ink select-none ${
+        state.phase === "offer"
+          ? "border-2 border-logo-primary animate-rise"
+          : "border-line"
+      }`}
     >
-      {state.phase === "offer" && (
+      {state.phase === "offer" && state.reminder && (
+        <div className="flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold truncate">
+              {t("fork.calls.reminder")}
+            </p>
+            <p className="text-xs text-ink-3 truncate">
+              {t("fork.calls.reminderText", { app: app?.name })}
+            </p>
+          </div>
+          <Button size="sm" onClick={accept}>
+            {t("fork.calls.accept")}
+          </Button>
+          {close}
+        </div>
+      )}
+
+      {state.phase === "offer" && !state.reminder && (
         <>
-          <div>
-            <p className="text-sm font-semibold">
-              {t("fork.calls.offerTitle")}
-            </p>
-            <p className="text-sm text-ink-2">
-              {t("fork.calls.offerText", { app: app?.name })}
-            </p>
+          <div className="flex items-center gap-3">
+            <span className="flex items-center justify-center w-9 h-9 rounded-full bg-logo-primary/20 shrink-0">
+              <Phone size={18} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">
+                {t("fork.calls.offerTitle")}
+              </p>
+              <p className="text-sm text-ink-2">
+                {state.example
+                  ? t("fork.calls.exampleText")
+                  : t("fork.calls.offerText", { app: app?.name })}
+              </p>
+            </div>
           </div>
           <p className="text-xs text-ink-3">
             {t("fork.calls.consent")} {t("fork.calls.micNote")}
           </p>
           <div className="flex gap-2">
-            <Button size="sm" onClick={() => start(app?.name)}>
+            <Button size="sm" onClick={accept}>
               {t("fork.calls.accept")}
             </Button>
             <Button
