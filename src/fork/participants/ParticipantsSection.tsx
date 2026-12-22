@@ -12,12 +12,11 @@ import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { PeopleList } from "./PeopleList";
 import { CallsPanel } from "../calls/CallsPanel";
 import {
-  turnsOf,
-  countWords,
   formatClock,
   formatDuration,
   speakerColor,
   speakerName,
+  voiceStats,
 } from "../shared/format";
 
 const SPEAKER_CHOICES = [0, 2, 3, 4, 5, 6, 7, 8]; // 0 = as many as there are
@@ -143,19 +142,7 @@ export const ParticipantsSection: React.FC = () => {
       date: dateTime.format(e.timestamp * 1000),
     });
 
-  const stats = useMemo(() => {
-    if (!result) return [];
-    return Array.from({ length: result.num_speakers }, (_, speaker) => {
-      const mine = result.segments.filter((s) => s.speaker === speaker);
-      return {
-        speaker,
-        ms: mine.reduce((a, s) => a + (s.end_ms - s.start_ms), 0),
-        words: mine.reduce((a, s) => a + countWords(s.text), 0),
-        turns: turnsOf(result.segments, speaker),
-      };
-    });
-  }, [result]);
-  const spokenMs = stats.reduce((a, s) => a + s.ms, 0) || 1;
+  const { stats, spokenMs } = useMemo(() => voiceStats(result), [result]);
   const totalTurns = stats.reduce((a, s) => a + s.turns, 0) || 1;
 
   const lines = result?.segments.filter(
