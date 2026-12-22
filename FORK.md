@@ -7,7 +7,7 @@ oficiais continue sendo um merge simples.
 ## Baixar e instalar
 
 Instaladores prontos ficam em
-[Releases](https://github.com/Abel-Odorico/handy-abel/releases/latest):
+[Releases](https://github.com/Abel-Odorico/handy-afos/releases/latest):
 
 - Mac com chip Apple (M1 ou mais novo): arquivo `..._aarch64.dmg`
 - Mac com chip Intel: arquivo `..._x64.dmg`
@@ -45,7 +45,7 @@ Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.p
 ## Estrutura do repositório
 
 ```text
-handy-abel/
+handy-afos/
 ├── FORK.md                         este guia
 ├── docs/fork/                      plano, telas e prévia (preview.html)
 ├── scripts/

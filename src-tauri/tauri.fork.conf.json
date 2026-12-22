@@ -9,7 +9,7 @@
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://github.com/Abel-Odorico/handy-abel/releases/latest/download/latest.json"
+        "https://github.com/Abel-Odorico/handy-afos/releases/latest/download/latest.json"
       ]
     }
   }

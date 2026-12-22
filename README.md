@@ -4,7 +4,7 @@
 
 > **Este é o Handy do Abel**, com as abas **Painel**, **Transcrições** e
 > **Participantes**. Instaladores em
-> [Releases](https://github.com/Abel-Odorico/handy-abel/releases/latest);
+> [Releases](https://github.com/Abel-Odorico/handy-afos/releases/latest);
 > estrutura, o que mudou e como atualizar em [FORK.md](FORK.md).
 
 <!-- /Fork -->
