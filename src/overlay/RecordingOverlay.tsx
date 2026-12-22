@@ -10,6 +10,7 @@ import type {
   StreamTextEvent,
   StreamWorkKind,
 } from "@/bindings";
+import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { noticeDisplay } from "@/lib/notices";
@@ -91,6 +92,7 @@ const RecordingOverlay: React.FC = () => {
   const capRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const direction = getLanguageDirection(i18n.language);
+  const drag = useOverlayDrag(setPosition); // Fork: drag the overlay
 
   useEffect(() => {
     const setupEventListeners = async () => {
@@ -117,12 +119,7 @@ const RecordingOverlay: React.FC = () => {
         // The Live panel flows downward from a top overlay and upward from a
         // bottom one; read the placement so the layout can flip to match.
         try {
-          const settings = await commands.getAppSettings();
-          if (settings.status === "ok") {
-            setPosition(
-              settings.data.overlay_position === "top" ? "top" : "bottom",
-            );
-          }
+          setPosition(await commands.forkOverlayEdge()); // Fork: may be dragged
         } catch {
           // Keep the previous/default placement if settings can't be read.
         }
@@ -386,6 +383,7 @@ const RecordingOverlay: React.FC = () => {
           } ${noticeClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
           onClick={dismissNotice}
+          {...drag} // Fork
         >
           <div className="stext">
             <div className="stext-clip">
@@ -446,6 +444,7 @@ const RecordingOverlay: React.FC = () => {
         className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
         onClick={dismissNotice}
+        {...drag} // Fork
       >
         {shownNotice
           ? noticeRow

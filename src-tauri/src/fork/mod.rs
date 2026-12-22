@@ -10,6 +10,7 @@ pub mod db;
 pub mod files;
 pub mod iphone;
 mod iphone_export;
+pub mod overlay_drag;
 pub mod speakers;
 pub mod summaries;
 pub mod tags;

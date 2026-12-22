@@ -26,6 +26,9 @@ Instaladores prontos ficam em
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
 
+**Barra de gravação móvel**: arraste a barrinha que aparece ao gravar para onde
+quiser. Veja [Mover a barra de gravação](#mover-a-barra-de-gravação).
+
 Em cima disso, nas abas Painel e Transcrições:
 
 - **Resumo de cada conversa**, com assuntos, decisões e tarefas (Transcrições >
@@ -60,6 +63,7 @@ handy-afos/
 │   │   ├── participants/           aba Participantes
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── iphone/                 Painel > iPhone
+│   │   ├── overlay/                arrastar a barra de gravação
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
@@ -80,6 +84,7 @@ handy-afos/
             ├── ai.rs               modelo dos resumos e autorização de envio
             ├── summaries.rs        resumos de conversa e de semana
             ├── tags.rs             etiquetas
+            ├── overlay_drag.rs     posição da barra de gravação
             ├── files.rs            salvar exportação, achar a gravação
             └── backup.rs           exportar/importar dados
 ```
@@ -89,6 +94,11 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
   `fork::calls::init(...)`, `fork::iphone::init(...)`,
   `fork::summaries::init(...)` e os comandos `fork::...` na lista de comandos.
+- `src-tauri/src/overlay.rs`: duas chamadas a `fork::overlay_drag::adjust`, que
+  trocam a posição calculada pela que você escolheu.
+- `src-tauri/src/shortcut/mod.rs`: escolher Topo ou Base esquece essa posição.
+- `src/overlay/RecordingOverlay.tsx`: o arrasto (`useOverlayDrag`) e de que lado
+  a barra cresce (`forkOverlayEdge`).
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions` e `participants`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
@@ -204,6 +214,19 @@ Regras que vale saber:
 - Áudio que o Handy não lê é convertido pelo `afconvert` do próprio macOS.
 - As pastas ficam em `iphone.json`, fora da exportação de dados: ligue em um
   Mac só, senão os dois transcrevem o mesmo áudio.
+
+## Mover a barra de gravação
+
+- **Arraste** a barra por qualquer parte dela, menos o X. A posição fica salva.
+- **Duplo clique** nela, ou escolher de novo Topo ou Base nas configurações,
+  devolve a barra ao lugar padrão.
+- Com mais de uma tela, a barra continua aparecendo na tela em que está o
+  cursor, no mesmo ponto relativo. Por isso desconectar um monitor não a perde.
+- Na metade de cima da tela o texto ao vivo abre para baixo; na de baixo, para
+  cima. A barra nunca sai da tela.
+- No Linux com Wayland o sistema não deixa escolher a posição, então não há
+  arrasto.
+- A posição fica em `overlay_position.json`, fora da exportação de dados.
 
 ## Resumos e etiquetas
 

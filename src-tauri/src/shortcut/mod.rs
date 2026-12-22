@@ -749,6 +749,7 @@ pub fn change_overlay_position_setting(app: AppHandle, position: String) -> Resu
     // Whether the overlay shows at all is owned by overlay_style now; position
     // only ever toggles Top/Bottom, so the enabled cache is untouched here.
     // Update overlay position without recreating window
+    crate::fork::overlay_drag::forget(&app); // Fork: this choice replaces a dragged spot
     crate::utils::update_overlay_position(&app);
 
     Ok(())

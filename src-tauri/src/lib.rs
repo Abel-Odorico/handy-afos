@@ -838,6 +838,11 @@ pub fn run(cli_args: CliArgs) {
             fork::iphone::fork_iphone_status,      // Fork: iPhone folders
             fork::iphone::fork_iphone_configure,   // Fork: iPhone folders
             fork::iphone::fork_iphone_retry,       // Fork: iPhone folders
+            fork::overlay_drag::fork_overlay_edge, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_drag_start, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_drag_move, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_drag_end, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_reset, // Fork: overlay drag
             fork::ai::fork_ai_status,              // Fork: summaries
             fork::ai::fork_ai_set_provider,        // Fork: summaries
             fork::ai::fork_ai_allow_host,          // Fork: summaries

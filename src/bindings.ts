@@ -1164,6 +1164,38 @@ async forkIphoneRetry(id: number) : Promise<Result<IphoneStatus, string>> {
 }
 },
 /**
+ * The window edge the card is drawn against, for the overlay's layout.
+ */
+async forkOverlayEdge() : Promise<OverlayPosition> {
+    return await TAURI_INVOKE("fork_overlay_edge");
+},
+/**
+ * The overlay was pressed. It may be a click: only a move starts a drag, but
+ * by then the cursor is no longer where it took hold of the pill.
+ */
+async forkOverlayDragStart() : Promise<void> {
+    await TAURI_INVOKE("fork_overlay_drag_start");
+},
+/**
+ * Follows the cursor. The page only says that it moved: its own coordinates
+ * are relative to the window being moved.
+ */
+async forkOverlayDragMove() : Promise<void> {
+    await TAURI_INVOKE("fork_overlay_drag_move");
+},
+/**
+ * Drops the overlay and remembers the spot. Returns the edge to draw against.
+ */
+async forkOverlayDragEnd() : Promise<OverlayPosition> {
+    return await TAURI_INVOKE("fork_overlay_drag_end");
+},
+/**
+ * Puts the overlay back where the Handy settings say.
+ */
+async forkOverlayReset() : Promise<OverlayPosition> {
+    return await TAURI_INVOKE("fork_overlay_reset");
+},
+/**
  * How summaries are set up, and what's missing for them to run.
  */
 async forkAiStatus() : Promise<Result<AiStatus, string>> {
