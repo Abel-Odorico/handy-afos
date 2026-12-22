@@ -1,12 +1,15 @@
 // Named people across separated recordings (voice memory), shared by the
 // fork's tabs. Call `refreshPeople()` after anything that names a voice.
 import { useEffect } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
 import {
   commands,
   type PeopleOverview,
   type PersonAppearance,
 } from "@/bindings";
+
+import { DATA_CHANGED_EVENT } from "./useForkEvents";
 
 interface PeopleStore {
   overview: PeopleOverview | null;
@@ -69,6 +72,10 @@ export function usePeople() {
   const overview = usePeopleStore((s) => s.overview);
   useEffect(() => {
     refreshPeople();
+    const unlisten = listen(DATA_CHANGED_EVENT, refreshPeople);
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, []);
   return overview;
 }

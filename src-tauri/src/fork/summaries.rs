@@ -24,7 +24,7 @@ use crate::managers::history::HistoryUpdatePayload;
 use crate::settings::get_settings;
 
 /// Event the UI listens to: a summary was written or removed.
-const CHANGED_EVENT: &str = "fork-summaries-changed";
+pub(super) const CHANGED_EVENT: &str = "fork-summaries-changed";
 /// Shorter dictations aren't worth summarizing without being asked.
 const AUTO_MIN_WORDS: i64 = 150;
 /// Dictations shorter than this say nothing about a week.
@@ -277,7 +277,7 @@ fn hash(text: &str) -> String {
     format!("{h:016x}")
 }
 
-fn entry_key(entry_id: i64) -> String {
+pub(super) fn entry_key(entry_id: i64) -> String {
     format!("entry:{entry_id}")
 }
 
@@ -351,7 +351,8 @@ fn week_source(conn: &Connection, start: i64, end: i64) -> Result<Week> {
         if text.split_whitespace().count() < WEEK_MIN_WORDS {
             continue;
         }
-        identity.push_str(&format!("{id}:{}\n", hash(&text)));
+        // Not its id, which differs on each synced computer.
+        identity.push_str(&format!("{timestamp}:{}\n", hash(&text)));
         let date = chrono::DateTime::from_timestamp(timestamp, 0)
             .map(|d| {
                 d.with_timezone(&chrono::Local)
@@ -431,7 +432,7 @@ fn save(
 
 /// The user deleted a conversation: its summary goes too, and so does the
 /// summary of any week that read it.
-fn forget(conn: &Connection, entry_id: i64) -> Result<()> {
+pub(super) fn forget(conn: &Connection, entry_id: i64) -> Result<()> {
     conn.execute(
         "DELETE FROM summaries WHERE key = ?1 OR (key LIKE 'week:%' AND EXISTS (
             SELECT 1 FROM dashboard_events e WHERE e.entry_id = ?2

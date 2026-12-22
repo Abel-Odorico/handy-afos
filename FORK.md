@@ -26,6 +26,9 @@ Instaladores prontos ficam em
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
 
+**Backup diário e sincronia entre computadores**, no Painel: veja
+[Backup e sincronia](#backup-e-sincronia).
+
 **Barra de gravação móvel**: arraste a barrinha que aparece ao gravar para onde
 quiser. Veja [Mover a barra de gravação](#mover-a-barra-de-gravação).
 
@@ -71,6 +74,7 @@ handy-afos/
 │   │   ├── iphone/                 Painel > iPhone
 │   │   ├── overlay/                barra de gravação: arrastar e animações
 │   │   ├── prompts/                prompts prontos e campo de teste
+│   │   ├── sync/                   Painel > Backup e sincronia
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 3 abas, linhas "Fork"
@@ -98,14 +102,15 @@ handy-afos/
             ├── overlay_drag.rs     posição da barra de gravação
             ├── prompts.rs          prompts no ícone do Handy e campo de teste
             ├── files.rs            salvar exportação, achar a gravação
-            └── backup.rs           exportar/importar dados
+            ├── sync/               sincronia: o que muda (items.rs), pasta (folder.rs)
+            └── backup.rs           exportar/importar dados e backup diário
 ```
 
 Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 
 - `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
   `fork::calls::init(...)`, `fork::iphone::init(...)`,
-  `fork::summaries::init(...)` e os comandos `fork::...` na lista de comandos.
+  `fork::summaries::init(...)`, `fork::sync::init(...)` e os comandos `fork::...` na lista de comandos.
 - `src-tauri/src/main.rs`: abre o processo que separa vozes.
 - `src-tauri/src/engine_supervisor/`, `src-tauri/src/catalog/mod.rs` e
   `src-tauri/src/managers/` (`model.rs`, `transcription.rs`,
@@ -142,7 +147,8 @@ de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 
 Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
 do app e nunca vão para o git. O texto de uma conversa só sai do computador se
-você escolher um serviço externo para os resumos e autorizar o envio, ou se usar
+você ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
+escolher), se escolher um serviço externo para os resumos e autorizar o envio, ou se usar
 o pós-processamento do Handy com um serviço externo.
 
 ## Como o Painel conta
@@ -225,6 +231,53 @@ falando.
   chamada, para ver o aviso.
 - O workflow **Fork Mac Check** compila e testa esta parte num Mac do GitHub.
   Roda só à mão, para não gastar minutos do GitHub.
+
+## Backup e sincronia
+
+Fica em **Painel > Backup e sincronia**. São duas chaves, desligadas de fábrica
+e separadas em cada computador.
+
+**Backup diário.** Uma vez por dia o Handy salva uma pasta `Handy-backup-<data>`
+com transcrições, pessoas, etiquetas, resumos e configurações. Guarda os 7
+últimos e mais um por semana das 4 semanas anteriores. Cada cópia é conferida
+antes de valer. Ficam de fora as gravações, que são grandes, e as chaves de API.
+Para voltar a um backup, use **Importar dados…** e escolha a pasta: as gravações
+e as chaves que estão no computador continuam lá.
+
+**Sincronia.** O que você transcreve em um computador aparece no outro: texto,
+falas, nomes das pessoas, vozes conhecidas, etiquetas e resumos. Palavras
+personalizadas e prompts novos também passam, mas um que já existe nunca é
+trocado nem removido.
+
+- **Pasta:** a mesma nos dois. Com a mesma conta do iCloud, use a sugerida
+  (iCloud Drive > Handy > Sincronia). Com contas diferentes, qualquer pasta que os
+  dois enxerguem: uma pasta compartilhada do iCloud, Google Drive, Dropbox.
+- **Só receber:** o computador recebe, mas não envia as próprias conversas. Serve
+  para um computador do trabalho cujas conversas não podem sair dele.
+- **Gravações:** a chave **Incluir as gravações** copia o áudio de arquivos e
+  chamadas. Vem desligada porque uma hora de chamada ocupa uns 115 MB. O áudio dos
+  ditados não vai, porque o Handy apaga os antigos.
+- **Apagar:** apagar uma conversa (botão **Apagar** na transcrição, ou no
+  Histórico) apaga nos outros também. O texto sai dos arquivos de sincronia de cada
+  computador cerca de um dia depois, com o Handy aberto, e dos backups quando eles
+  vencem.
+- **Conversas recebidas** aparecem no Painel, em Transcrições e em Participantes,
+  mas não no Histórico, que é só deste computador.
+- Os computadores não precisam estar ligados ao mesmo tempo. O Handy confere a
+  pasta a cada 10 segundos.
+- **Importar dados desliga a sincronia.** Senão, uma conversa que você quis
+  recuperar seria apagada de novo.
+- Os arquivos da pasta não têm criptografia própria: quem abre a pasta lê os
+  textos.
+
+**Por que não perde conversas.** Cada computador só escreve na própria subpasta e
+nunca muda um arquivo pronto, então a nuvem não tem o que misturar. Cada mudança
+(um nome, uma etiqueta, um resumo) viaja separada. Se os dois mudarem a mesma
+coisa, vale a última. Só o que você apagou de propósito é apagado: um banco
+perdido ou antigo não apaga nada nos outros. Se a pasta for esvaziada, ela é
+preenchida de novo.
+
+Tela: [backup e sincronia](docs/fork/sincronia.png).
 
 ## Usar com o iPhone
 
@@ -429,6 +482,9 @@ depende dos certificados do autor original; pode ser desativado em
 Actions > Main Branch Build > Disable workflow.
 
 ## Levar o Handy para outro computador
+
+Para usar os dois ao mesmo tempo, prefira a [sincronia](#backup-e-sincronia).
+Para mudar de computador de uma vez, com gravações e configurações:
 
 1. Instale o Handy deste fork no outro computador (página **Releases**).
 2. No computador atual: **Painel > Seus dados > Exportar dados…**. Isso cria

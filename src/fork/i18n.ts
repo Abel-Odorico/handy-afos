@@ -339,7 +339,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         importConfirm: "Import and restart",
         cancel: "Cancel",
         pickExportFolder: "Choose where to save the export",
-        pickImportFolder: "Choose a Handy data folder (Handy-dados-…)",
+        pickImportFolder:
+          "Choose a Handy data folder (Handy-dados-… or Handy-backup-…)",
         confirmImport:
           "This replaces this computer's Handy history, recordings, dashboard and settings with the ones in the export, then restarts Handy. The current data is kept in the backups-before-import folder.",
         working: "Working…",
@@ -754,7 +755,8 @@ const bundles: Record<string, Record<string, unknown>> = {
         importConfirm: "Importar e reiniciar",
         cancel: "Cancelar",
         pickExportFolder: "Escolha onde salvar a exportação",
-        pickImportFolder: "Escolha uma pasta de dados do Handy (Handy-dados-…)",
+        pickImportFolder:
+          "Escolha uma pasta de dados do Handy (Handy-dados-… ou Handy-backup-…)",
         confirmImport:
           "Isso substitui o histórico, as gravações, o painel e as configurações do Handy deste computador pelos da exportação e reinicia o Handy. Os dados atuais ficam guardados na pasta backups-before-import.",
         working: "Trabalhando…",

@@ -14,6 +14,7 @@ pub mod overlay_drag;
 pub mod prompts;
 pub mod speakers;
 pub mod summaries;
+pub mod sync;
 pub mod tags;
 pub mod turns;
 pub mod voice_worker;
