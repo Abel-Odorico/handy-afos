@@ -45,6 +45,16 @@ pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
     a.iter().zip(&b).map(|(x, y)| x * y).sum()
 }
 
+/// Two prints of one person as one, by how much each heard of them.
+pub fn blend(a: &[f32], a_weight: f32, b: &[f32], b_weight: f32) -> Vec<f32> {
+    let sum: Vec<f32> = normalized(a)
+        .iter()
+        .zip(normalized(b))
+        .map(|(x, y)| x * a_weight + y * b_weight)
+        .collect();
+    normalized(&sum)
+}
+
 /// Pairs each voice of a recording with a remembered name: best scores
 /// first, one name per voice and one voice per name.
 pub fn assign(prints: &[(i32, Vec<f32>)], known: &[(String, Vec<f32>)]) -> Vec<(i32, String)> {
@@ -147,16 +157,21 @@ pub struct PeopleOverview {
 pub fn overview(conn: &Connection) -> Result<PeopleOverview> {
     let mut stmt = conn.prepare(
         "SELECT n.name, n.entry_id, COALESCE(e.timestamp, r.created_at), n.recognized,
-                s.start_ms, s.end_ms, s.text
+                s.start_ms, s.end_ms, s.text, s.idx
          FROM speaker_names n
          JOIN speaker_runs r ON r.entry_id = n.entry_id
          LEFT JOIN dashboard_events e ON e.entry_id = n.entry_id
          JOIN speaker_segments s ON s.entry_id = n.entry_id AND s.speaker = n.speaker
-         ORDER BY n.entry_id, n.name",
+         ORDER BY n.entry_id, n.name, s.idx",
     )?;
     let mut appearances: Vec<PersonAppearance> = Vec::new();
     let mut rows = stmt.query([])?;
+    let mut last_idx = 0;
     while let Some(r) = rows.next()? {
+        let idx: i64 = r.get(7)?;
+        // A long turn takes several lines in a row.
+        let same_turn = idx == last_idx + 1;
+        last_idx = idx;
         let name: String = r.get(0)?;
         let entry_id: i64 = r.get(1)?;
         let (start, end): (i64, i64) = (r.get(4)?, r.get(5)?);
@@ -164,7 +179,7 @@ pub fn overview(conn: &Connection) -> Result<PeopleOverview> {
         match appearances.last_mut() {
             Some(a) if a.entry_id == entry_id && a.name == name => {
                 a.talk_ms += end - start;
-                a.turns += 1;
+                a.turns += i32::from(!same_turn);
                 a.words += words;
             }
             _ => appearances.push(PersonAppearance {
@@ -238,7 +253,8 @@ mod tests {
             "INSERT INTO speaker_runs VALUES (1, 100, 2, 5000);
              INSERT INTO speaker_segments VALUES (1, 0, 0, 1000, 0, 'oi tudo bem');
              INSERT INTO speaker_segments VALUES (1, 1, 1000, 3000, 1, 'tudo');
-             INSERT INTO speaker_segments VALUES (1, 2, 3000, 5000, 0, 'que bom');
+             INSERT INTO speaker_segments VALUES (1, 2, 3000, 4000, 0, 'que');
+             INSERT INTO speaker_segments VALUES (1, 3, 4000, 5000, 0, 'bom');
              INSERT INTO speaker_names VALUES (1, 0, 'Ana', 0);",
         )
         .unwrap();

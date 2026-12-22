@@ -420,6 +420,32 @@ pub fn language_detector_mirrors() -> Vec<MirrorFile> {
     })
 }
 
+/// Fork: the model that tells voices apart (see `fork::speakers`), and its
+/// mirrors.
+pub fn voice_model() -> Option<(LanguageDetectorFile, Vec<MirrorFile>)> {
+    let model = ROOT
+        .models
+        .iter()
+        .find(|m| m.id == "Nemotron-3-Diarization" && m.role == "diarize")?;
+    let file = model.default_file()?;
+    let mirrors = mirror_files(
+        &model.repository,
+        &model.revision,
+        &file.filename,
+        &file.sha256,
+        file.size,
+    );
+    let file = LanguageDetectorFile {
+        repo_id: model.repository.clone(),
+        revision: model.revision.clone(),
+        filename: file.filename.clone(),
+        size_bytes: file.size,
+        sha256: file.sha256.clone(),
+        labels: Vec::new(),
+    };
+    Some((file, mirrors))
+}
+
 fn mirror_files(
     repository: &str,
     revision: &str,

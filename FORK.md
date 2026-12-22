@@ -11,7 +11,7 @@ Instaladores prontos ficam em
 
 - Mac com chip Apple (M1 ou mais novo): arquivo `..._aarch64.dmg`
 - Mac com chip Intel: arquivo `..._x64.dmg`
-- Windows: arquivo `..._x64-setup.exe` (sem separação de vozes, veja abaixo)
+- Windows: arquivo `..._x64-setup.exe` (não reconhece pelo nome vozes já conhecidas, veja abaixo)
 
 ## O que o fork acrescenta
 
@@ -19,7 +19,7 @@ Instaladores prontos ficam em
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                           |
 | **Transcrições**    | Busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, total de palavras e áudio do resultado, exportar todos os resultados (CSV, Markdown, TXT, JSON), detalhe com player e falas clicáveis, copiar, exportar uma em TXT, Markdown, SRT ou JSON |
-| **Participantes**   | Separa as vozes de uma gravação, transcreve cada fala, linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                |
+| **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                         |
 | **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                      |
 
 **Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
@@ -57,7 +57,7 @@ handy-afos/
 ├── FORK.md                         este guia
 ├── docs/fork/                      plano, aprendizados, telas e prévia
 ├── scripts/
-│   └── fork-fetch-diarization-models.sh   baixa os modelos de voz (Mac)
+│   └── fork-fetch-diarization-models.sh   baixa o modelo da memória de vozes (Mac)
 ├── .github/workflows/
 │   └── fork-release.yml            gera os instaladores em Releases
 ├── src/                            interface (React)
@@ -76,13 +76,17 @@ handy-afos/
 │   └── bindings.ts                 (gerado) inclui os comandos do fork
 └── src-tauri/                      app nativo (Rust)
     ├── tauri.fork.conf.json        ajustes do build do fork
-    ├── resources/fork/diarization/ modelos de voz (baixados, fora do git)
+    ├── resources/fork/diarization/ modelo da memória de vozes (baixado, fora do git)
     └── src/
         ├── lib.rs                  (upstream) registra o fork, linhas "Fork"
         └── fork/
             ├── db.rs               banco próprio dashboard.db
             ├── dashboard.rs        registro de cada transcrição (texto completo)
-            ├── speakers.rs         separação de vozes (sherpa-onnx)
+            ├── speakers.rs         separação de vozes: etapas, progresso, resultado
+            ├── voice_model.rs      baixa o modelo que separa vozes
+            ├── voice_worker.rs     roda esse modelo num processo separado
+            ├── timed.rs            transcreve a gravação uma vez, com tempos
+            ├── turns.rs            dá cada pedaço de texto a quem falava
             ├── voices.rs           memória de vozes (reconhecer a mesma pessoa)
             ├── calls/              chamadas: detectar, propor e gravar
             ├── iphone.rs           pasta do iPhone: acha, transcreve, separa vozes
@@ -101,6 +105,11 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
   `fork::calls::init(...)`, `fork::iphone::init(...)`,
   `fork::summaries::init(...)` e os comandos `fork::...` na lista de comandos.
+- `src-tauri/src/main.rs`: abre o processo que separa vozes.
+- `src-tauri/src/engine_supervisor/`, `src-tauri/src/catalog/mod.rs` e
+  `src-tauri/src/managers/` (`model.rs`, `transcription.rs`,
+  `transcription/job.rs`): deixam o fork usar o catálogo, o download e o motor de
+  transcrição do Handy.
 - `src-tauri/src/overlay.rs`: duas chamadas a `fork::overlay_drag::adjust`, que
   trocam a posição calculada pela que você escolheu.
 - `src-tauri/src/shortcut/mod.rs`: escolher Topo ou Base esquece essa posição.
@@ -149,13 +158,22 @@ falando.
 
 ## Separação de vozes (Participantes)
 
-- Usa o [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) em Rust, offline,
-  com dois modelos: segmentação pyannote 3.0 e identificação de voz WeSpeaker
-  ResNet34 (~33 MB, empacotados no app de Mac).
-- Fluxo: lê a gravação, separa os trechos por voz (limiar 0,7; dá para dizer
-  quantas vozes há), junta falas seguidas da mesma pessoa, e transcreve cada
-  trecho com o modelo escolhido no Handy. Se você começar a ditar, a separação
-  pausa.
+- Quem fala quando: o modelo Nemotron 3 Diarization, da NVIDIA (até 8 vozes),
+  no mesmo motor do Handy (transcribe.cpp). Usa a placa gráfica quando dá e, se
+  ela falhar, recomeça no processador. Roda num processo separado
+  (`voice_worker.rs`), offline. O Handy baixa o modelo (~109 MB) na primeira vez.
+- Fluxo: separa as vozes, transcreve a gravação **uma vez só**, em pedaços de uns
+  30 s, com o modelo escolhido no Handy, e dá cada pedaço de texto a quem falava
+  naquele momento. Modelos que não informam tempos continuam fala por fala, o que
+  demora mais. Se você começar a ditar, a separação pausa.
+- O Whisper informa o tempo por frase, não por palavra. Quando duas pessoas falam
+  na mesma frase, a troca é estimada e puxada para a pontuação mais próxima, então
+  uma palavra ou outra pode cair na pessoa errada.
+- **No máximo quantas vozes**: junta as mais parecidas quando aparecem vozes
+  demais. Não força mais vozes do que o modelo achou.
+- A tela mostra a etapa, a porcentagem e o tempo que falta, deixa cancelar, aceita
+  uma fila de gravações e mostra a conversa enquanto ela é transcrita. Sair da aba
+  não interrompe nada.
 - Memória de vozes: ao dar nome a uma voz, o fork guarda a "impressão" dela
   (a média das impressões de cada gravação em que você confirmou o nome).
   Numa gravação nova, cada voz parecida o bastante (semelhança ≥ 0,5; numa
@@ -164,9 +182,10 @@ falando.
   reforça a memória. Em Participantes > Pessoas dá para esquecer uma voz.
 - Só funciona em gravações que o Handy ainda guarda: em Histórico, ajuste a
   retenção de gravações para mantê-las.
-- **Só no Mac.** No Windows as bibliotecas prontas do sherpa-onnx usam outro
-  tipo de runtime do C++ que o do Handy, então a aba mostra que não está
-  disponível.
+- **A memória de vozes é só no Mac.** Ela usa o
+  [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) com o modelo WeSpeaker
+  ResNet34 (~27 MB, no app de Mac), e no Windows as bibliotecas prontas dele usam
+  outro tipo de runtime do C++ que o do Handy. Separar vozes funciona nos dois.
 - Para rodar em desenvolvimento no Mac: `scripts/fork-fetch-diarization-models.sh`
   uma vez, depois `bun run tauri dev`.
 

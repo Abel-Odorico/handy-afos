@@ -17,7 +17,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Transcrições: exportar tudo o que o filtro achou (CSV, Markdown, TXT, JSON)            | Pronto                                                |
 | Transcrições: detalhe com player e falas que pulam o áudio                             | Pronto (se a gravação ainda existir)                  |
 | Transcrições: copiar, exportar uma em TXT, Markdown, SRT, JSON                         | Pronto                                                |
-| Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala         | Pronto no Mac                                         |
+| Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala         | Pronto; motor novo falta testar num Mac de verdade    |
 | Participantes: renomear vozes e reconhecer a mesma pessoa nas próximas gravações       | Pronto no Mac                                         |
 | Participantes: pessoas com tempo de fala total em todas as gravações                   | Pronto no Mac                                         |
 | Chamadas: perceber, propor, gravar microfone e som do Mac, separar por pessoa          | Pronto no Mac, falta testar numa chamada real         |
@@ -27,7 +27,8 @@ de um participante e um painel com volumes, histórico e tempos.
 | Resumo da semana no Painel                                                             | Pronto; falta testar com a Apple Intelligence num Mac |
 | Etiquetas por cliente ou projeto                                                       | Pronto                                                |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                 | Pronto                                                |
-| Separação de vozes no Windows                                                          | Fora: bibliotecas incompatíveis                       |
+| Separação de vozes no Windows                                                          | Pronto no código; falta testar num Windows            |
+| Reconhecer no Windows uma voz já nomeada                                               | Fora: bibliotecas incompatíveis                       |
 | Atualização automática (aviso no app com o que mudou, instala e reinicia)              | Pronto desde a 0.10.3006                              |
 | Barra de gravação: arrastar e guardar a posição                                        | Pronto (0.10.3007)                                    |
 | Barra de gravação: seis animações para escolher                                        | Pronto (0.10.3009)                                    |
@@ -43,19 +44,17 @@ está no [FORK.md](../../FORK.md).
 
 ## Decisões
 
-- **sherpa-onnx em vez de pyannote**: roda em Rust dentro do app, offline; o
-  pyannote exigiria Python empacotado.
-- **Transcrever por trecho**: os modelos do Handy não devolvem tempo por
-  palavra, então o fork separa as vozes primeiro e transcreve cada trecho.
-  Sem separação, os tempos na aba Transcrições são estimados pelo texto.
+- **Nemotron 3 Diarization em vez de pyannote + sherpa-onnx**: usa a placa
+  gráfica, informa o progresso desde o começo e roda no motor que o Handy já tem.
+  O sherpa-onnx ficou só para a memória de vozes.
+- **Transcrever a gravação uma vez só**: o Whisper gasta o mesmo tempo numa fala
+  de 2 s e num pedaço de 30 s, então fala por fala demorava demais. Sem
+  separação, os tempos na aba Transcrições são estimados pelo texto.
 - **Resumos com os provedores do pós-processamento**: já existem no Handy, com
   chave e modelo. A escolha e a autorização de envio são próprias dos resumos,
   e a opção sem custo e sem envio (Apple Intelligence) aparece primeiro.
 - **Formato em linhas (`SUMMARY:`, `TASK:`…) em vez de JSON**: modelos pequenos
   erram menos, e serve para todos os provedores.
-- **Limiar 0,7**: numa gravação de teste com 4 vozes, 0,5 achou 5; 0,6 a 0,8
-  acharam 4.
-
-O que aprendemos no caminho e o que falta conferir num Mac: [APRENDIZADOS.md](APRENDIZADOS.md).
+  O que aprendemos no caminho e o que falta conferir num Mac: [APRENDIZADOS.md](APRENDIZADOS.md).
 
 A prévia interativa com dados de exemplo está em [preview.html](preview.html).

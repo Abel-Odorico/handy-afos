@@ -33,6 +33,12 @@ pub use supervisor::{
     Unloading,
 };
 
+/// Fork: what the voice separation worker shares with this one.
+pub(crate) mod fork {
+    pub(crate) use super::supervisor::worker_exe;
+    pub(crate) use super::worker::claim_worker_process;
+}
+
 /// Hidden first argument that turns the executable into a worker.
 pub const WORKER_FLAG: &str = "--transcribe-worker";
 /// Worker argument: register only the CPU backends.

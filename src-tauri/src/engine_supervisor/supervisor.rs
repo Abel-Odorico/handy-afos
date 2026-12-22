@@ -1429,7 +1429,7 @@ fn record_launched_exe() {
 /// running executable against replacement. On Linux the worker runs from
 /// `/proc/self/exe`, which is this binary even once its file is replaced.
 #[cfg(not(test))]
-fn worker_exe() -> io::Result<PathBuf> {
+pub(crate) fn worker_exe() -> io::Result<PathBuf> {
     #[cfg(unix)]
     if let Some((path, launched)) = LAUNCHED_EXE.get().and_then(Option::as_ref) {
         if file_id(path).ok().as_ref() != Some(launched) {
@@ -1442,6 +1442,14 @@ fn worker_exe() -> io::Result<PathBuf> {
     return Ok(PathBuf::from("/proc/self/exe"));
     #[cfg(not(target_os = "linux"))]
     std::env::current_exe()
+}
+
+/// Fork: under `cargo test`, the built app, as in `Worker::spawn`.
+#[cfg(test)]
+pub(crate) fn worker_exe() -> io::Result<PathBuf> {
+    std::env::var_os("HANDY_TRANSCRIBE_WORKER_EXE")
+        .map(PathBuf::from)
+        .ok_or_else(|| io::Error::other("set HANDY_TRANSCRIBE_WORKER_EXE"))
 }
 
 fn encode_request(request: &Request, pcm: Option<&[f32]>) -> Result<Vec<u8>, Failure> {

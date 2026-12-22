@@ -73,10 +73,19 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 
 ## Vozes
 
-- Separação com sherpa-onnx dentro do app, só no Mac. No Windows as bibliotecas
-  usam outro runtime de C e não ligam com o Handy.
-- Limiar de agrupamento 0,7: numa gravação de teste com 4 vozes, 0,5 achou 5;
-  de 0,6 a 0,8 acharam 4.
+- O motor antigo (sherpa-onnx) não informava progresso na primeira parte do
+  trabalho, então a tela ficava em 0% sem estar travada. Depois, cada fala era
+  transcrita sozinha, e o Whisper gasta 30 s de áudio até numa fala de 2 s.
+- O Nemotron às vezes junta pessoas que falam pouco ou têm vozes muito parecidas.
+  Testamos dividir uma voz pela impressão de voz: em 9 gravações reais, melhorou
+  uma e piorou duas, então ficou de fora.
+- Juntar vozes com semelhança de 0,7 ou mais é seguro: em 13 gravações reais,
+  pessoas diferentes ficaram em até 0,47.
+- Vozes sintéticas enganam: duas delas podem soar iguais para o modelo. Para medir
+  a separação, use gravações reais (AMI e VoxConverse, no Hugging Face).
+- Falta conferir num Mac de verdade: a separação na placa gráfica (Metal) e o
+  tempo total de uma gravação longa. O teste com o modelo é
+  `finds_several_voices_in_a_real_recording`.
 - Memória de vozes: semelhança mínima 0,5. No mesmo teste, pessoas diferentes
   ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
   não entram.

@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 mod download;
+#[path = "../fork/voice_model.rs"]
+pub mod fork_voice_model; // Fork: voice separation model
 
 use download::{
     HttpDownloadOutcome, RateMeter, DOWNLOAD_STALL_TIMEOUT, PROGRESS_THROTTLE, PROGRESS_TICK,
@@ -1569,6 +1571,8 @@ impl ModelManager {
                 || crate::catalog::LANGUAGE_DETECTOR
                     .as_ref()
                     .is_some_and(|detector| detector.filename == filename)
+                // Fork: nor is the voice separation model.
+                || crate::catalog::voice_model().is_some_and(|(f, _)| f.filename == filename)
             {
                 continue;
             }
