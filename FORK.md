@@ -305,7 +305,7 @@ Regras que vale saber:
 
 ## Mover a barra de gravação
 
-- **Arraste** a barra por qualquer parte dela, menos o X. A posição fica salva.
+- **Arraste** a barra por qualquer parte dela, menos os botões. A posição fica salva.
 - **Duplo clique** nela, ou escolher de novo Topo ou Base nas configurações,
   devolve a barra ao lugar padrão.
 - Com mais de uma tela, a barra continua aparecendo na tela em que está o
@@ -315,6 +315,13 @@ Regras que vale saber:
 - No Linux com Wayland o sistema não deixa escolher a posição, então não há
   arrasto.
 - A posição fica em `overlay_position.json`, fora da exportação de dados.
+
+## Parar pela barra de gravação
+
+O botão redondo e colorido, à esquerda da barra, para a gravação e segue para a
+transcrição, como o atalho. Vale para qualquer gravação de ditado, também a que
+começou com pós-processamento. O **X**, à direita, continua **descartando** a
+gravação. O botão fica cinza até o microfone começar a captar.
 
 ## Animação da barra de gravação
 

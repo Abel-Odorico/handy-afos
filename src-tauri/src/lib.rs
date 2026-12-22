@@ -849,6 +849,7 @@ pub fn run(cli_args: CliArgs) {
             fork::overlay_drag::fork_overlay_drag_move, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_drag_end, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_reset, // Fork: overlay drag
+            fork::overlay_stop::fork_overlay_stop, // Fork: overlay stop button
             fork::ai::fork_ai_status,              // Fork: summaries
             fork::ai::fork_ai_set_provider,        // Fork: summaries
             fork::ai::fork_ai_allow_host,          // Fork: summaries
