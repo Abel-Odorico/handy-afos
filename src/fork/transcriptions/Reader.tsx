@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { listen } from "@tauri-apps/api/event";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
@@ -26,6 +27,7 @@ import {
   speakerName,
   voiceStats,
 } from "../shared/format";
+import { DATA_CHANGED_EVENT } from "../shared/useForkEvents";
 import { useSeparations } from "../participants/separations";
 import { EntrySummary } from "../insights/EntrySummary";
 import { EntryTags } from "../insights/Tags";
@@ -39,6 +41,7 @@ import { IconButton } from "./IconButton";
 import { PeoplePanel } from "./PeoplePanel";
 import { Player } from "./Player";
 import { ReadingText } from "./ReadingText";
+import "../sync/i18n";
 
 const STEPS = ["text", "people", "summary"] as const;
 type Step = (typeof STEPS)[number];
@@ -92,6 +95,7 @@ export const Reader: React.FC<ReaderProps> = ({
   );
   const [exportFormat, setExportFormat] = useState<ExportFormat>("txt");
   const [status, setStatus] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const { tagsOf } = useTags();
@@ -107,6 +111,10 @@ export const Reader: React.FC<ReaderProps> = ({
   }, [id]);
   useEffect(() => {
     if (event.has_speakers) loadSpeakers();
+    const unlisten = listen(DATA_CHANGED_EVENT, loadSpeakers);
+    return () => {
+      unlisten.then((fn) => fn());
+    };
   }, [event.has_speakers, finished, loadSpeakers]);
 
   // Each step keeps its place; a new transcription starts from the top.
@@ -238,6 +246,13 @@ export const Reader: React.FC<ReaderProps> = ({
     );
   };
 
+  const remove = async () => {
+    if (!deleting) return setDeleting(true);
+    const r = await commands.forkDeleteEntry(id);
+    if (r.status === "ok") onBack();
+    else setStatus(r.error);
+  };
+
   const steps: Record<Step, { done: boolean; note: string }> = {
     text: { done: lines.length > 0, note: words },
     people: {
@@ -364,7 +379,26 @@ export const Reader: React.FC<ReaderProps> = ({
             >
               {t("fork.transcriptions.export.action")}
             </Button>
+            {event.preview !== null && (
+              <Button
+                variant={deleting ? "danger" : "danger-ghost"}
+                size="sm"
+                onBlur={() => setDeleting(false)}
+                onClick={remove}
+              >
+                {t(
+                  deleting
+                    ? "fork.sync.delete.confirm"
+                    : "fork.sync.delete.action",
+                )}
+              </Button>
+            )}
           </div>
+          {deleting && (
+            <p className="text-sm text-ink-2" role="status">
+              {t("fork.sync.delete.explain")}
+            </p>
+          )}
           {status && (
             <p className="text-sm text-ink-2 break-all" role="status">
               {status}

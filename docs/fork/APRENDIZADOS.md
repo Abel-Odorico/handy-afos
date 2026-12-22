@@ -90,6 +90,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
   não entram.
 
+## Sincronia
+
+- Um dado novo a sincronizar entra em três lugares de `sync/items.rs`: `gather`
+  (ler), `apply_one` (gravar) e `KINDS` (ordem). Gravar e ler de novo precisa dar
+  o mesmo valor; senão os computadores ficam mandando a mudança um para o outro
+  sem parar. O teste `conversations_cross_whole_and_nothing_echoes` pega isso.
+- Mudar o significado de um campo já enviado pede aumentar `FORMAT` em
+  `sync/folder.rs`: versões antigas então avisam em vez de ler errado.
+- O id de uma conversa não vale em outro computador. As recebidas têm id negativo;
+  o nome comum fica em `sync_entries`.
+- Texto vazio não quer dizer apagado. Só `deleted_at` quer.
+
 ## Pós-processamento com a Apple Intelligence
 
 - O que mais atrapalha é pedir a resposta num campo estruturado, como o Handy
@@ -141,6 +153,9 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
+- Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que
+  demoram a chegar ou só existem na nuvem). Foi testado com dois Handys no Linux
+  e uma pasta comum.
 - Textos longos no pós-processamento: testado com um servidor de mentira. Falta
   ver com a Apple Intelligence o tempo, o corte em partes, o cancelar e o aviso.
 - Barra de gravação: na 0.10.3007 a animação parou num Mac, e isso não se

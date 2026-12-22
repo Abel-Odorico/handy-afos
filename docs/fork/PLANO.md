@@ -5,38 +5,39 @@ de um participante e um painel com volumes, histórico e tempos.
 
 ## Situação
 
-| Item                                                                                          | Situação                                              |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Painel: números do período, gráficos por dia e por horário                                    | Pronto                                                |
-| Painel: comparação com o período anterior, sequência de dias, mapa dia × hora                 | Pronto                                                |
-| Painel: quem mais falou no período                                                            | Pronto                                                |
-| Painel: ditado x arquivo, idiomas, tabela das recentes que abre a transcrição                 | Pronto                                                |
-| Registro próprio com o texto completo (além dos 5 do histórico)                               | Pronto                                                |
-| Exportar e importar dados para outro computador                                               | Pronto                                                |
-| Transcrições: busca em todo o texto; filtros por tipo, período, idioma, pessoa e vozes        | Pronto                                                |
-| Transcrições: exportar tudo o que o filtro achou (CSV, Markdown, TXT, JSON)                   | Pronto                                                |
-| Transcrições: página de leitura em etapas (Texto, Pessoas, Resumo), ampliar, tamanho da letra | Pronto; falta conferir num Mac                        |
-| Transcrições: detalhe com player e falas que pulam o áudio                                    | Pronto (se a gravação ainda existir)                  |
-| Transcrições: copiar, exportar uma em TXT, Markdown, SRT, JSON                                | Pronto                                                |
-| Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala                | Pronto; motor novo falta testar num Mac de verdade    |
-| Participantes: renomear vozes e reconhecer a mesma pessoa nas próximas gravações              | Pronto no Mac                                         |
-| Participantes: pessoas com tempo de fala total em todas as gravações                          | Pronto no Mac                                         |
-| Chamadas: perceber, propor, gravar microfone e som do Mac, separar por pessoa                 | Pronto no Mac, falta testar numa chamada real         |
-| iPhone: transcrever e separar as vozes do que chega numa pasta do iCloud Drive                | Pronto no código; falta testar num Mac com iCloud     |
-| iPhone: transcrições em texto numa pasta do iCloud Drive                                      | Pronto no código; falta testar num Mac com iCloud     |
-| Resumo de cada conversa, com assuntos, decisões e tarefas                                     | Pronto; falta testar com a Apple Intelligence num Mac |
-| Resumo da semana no Painel                                                                    | Pronto; falta testar com a Apple Intelligence num Mac |
-| Etiquetas por cliente ou projeto                                                              | Pronto                                                |
-| Instaladores Mac (Apple e Intel) e Windows em Releases                                        | Pronto                                                |
-| Separação de vozes no Windows                                                                 | Pronto no código; falta testar num Windows            |
-| Reconhecer no Windows uma voz já nomeada                                                      | Fora: bibliotecas incompatíveis                       |
-| Atualização automática (aviso no app com o que mudou, instala e reinicia)                     | Pronto desde a 0.10.3006                              |
-| Barra de gravação: arrastar e guardar a posição                                               | Pronto (0.10.3007)                                    |
-| Barra de gravação: seis animações para escolher                                               | Pronto (0.10.3009)                                    |
-| Barra de gravação: animação que parou num Mac na 0.10.3007                                    | Aberto: não se repetiu nos testes                     |
-| Prompts por finalidade, troca pelo ícone e campo de teste                                     | Pronto (0.10.3009); falta testar o Swift novo num Mac |
-| Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                |
-| App nativo para iPhone                                                                        | Por último, só com confirmação                        |
+| Item                                                                                          | Situação                                               |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Painel: números do período, gráficos por dia e por horário                                    | Pronto                                                 |
+| Painel: comparação com o período anterior, sequência de dias, mapa dia × hora                 | Pronto                                                 |
+| Painel: quem mais falou no período                                                            | Pronto                                                 |
+| Painel: ditado x arquivo, idiomas, tabela das recentes que abre a transcrição                 | Pronto                                                 |
+| Registro próprio com o texto completo (além dos 5 do histórico)                               | Pronto                                                 |
+| Exportar e importar dados para outro computador                                               | Pronto                                                 |
+| Transcrições: busca em todo o texto; filtros por tipo, período, idioma, pessoa e vozes        | Pronto                                                 |
+| Transcrições: exportar tudo o que o filtro achou (CSV, Markdown, TXT, JSON)                   | Pronto                                                 |
+| Transcrições: página de leitura em etapas (Texto, Pessoas, Resumo), ampliar, tamanho da letra | Pronto; falta conferir num Mac                         |
+| Transcrições: detalhe com player e falas que pulam o áudio                                    | Pronto (se a gravação ainda existir)                   |
+| Transcrições: copiar, exportar uma em TXT, Markdown, SRT, JSON                                | Pronto                                                 |
+| Participantes: separar vozes, transcrever cada fala, linha do tempo, % de fala                | Pronto; motor novo falta testar num Mac de verdade     |
+| Participantes: renomear vozes e reconhecer a mesma pessoa nas próximas gravações              | Pronto no Mac                                          |
+| Participantes: pessoas com tempo de fala total em todas as gravações                          | Pronto no Mac                                          |
+| Chamadas: perceber, propor, gravar microfone e som do Mac, separar por pessoa                 | Pronto no Mac, falta testar numa chamada real          |
+| iPhone: transcrever e separar as vozes do que chega numa pasta do iCloud Drive                | Pronto no código; falta testar num Mac com iCloud      |
+| iPhone: transcrições em texto numa pasta do iCloud Drive                                      | Pronto no código; falta testar num Mac com iCloud      |
+| Resumo de cada conversa, com assuntos, decisões e tarefas                                     | Pronto; falta testar com a Apple Intelligence num Mac  |
+| Resumo da semana no Painel                                                                    | Pronto; falta testar com a Apple Intelligence num Mac  |
+| Backup diário e sincronia entre computadores, por uma pasta                                   | Pronto no código; falta testar com iCloud em dois Macs |
+| Etiquetas por cliente ou projeto                                                              | Pronto                                                 |
+| Instaladores Mac (Apple e Intel) e Windows em Releases                                        | Pronto                                                 |
+| Separação de vozes no Windows                                                                 | Pronto no código; falta testar num Windows             |
+| Reconhecer no Windows uma voz já nomeada                                                      | Fora: bibliotecas incompatíveis                        |
+| Atualização automática (aviso no app com o que mudou, instala e reinicia)                     | Pronto desde a 0.10.3006                               |
+| Barra de gravação: arrastar e guardar a posição                                               | Pronto (0.10.3007)                                     |
+| Barra de gravação: seis animações para escolher                                               | Pronto (0.10.3009)                                     |
+| Barra de gravação: animação que parou num Mac na 0.10.3007                                    | Aberto: não se repetiu nos testes                      |
+| Prompts por finalidade, troca pelo ícone e campo de teste                                     | Pronto (0.10.3009); falta testar o Swift novo num Mac  |
+| Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                 |
+| App nativo para iPhone                                                                        | Por último, só com confirmação                         |
 
 ## Como o fork se mantém atualizado
 
@@ -45,6 +46,10 @@ Handy original só recebem poucas linhas marcadas com `Fork`. O passo a passo
 está no [FORK.md](../../FORK.md).
 
 ## Decisões
+
+- **Sincronia por arquivos numa pasta, sem servidor**: não custa nada, serve com
+  qualquer nuvem e os dados ficam com o dono. Copiar o `dashboard.db` pela nuvem
+  perderia mudanças quando os dois computadores estivessem em uso.
 
 - **Nemotron 3 Diarization em vez de pyannote + sherpa-onnx**: usa a placa
   gráfica, informa o progresso desde o começo e roda no motor que o Handy já tem.

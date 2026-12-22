@@ -1398,6 +1398,45 @@ async forkDeleteTag(tagId: number) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Delete a transcription and everything said in it, also one that Handy's
+ * history no longer has. Its numbers stay.
+ */
+async forkDeleteEntry(entryId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_entry", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkSyncStatus() : Promise<Result<SyncStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_sync_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save the switches and folders. One turned on without a folder gets one in
+ * iCloud Drive; `"no_icloud"` is returned when that isn't possible, and
+ * `"bad_folder"` for a folder inside Handy's own data.
+ */
+async forkSyncConfigure(config: SyncConfig) : Promise<Result<SyncStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_sync_configure", { config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sync and back up now.
+ */
+async forkSyncNow() : Promise<void> {
+    await TAURI_INVOKE("fork_sync_now");
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -2205,6 +2244,58 @@ sent_to: string | null;
  * The conversation, or the week, has changed since.
  */
 outdated: boolean }
+export type SyncComputer = { name: string; this_one: boolean; 
+/**
+ * Unix seconds of the last change it sent.
+ */
+last_change: number }
+export type SyncConfig = { sync_enabled: boolean; sync_folder: string | null; 
+/**
+ * Receive the other computers' conversations but don't send this one's.
+ */
+receive_only: boolean; 
+/**
+ * Also sync the recordings of files and calls.
+ */
+audio_enabled: boolean; backup_enabled: boolean; backup_folder: string | null; 
+/**
+ * This computer's subfolder.
+ */
+computer: string | null; 
+/**
+ * Data was imported, which turned sync off.
+ */
+paused_by_import: boolean }
+export type SyncStatus = { config: SyncConfig; 
+/**
+ * Whether iCloud Drive is on, so folders can be suggested in it.
+ */
+icloud_available: boolean; 
+/**
+ * `"folder_missing"`, `"newer_version"`, `"unreadable_file"` or a system
+ * error.
+ */
+sync_problem: string | null; 
+/**
+ * `"folder_missing"`, `"damaged_copy"` or a system error.
+ */
+backup_problem: string | null; 
+/**
+ * Files still arriving from the cloud.
+ */
+waiting: number; 
+/**
+ * Unix seconds.
+ */
+last_sync: number | null; last_backup: number | null; computers: SyncComputer[]; 
+/**
+ * Conversations here that came from another computer.
+ */
+received: number; 
+/**
+ * Size of the recordings that would be sent.
+ */
+audio_bytes: number }
 export type Tag = { id: number; name: string; 
 /**
  * Index in the fork's color palette.
