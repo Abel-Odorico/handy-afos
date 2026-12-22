@@ -1,13 +1,11 @@
 # Fork-only: checks the parts of the fork that exist only on macOS (calls,
 # voice separation), which upstream's Linux tests never compile. macOS minutes
-# are expensive in a private repository, so it runs by hand or when this file
-# changes, not on every push.
+# are expensive in a private repository, so it runs only by hand: Actions >
+# Fork Mac Check > Run workflow.
 name: "Fork Mac Check"
 
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/fork-mac-check.yml"]
 
 concurrency:
   group: fork-mac-check-${{ github.ref }}

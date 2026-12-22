@@ -156,7 +156,7 @@ falando.
 - Em desenvolvimento, `HANDY_FORK_FAKE_CALL=zoom bun run tauri dev` finge uma
   chamada, para ver o aviso.
 - O workflow **Fork Mac Check** compila e testa esta parte num Mac do GitHub.
-  Roda só à mão ou quando o próprio arquivo dele muda, para gastar poucos minutos.
+  Roda só à mão, para não gastar minutos do GitHub.
 
 ## Puxar atualizações do Handy oficial
 
