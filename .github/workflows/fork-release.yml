@@ -20,6 +20,7 @@ jobs:
     outputs:
       release-id: ${{ steps.release.outputs.result }}
       version: ${{ steps.version.outputs.version }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -219,6 +220,8 @@ jobs:
         with:
           releaseId: ${{ needs.create-release.outputs.release-id }}
           args: ${{ matrix.args }} --config ${{ runner.temp }}/tauri.fork.conf.json
+          # Becomes the "notes" of latest.json, shown in the app's update prompt.
+          releaseBody: ${{ needs.create-release.outputs.notes }}
 
   publish:
     needs: [create-release, build]
