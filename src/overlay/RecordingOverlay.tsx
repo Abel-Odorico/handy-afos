@@ -10,6 +10,11 @@ import type {
   StreamTextEvent,
   StreamWorkKind,
 } from "@/bindings";
+import {
+  ListeningAnimation,
+  readAnimation,
+  WorkingAnimation,
+} from "@/fork/overlay/animations"; // Fork
 import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
@@ -93,6 +98,7 @@ const RecordingOverlay: React.FC = () => {
   const pinnedRef = useRef(true);
   const direction = getLanguageDirection(i18n.language);
   const drag = useOverlayDrag(setPosition); // Fork: drag the overlay
+  const [animation, setAnimation] = useState(readAnimation); // Fork
 
   useEffect(() => {
     const setupEventListeners = async () => {
@@ -123,6 +129,7 @@ const RecordingOverlay: React.FC = () => {
         } catch {
           // Keep the previous/default placement if settings can't be read.
         }
+        setAnimation(readAnimation()); // Fork
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
@@ -277,18 +284,25 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = (
-    <div className={`swave ${captureReady ? "ready" : "arming"}`}>
-      {levels.map((v, i) => (
-        <i
-          key={i}
-          style={{
-            height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
-          }}
-        />
-      ))}
-    </div>
-  );
+  const waveform =
+    animation === "bars" ? (
+      <div className={`swave ${captureReady ? "ready" : "arming"}`}>
+        {levels.map((v, i) => (
+          <i
+            key={i}
+            style={{
+              height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
+            }}
+          />
+        ))}
+      </div>
+    ) : (
+      <ListeningAnimation
+        animation={animation}
+        levels={levels}
+        ready={captureReady}
+      /> // Fork
+    );
 
   const cancelBtn = (
     <button
@@ -327,7 +341,11 @@ const RecordingOverlay: React.FC = () => {
   const workingRow = (label: string, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        <span className="sspinner" />
+        {animation === "bars" ? (
+          <span className="sspinner" />
+        ) : (
+          <WorkingAnimation animation={animation} /> // Fork
+        )}
       </div>
       <span className="swork-label">{label}</span>
       <div className="sbase-r">{showCancel && cancelBtn}</div>

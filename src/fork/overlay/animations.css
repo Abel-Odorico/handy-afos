@@ -1,0 +1,283 @@
+/* Looks of the recording overlay. Shapes follow the voice through inline
+   sizes or --v (volume, 0 to 1); everything else moves by itself. */
+.fa,
+.fw {
+  --fa: var(--color-logo-primary);
+  color: var(--fa);
+}
+.fa {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 20px;
+  flex: none;
+  transition: opacity 180ms ease;
+}
+/* The microphone isn't delivering sound yet. */
+.fa.arming {
+  opacity: 0.4;
+  animation: fa-wait 900ms ease-in-out infinite;
+}
+@keyframes fa-wait {
+  50% {
+    opacity: 0.8;
+  }
+}
+.fw {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 14px;
+  flex: none;
+}
+
+/* bars */
+.fa-bars {
+  gap: 3px;
+}
+.fa-bars i {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fa);
+  transition: height 80ms linear;
+}
+.fw-bars i:first-child {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--color-wash);
+  border-top-color: var(--fa);
+  animation: fa-turn 0.7s linear infinite;
+}
+@keyframes fa-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* wave */
+.fa-wave {
+  overflow: hidden;
+}
+.fa-wave g {
+  transform-origin: 0 10px;
+  transform: scaleY(calc(0.08 + var(--v) * 0.92));
+  transition: transform 120ms linear;
+}
+.fa-wave path,
+.fw-wave path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.fa-wave path {
+  animation: fa-flow-wide 1.3s linear infinite;
+}
+.fa-wave g:nth-child(2) path {
+  opacity: 0.5;
+  animation-duration: 1.9s;
+  animation-direction: reverse;
+}
+.fa-wave g:nth-child(3) path {
+  opacity: 0.3;
+  animation-duration: 2.7s;
+}
+@keyframes fa-flow-wide {
+  to {
+    transform: translateX(-84px);
+  }
+}
+.fw-wave svg {
+  width: 20px;
+  height: 14px;
+  overflow: hidden;
+}
+.fw-wave path {
+  animation: fa-flow-small 0.8s linear infinite;
+}
+@keyframes fa-flow-small {
+  to {
+    transform: translateX(-20px);
+  }
+}
+
+/* spectrum */
+.fa-spectrum {
+  gap: 2px;
+}
+.fa-spectrum i {
+  width: 2px;
+  border-radius: 1px;
+  background: var(--fa);
+  transition: height 90ms linear;
+}
+.fw-spectrum {
+  gap: 2px;
+}
+.fw-spectrum i {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--fa);
+  animation: fa-stretch 0.9s ease-in-out infinite;
+}
+.fw-spectrum i:nth-child(2) {
+  animation-delay: -0.75s;
+}
+.fw-spectrum i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.fw-spectrum i:nth-child(4) {
+  animation-delay: -0.45s;
+}
+@keyframes fa-stretch {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* orb */
+.fa-orb {
+  position: relative;
+}
+.fa-orb i {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--fa);
+  transition: transform 140ms ease-out;
+}
+.fa-orb i:nth-child(1) {
+  opacity: 0.16;
+  transform: scale(calc(0.6 + var(--v) * 2.4), calc(0.6 + var(--v) * 0.55));
+}
+.fa-orb i:nth-child(2) {
+  opacity: 0.32;
+  transform: scale(calc(0.55 + var(--v) * 1.3), calc(0.55 + var(--v) * 0.5));
+}
+.fa-orb i:nth-child(3) {
+  transform: scale(calc(0.45 + var(--v) * 0.45));
+}
+.fw-orb i {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--fa);
+  opacity: 0;
+  animation: fa-ripple 1.8s ease-out infinite;
+}
+.fw-orb i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+.fw-orb i:nth-child(3) {
+  animation-delay: -1.2s;
+}
+@keyframes fa-ripple {
+  from {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* dots */
+.fa-dots {
+  gap: 7px;
+}
+.fa-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fa);
+  transition: transform 100ms linear;
+}
+.fw-dots {
+  gap: 3px;
+}
+.fw-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--fa);
+  animation: fa-hop 1s ease-in-out infinite;
+}
+.fw-dots i:nth-child(2) {
+  animation-delay: 0.13s;
+}
+.fw-dots i:nth-child(3) {
+  animation-delay: 0.26s;
+}
+@keyframes fa-hop {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+/* glow: lights the whole card, whose will-change makes it their container */
+.fa-halo,
+.fw-glow i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.fa-halo {
+  box-shadow:
+    inset 0 0 16px 1px var(--fa),
+    inset 0 0 0 1px var(--fa);
+  opacity: calc(0.15 + var(--v) * 1.1);
+  transition: opacity 120ms linear;
+}
+.fa-glow > i {
+  width: 84px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--fa);
+  transform: scaleX(calc(0.12 + var(--v) * 0.88));
+  transition: transform 120ms linear;
+}
+.fw-glow {
+  position: static;
+}
+.fw-glow i {
+  background: linear-gradient(
+    90deg,
+    transparent 20%,
+    var(--fa) 50%,
+    transparent 80%
+  );
+  opacity: 0.35;
+  animation: fa-sweep 1.6s ease-in-out infinite;
+}
+.fw-glow i:not(:first-child) {
+  display: none;
+}
+@keyframes fa-sweep {
+  from {
+    transform: translateX(-90%);
+  }
+  to {
+    transform: translateX(90%);
+  }
+}
