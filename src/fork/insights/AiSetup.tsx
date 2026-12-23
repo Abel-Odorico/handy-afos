@@ -6,9 +6,7 @@ import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { Switch } from "@/components/ui/Switch";
 import { useSettings } from "@/hooks/useSettings";
 import "./i18n";
-import { errorText, refreshAi, useAiStatus } from "./stores";
-
-const APPLE = "apple_intelligence";
+import { APPLE, errorText, refreshAi, useAiStatus } from "./stores";
 
 const Row: React.FC<{
   label: string;

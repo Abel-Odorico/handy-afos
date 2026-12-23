@@ -31,6 +31,7 @@ export const EntrySummary: React.FC<{ entryId: number; chars: number }> = ({
       </h3>
       <SummaryCard
         summary={summary}
+        entryId={entryId}
         chars={chars}
         onMake={async () => {
           const r = await commands.forkSummarize(entryId);
