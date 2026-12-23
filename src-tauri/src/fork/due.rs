@@ -84,7 +84,8 @@ const AFTER_WEEKDAY: &[&str] = &[
     "night",
 ];
 
-fn month(word: &str) -> Option<u32> {
+/// The number of a month, by its folded name.
+pub fn month(word: &str) -> Option<u32> {
     MONTHS
         .iter()
         .position(|names| names.contains(&word))

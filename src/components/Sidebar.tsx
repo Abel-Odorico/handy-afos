@@ -2,10 +2,12 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
 import { FileText, LayoutDashboard, ListChecks, Users } from "lucide-react"; // Fork
+import { MessageCircleQuestion } from "lucide-react"; // Fork
 import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
 import { TranscriptionsSection } from "../fork/transcriptions/TranscriptionsSection"; // Fork
 import { ParticipantsSection } from "../fork/participants/ParticipantsSection"; // Fork
 import { TasksSection } from "../fork/tasks/TasksSection"; // Fork
+import { AskSection } from "../fork/ask/AskSection"; // Fork
 import { NAVIGATE_EVENT } from "../fork/shared/navigation"; // Fork
 import { UpdatePrompt } from "../fork/update/UpdatePrompt"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
@@ -74,6 +76,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.tasks",
     icon: ListChecks,
     component: TasksSection,
+    enabled: () => true,
+  },
+  ask: {
+    labelKey: "sidebar.ask",
+    icon: MessageCircleQuestion,
+    component: AskSection,
     enabled: () => true,
   },
   models: {

@@ -229,6 +229,24 @@ async fn ask_apple(_instructions: &str, _text: &str) -> Result<String, String> {
     Err("apple_unavailable".into())
 }
 
+/// Like `ask_apple`, in plain text. The request above fills in a field meant
+/// for cleaned transcripts, which would push an answer towards repeating what
+/// it read.
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+async fn ask_apple_plainly(instructions: &str, text: &str) -> Result<String, String> {
+    let (instructions, text) = (instructions.to_string(), text.to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::apple_intelligence::clean_dictation(&instructions, &text)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+async fn ask_apple_plainly(_instructions: &str, _text: &str) -> Result<String, String> {
+    Err("apple_unavailable".into())
+}
+
 /// Some models put their reasoning in the answer.
 fn without_thinking(s: &str) -> &str {
     match s.trim_start().strip_prefix("<think>") {
@@ -240,9 +258,31 @@ fn without_thinking(s: &str) -> &str {
 
 /// One request: `instructions`, then `text` marked as data.
 pub async fn ask(target: &Target, instructions: &str, text: &str) -> Result<String, String> {
+    send(target, instructions, text, false).await
+}
+
+/// Like `ask`, for an answer in plain prose instead of a report.
+pub async fn ask_plainly(
+    target: &Target,
+    instructions: &str,
+    text: &str,
+) -> Result<String, String> {
+    send(target, instructions, text, true).await
+}
+
+async fn send(
+    target: &Target,
+    instructions: &str,
+    text: &str,
+    plainly: bool,
+) -> Result<String, String> {
     let body = format!("<transcript>\n{text}\n</transcript>");
     let request = async {
         if target.provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
+            if plainly {
+                // It marks the text by itself.
+                return ask_apple_plainly(instructions, text).await.map(Some);
+            }
             return ask_apple(instructions, &body).await.map(Some);
         }
         // Same providers for which Handy's post-processing skips reasoning.

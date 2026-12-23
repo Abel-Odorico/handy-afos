@@ -52,7 +52,7 @@ const en = {
     apple:
       "Free, on this Mac. Needs macOS 26 with Apple Intelligence turned on. Long conversations are read in parts.",
     leaves:
-      "With this provider, the text of the conversations you summarize leaves this computer and goes to {{host}}, which may charge for it.",
+      "With this provider, the text of the conversations you summarize, and the passages found for your questions, leave this computer and go to {{host}}, which may charge for it.",
     allow: "I agree to send my conversations to {{host}}",
     auto: "Summarize new long conversations by itself",
     autoLocal: "From 150 words on. Runs on this computer.",
@@ -144,7 +144,7 @@ const pt: typeof en = {
     apple:
       "De graça, neste Mac. Precisa do macOS 26 com a Apple Intelligence ligada. Conversas longas são lidas em partes.",
     leaves:
-      "Com este provedor, o texto das conversas que você resumir sai deste computador e vai para {{host}}, que pode cobrar por isso.",
+      "Com este provedor, o texto das conversas que você resumir e os trechos encontrados para suas perguntas saem deste computador e vão para {{host}}, que pode cobrar por isso.",
     allow: "Concordo em enviar minhas conversas para {{host}}",
     auto: "Resumir sozinho as conversas novas e longas",
     autoLocal: "A partir de 150 palavras. Roda neste computador.",

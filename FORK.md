@@ -25,6 +25,10 @@ Instaladores prontos ficam em
 **Tarefas**, uma aba: as tarefas e decisões de todas as conversas resumidas, com
 responsável e prazo. Veja [Tarefas e decisões](#tarefas-e-decisões).
 
+**Perguntar**, uma aba: "o que combinamos com a Marina sobre o contrato?", com a
+resposta apontando a conversa e o momento. Veja
+[Perguntar às conversas](#perguntar-às-conversas).
+
 **Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
@@ -84,9 +88,10 @@ handy-afos/
 │   │   ├── prompts/                prompts prontos e campo de teste
 │   │   ├── sync/                   Painel > Backup e sincronia
 │   │   ├── insights/               resumos e etiquetas (com seus textos)
+│   │   ├── ask/                    aba Perguntar
 │   │   ├── tasks/                  aba Tarefas (lista única de tarefas e decisões)
 │   │   └── shared/                 dados, formatos e navegação entre abas
-│   ├── components/Sidebar.tsx      (upstream) recebe as 4 abas, linhas "Fork"
+│   ├── components/Sidebar.tsx      (upstream) recebe as 5 abas, linhas "Fork"
 │   └── bindings.ts                 (gerado) inclui os comandos do fork
 └── src-tauri/                      app nativo (Rust)
     ├── tauri.fork.conf.json        ajustes do build do fork
@@ -109,6 +114,8 @@ handy-afos/
             ├── ai.rs               modelo dos resumos e autorização de envio
             ├── summaries.rs        resumos de conversa e de semana
             ├── tags.rs             etiquetas
+            ├── ask.rs              perguntas: o pedido ao modelo e a resposta
+            ├── recall.rs           acha os trechos das conversas para uma pergunta
             ├── tasks.rs            lista única de tarefas e decisões
             ├── due.rs              "sexta", "dia 15": de palavras para data
             ├── overlay_drag.rs     posição da barra de gravação
@@ -149,10 +156,11 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/apple_intelligence.rs` e `src-tauri/swift/`: o pedido em texto
   simples (`fork_clean_dictation_apple`).
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
-  `transcriptions`, `participants` e `tasks`, e um efeito que deixa uma aba abrir outra.
+  `transcriptions`, `participants`, `tasks` e `ask`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
   (só no macOS). `Cargo.lock` muda junto.
-  As dependências das chamadas ficam no mesmo bloco.
+  As dependências das chamadas ficam no mesmo bloco. Outro bloco tem
+  `rust-stemmers`, das perguntas, que o Handy já usava por outra biblioteca.
 - `src-tauri/Info.plist`: o texto do pedido de permissão para gravar o som do Mac.
 - `vite.config.ts`: as páginas do aviso de chamada e do texto ao vivo. As
   permissões ficam em `src-tauri/capabilities/fork.json` e `fork-live.json`
@@ -168,7 +176,7 @@ de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
 do app e nunca vão para o git. O texto de uma conversa só sai do computador se
 você ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
-escolher), se escolher um serviço externo para os resumos e autorizar o envio, ou se usar
+escolher), se escolher um serviço externo para os resumos e as perguntas e autorizar o envio, ou se usar
 o pós-processamento do Handy com um serviço externo.
 
 ## Como o Painel conta
@@ -514,6 +522,29 @@ Sem resumo, uma conversa não tem tarefas na lista.
   sincronia; se os dois computadores mudarem a mesma tarefa, vale a última.
 
 Tela: [tarefas](docs/fork/tarefas.png).
+
+## Perguntar às conversas
+
+Na aba **Perguntar**, escreva (ou dite) uma pergunta. A resposta traz números, e
+cada número abre a conversa no momento em que aquilo foi dito.
+
+- **Como funciona:** o Handy procura os trechos neste computador, por palavras, e
+  só esses trechos vão para o modelo. Encontra outras formas da palavra
+  ("combinamos", "combinado") e dá valor ao título, às pessoas e às etiquetas da
+  conversa. Se faltar uma palavra da pergunta, pede ao modelo sinônimos e procura
+  de novo.
+- **Quem escreve:** o mesmo modelo dos resumos, com a mesma autorização. Com um
+  serviço externo, vão a pergunta e até 20 mil caracteres de trechos (uns 6 mil
+  tokens). Com um modelo neste computador, nada sai.
+- **Sem modelo**, a aba mostra só os trechos encontrados.
+- **Período:** "ontem", "semana passada", "mês passado" e "últimos 10 dias" limitam
+  a busca; "na última reunião com o Paulo" olha só essa. A tela diz quando limitou.
+- **Limites:** a resposta lê trechos, não conversas inteiras. Para saber tudo o que
+  houve numa reunião longa, use o Resumo dela. Os resumos em dia entram na busca.
+  Cada pergunta é independente: "e o prazo?" não lembra a anterior.
+- Perguntas e respostas não são gravadas: somem ao fechar o Handy.
+
+Tela: [perguntar](docs/fork/perguntar.png).
 
 ## Puxar atualizações do Handy oficial
 
