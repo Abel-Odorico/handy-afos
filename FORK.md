@@ -255,7 +255,15 @@ falando.
 - Fluxo: separa as vozes, transcreve a gravação **uma vez só**, em pedaços de uns
   30 s, com o modelo escolhido no Vozerio, e dá cada pedaço de texto a quem falava
   naquele momento. Modelos que não informam tempos continuam fala por fala, o que
-  demora mais. Se você começar a ditar, a separação pausa.
+  demora mais.
+- **Uma voz só:** o texto que a gravação já tem é mantido palavra por palavra, sem
+  transcrever de novo. Os tempos das falas são estimados.
+- **O texto original não se perde:** se a separação de várias vozes sair com menos
+  da metade do texto (um quarto, quando o pós-processamento o reescreveu), ela não
+  é salva e a tela avisa. As que já estavam salvas assim deixam de contar como
+  separadas, e o texto original volta a aparecer. Nada é apagado.
+- **Ditado ao mesmo tempo:** com placa gráfica, separar as vozes continua enquanto
+  você dita, e só a transcrição espera. A tela diz quando está pausada por isso.
 - O Whisper informa o tempo por frase, não por palavra. Quando duas pessoas falam
   na mesma frase, a troca é estimada e puxada para a pontuação mais próxima, então
   uma palavra ou outra pode cair na pessoa errada.

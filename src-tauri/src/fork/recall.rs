@@ -344,12 +344,14 @@ fn load(conn: &Connection) -> Result<Vec<Conversation>> {
     // By conversation: (voice, start, end, name if it has one, text).
     type Line = (i64, i64, i64, Option<String>, String);
     let mut spoken: HashMap<i64, Vec<Line>> = HashMap::new();
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT s.entry_id, s.speaker, s.start_ms, s.end_ms, n.name, s.text
          FROM speaker_segments s
          LEFT JOIN speaker_names n ON n.entry_id = s.entry_id AND n.speaker = s.speaker
+         WHERE s.entry_id NOT IN ({})
          ORDER BY s.entry_id, s.idx",
-    )?;
+        super::db::LOST_SEPARATIONS
+    ))?;
     let mut rows = stmt.query([])?;
     while let Some(r) = rows.next()? {
         spoken.entry(r.get(0)?).or_default().push((

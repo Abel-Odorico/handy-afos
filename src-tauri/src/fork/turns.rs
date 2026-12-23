@@ -258,6 +258,13 @@ pub fn lines(
         .collect()
 }
 
+/// A text without times as lines, spread over the time someone was speaking.
+pub fn whole(text: &str, total_ms: i64, turns: &[Turn]) -> Vec<SpeakerSegment> {
+    let mut transcript = Transcript::default();
+    transcript.text = text.to_string();
+    lines(&transcript, 0, total_ms, turns)
+}
+
 /// Adds a chunk's lines to the conversation, carrying on its last line when
 /// the same voice does.
 pub fn append(conversation: &mut Vec<SpeakerSegment>, lines: Vec<SpeakerSegment>) {
@@ -471,6 +478,20 @@ mod tests {
             said(&lines(&t, 10_000, 14_000, &turns)),
             vec![(0, "Você vem na reunião amanhã?"), (1, "Vou sim, às nove.")]
         );
+    }
+
+    #[test]
+    fn a_known_text_keeps_every_word_and_skips_the_silence() {
+        let text = "Uma frase com seis palavras aqui. ".repeat(40);
+        let turns = [turn(1000, 40_000, 0), turn(60_000, 100_000, 0)];
+        let got = whole(&text, 120_000, &turns);
+        assert!(got.len() > 1, "a long text takes several lines");
+        assert_eq!(
+            (got[0].start_ms, got[got.len() - 1].end_ms),
+            (1000, 100_000)
+        );
+        let words = got.iter().flat_map(|l| l.text.split_whitespace());
+        assert!(words.eq(text.split_whitespace()));
     }
 
     #[test]

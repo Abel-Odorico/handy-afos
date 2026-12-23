@@ -83,8 +83,12 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   pessoas diferentes ficaram em até 0,47.
 - Vozes sintéticas enganam: duas delas podem soar iguais para o modelo. Para medir
   a separação, use gravações reais (AMI e VoxConverse, no Hugging Face).
-- Falta conferir num Mac de verdade: a separação na placa gráfica (Metal) e o
-  tempo total de uma gravação longa. O teste com o modelo é
+- Transcrever de novo pode piorar: dois ditados de uma pessoa só perderam ou
+  trocaram o texto ao separar. Com uma voz, use o texto que já existe.
+- Num MacBook Air, na placa gráfica, separar 8 a 10 s levou cerca de 1 s. Os
+  4min35 de uma separação foram quase só espera por um ditado.
+- Falta conferir num Mac de verdade o tempo total de uma gravação longa. O teste
+  com o modelo é
   `finds_several_voices_in_a_real_recording`.
 - Memória de vozes: semelhança mínima 0,5. No mesmo teste, pessoas diferentes
   ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
