@@ -584,8 +584,27 @@ Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
   os primeiros 1.500 caracteres.
 - **Automático (opcional, desligado).** Resume sozinho as conversas novas com
   150 palavras ou mais. Trocar de provedor desliga.
-- Textos longos vão em partes (6 mil caracteres na Apple Intelligence, 9 mil
-  num servidor local, 60 mil num serviço externo) e as partes são juntadas.
+- **Chamadas longas** vão em partes (6 mil caracteres na Apple Intelligence, 9 mil
+  num servidor local). Num serviço externo, até 100 mil caracteres vão de uma vez:
+  uma reunião de 1h20 cabe inteira. As decisões e tarefas de cada parte são
+  juntadas pelo Vozerio, não pelo modelo, que ao juntar perdia itens; ele só
+  escreve o texto de abertura. A tela mostra em que parte está.
+- Uma parte que o modelo recusa é refeita em duas metades. Se ainda falhar, o
+  resumo sai com as outras e avisa quantos trechos ficaram de fora. Se faltar
+  metade da conversa, dá erro em vez de um resumo pela metade.
+- **Qual modelo usar numa chamada longa.** Medido numa reunião inventada de 1h20
+  (67 mil caracteres, 7 decisões e 11 tarefas no meio de conversa fiada), uma vez
+  cada. "A mais" são itens que não são decisão, ou que repetem outro:
+
+  | Modelo                    | Decisões | Tarefas  | A mais | Tempo                  |
+  | ------------------------- | -------- | -------- | ------ | ---------------------- |
+  | Apple Intelligence, antes | 0 de 7   | 10 de 11 | 23     | 2 min (MacBook Air M4) |
+  | Apple Intelligence, agora | 5 de 7   | 11 de 11 | 18     | 1 min (MacBook Air M4) |
+  | Gemma 4 E4B, agora        | 7 de 7   | 10 de 11 | 5      | não medido num Mac     |
+
+  Por isso o app sugere um modelo maior antes de resumir uma conversa longa com a
+  Apple. Para repetir: `scripts/fork-summary-bench/bench.py`.
+
 - O resumo sai no idioma do app. Se a conversa mudar (texto, nomes das vozes),
   ele aparece como desatualizado. Apagar a conversa no Histórico apaga o resumo
   dela e o da semana em que ela está; as etiquetas ficam, com os números.
@@ -606,7 +625,7 @@ Sem resumo, uma conversa não tem tarefas na lista.
   sexta; "semana que vem" é a sexta dela; "fim do mês" é o último dia. O que não
   vira data ("quando der") fica sem prazo.
 - **Modelos neste computador** leem a conversa uma segunda vez, só atrás de
-  tarefas, porque os pequenos deixam algumas de fora do resumo. O resumo demora
+  decisões e tarefas, porque os pequenos deixam algumas de fora do resumo. O resumo demora
   mais. Com um serviço externo há uma leitura só, para não dobrar o custo.
 - **Nomes:** o responsável usa o nome dado à voz. Dar nome à "Pessoa 2" depois do
   resumo já troca o nome na lista.

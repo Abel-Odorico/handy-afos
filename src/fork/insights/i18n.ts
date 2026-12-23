@@ -24,6 +24,16 @@ const en = {
     cost: "Reads about {{tokens}} tokens",
     costSent: "Sends about {{tokens}} tokens to {{host}}",
   },
+  long: {
+    part: "Reading part {{part}} of {{parts}}…",
+    advice:
+      "This is a long conversation. Apple Intelligence finds the essentials, but may list things that weren't decided and miss some that were. A bigger model, such as Gemma 4 in Ollama, gets more right and also runs on this Mac.",
+    choose: "Choose another model",
+    unread_one:
+      "The model couldn't read {{count}} part of this conversation, so nothing here is from it.",
+    unread_other:
+      "The model couldn't read {{count}} parts of this conversation, so nothing here is from them.",
+  },
   week: {
     title: "Week in review",
     description:
@@ -115,6 +125,16 @@ const pt: typeof en = {
     check: "Escrito por um modelo de linguagem; confira o que for importante.",
     cost: "Lê cerca de {{tokens}} tokens",
     costSent: "Envia cerca de {{tokens}} tokens para {{host}}",
+  },
+  long: {
+    part: "Lendo a parte {{part}} de {{parts}}…",
+    advice:
+      "Esta conversa é longa. A Apple Intelligence acha o principal, mas pode listar o que não foi decidido e deixar passar o que foi. Um modelo maior, como o Gemma 4 no Ollama, acerta mais e também roda neste Mac.",
+    choose: "Escolher outro modelo",
+    unread_one:
+      "O modelo não conseguiu ler {{count}} trecho desta conversa; nada aqui veio dele.",
+    unread_other:
+      "O modelo não conseguiu ler {{count}} trechos desta conversa; nada aqui veio deles.",
   },
   week: {
     title: "Resumo da semana",

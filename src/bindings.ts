@@ -2384,7 +2384,11 @@ export type RecordingStateEvent = { phase: RecordingPhase }
 /**
  * What the model wrote.
  */
-export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[] }
+export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[]; 
+/**
+ * Parts of the text the model couldn't read, so nothing here is from them.
+ */
+unread_parts?: number }
 /**
  * A retired ONNX model found on disk.
  */

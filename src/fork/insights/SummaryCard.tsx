@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { copyToClipboard } from "@/components/settings/history/clipboard";
 import "./i18n";
 import { AiSetup } from "./AiSetup";
+import { LongCallAdvice, SummaryProgress, UnreadParts } from "./LongCall";
 import {
   errorText,
   estimateTokens,
@@ -30,6 +31,8 @@ const Items: React.FC<{ title: string; items: string[] }> = ({
 
 interface SummaryCardProps {
   summary: Summary | null;
+  /** The conversation it's about, unless it's about a week. */
+  entryId?: number;
   /** Characters a new summary would read. */
   chars: number;
   /** Writes it; resolves to an error, or `null` if it went well. */
@@ -43,6 +46,7 @@ interface SummaryCardProps {
 /** A summary, or the way to get one, for a conversation or a week. */
 export const SummaryCard: React.FC<SummaryCardProps> = ({
   summary,
+  entryId,
   chars,
   onMake,
   onRemove,
@@ -88,6 +92,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
           {summary.outdated && (
             <p className="text-xs text-ink-2">{outdatedText}</p>
           )}
+          <UnreadParts report={report} />
           {report.summary && <p className="text-sm">{report.summary}</p>}
           {report.topics.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -122,18 +127,14 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
           </p>
         </>
       )}
-      {writing && (
-        <p className="text-sm text-ink-2" role="status">
-          {t("fork.insights.summary.writing")}{" "}
-          <span className="text-xs text-ink-3">
-            {t("fork.insights.summary.writingHint")}
-          </span>
-        </p>
-      )}
+      {writing && <SummaryProgress entryId={entryId} />}
       {error && (
         <p className="text-xs text-error break-words" role="alert">
           {errorText(t, error)}
         </p>
+      )}
+      {!report && !writing && (
+        <LongCallAdvice chars={chars} onSetup={() => setSetup(true)} />
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button

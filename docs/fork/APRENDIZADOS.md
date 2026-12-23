@@ -145,6 +145,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   outras, e juntar os dois cobre mais que qualquer um sozinho. Mesmo assim
   algumas escapam: confira as reuniões importantes.
 
+## Resumos de chamadas longas
+
+- Não peça ao modelo para juntar os relatórios das partes: ele perde e reescreve
+  itens. O código junta decisões e tarefas; o modelo escreve só a abertura.
+- Peça em português para receber em português. Com o pedido em inglês, a Apple
+  respondeu metade em inglês, mesmo com "you MUST write in Brazilian Portuguese".
+- Nada de respostas de exemplo: a Apple devolveu uma delas ("sem convites
+  impressos") como decisão da reunião. Pontos no lugar do conteúdo funcionam.
+- Partes menores (3 mil caracteres) pioraram: mais itens inventados.
+- O teste (`scripts/fork-summary-bench`) conta acertos por palavra. Leia também o
+  relatório: datas trocadas e itens sem sentido não aparecem na conta.
+
 ## Perguntas às conversas
 
 - Testado com o Qwen2.5 3B, do tamanho do modelo da Apple, em 18 perguntas sobre
