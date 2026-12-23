@@ -9,6 +9,7 @@ import {
   type IphoneStatus,
 } from "@/bindings";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
+import { LOST_TEXT } from "../participants/separations";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { Button } from "@/components/ui/Button";
 import { FolderRow } from "../shared/FolderRow";
@@ -89,9 +90,11 @@ export const IphoneSection: React.FC = () => {
   };
 
   const explain = (problem: string) =>
-    KNOWN_PROBLEMS.includes(problem)
-      ? t(`fork.iphone.problem.${problem}`)
-      : problem;
+    problem === LOST_TEXT
+      ? t("fork.participants.lostText")
+      : KNOWN_PROBLEMS.includes(problem)
+        ? t(`fork.iphone.problem.${problem}`)
+        : problem;
 
   const problems = [error, status.watch_problem, status.export_problem].filter(
     (p, i, all): p is string => !!p && all.indexOf(p) === i,

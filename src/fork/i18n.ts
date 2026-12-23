@@ -289,6 +289,9 @@ const bundles: Record<string, Record<string, unknown>> = {
         minutesLeft_one: "about {{count}} minute left in this step",
         minutesLeft_other: "about {{count}} minutes left in this step",
         underAMinute: "less than a minute left in this step",
+        pausedByDictation: "paused until the dictation ends",
+        lostText:
+          "The separation came out wrong and would lose much of the text, so the original was kept.",
         downloadHint: "Only the first time (about 110 MB).",
         cancel: "Cancel",
         cancelling: "Cancelling…",
@@ -748,6 +751,9 @@ const bundles: Record<string, Record<string, unknown>> = {
         minutesLeft_one: "falta cerca de {{count}} minuto nesta etapa",
         minutesLeft_other: "faltam cerca de {{count}} minutos nesta etapa",
         underAMinute: "falta menos de um minuto nesta etapa",
+        pausedByDictation: "pausado até o ditado terminar",
+        lostText:
+          "A separação saiu ruim e perderia boa parte do texto, então o original foi mantido.",
         downloadHint: "Só na primeira vez (cerca de 110 MB).",
         cancel: "Cancelar",
         cancelling: "Cancelando…",

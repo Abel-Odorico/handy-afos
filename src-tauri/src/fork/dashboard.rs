@@ -282,14 +282,16 @@ pub fn get_dashboard_events(
 ) -> Result<Vec<DashboardEvent>, String> {
     let run = || -> Result<Vec<DashboardEvent>> {
         let conn = open(&db::path(&app)?)?;
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare(&format!(
             "SELECT entry_id, timestamp, kind, duration_ms, words, chars, language,
                     post_processed, preview, text, file_name, source_name,
-                    EXISTS (SELECT 1 FROM speaker_runs s WHERE s.entry_id = dashboard_events.entry_id)
-             FROM dashboard_events
-             WHERE timestamp >= ?1
-             ORDER BY timestamp ASC",
-        )?;
+                    entry_id IN (SELECT entry_id FROM speaker_runs)
+                        AND entry_id NOT IN ({})
+                 FROM dashboard_events
+                 WHERE timestamp >= ?1
+                 ORDER BY timestamp ASC",
+            super::db::LOST_SEPARATIONS
+        ))?;
         let rows = stmt.query_map(params![since.unwrap_or(i64::MIN)], |r| {
             Ok(DashboardEvent {
                 entry_id: r.get(0)?,

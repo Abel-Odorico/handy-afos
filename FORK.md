@@ -255,7 +255,15 @@ falando.
 - Fluxo: separa as vozes, transcreve a gravação **uma vez só**, em pedaços de uns
   30 s, com o modelo escolhido no Vozerio, e dá cada pedaço de texto a quem falava
   naquele momento. Modelos que não informam tempos continuam fala por fala, o que
-  demora mais. Se você começar a ditar, a separação pausa.
+  demora mais.
+- **Uma voz só:** o texto que a gravação já tem é mantido palavra por palavra, sem
+  transcrever de novo. Os tempos das falas são estimados.
+- **O texto original não se perde:** se a separação de várias vozes sair com menos
+  da metade do texto (um quarto, quando o pós-processamento o reescreveu), ela não
+  é salva e a tela avisa. As que já estavam salvas assim deixam de contar como
+  separadas, e o texto original volta a aparecer. Nada é apagado.
+- **Ditado ao mesmo tempo:** com placa gráfica, separar as vozes continua enquanto
+  você dita, e só a transcrição espera. A tela diz quando está pausada por isso.
 - O Whisper informa o tempo por frase, não por palavra. Quando duas pessoas falam
   na mesma frase, a troca é estimada e puxada para a pontuação mais próxima, então
   uma palavra ou outra pode cair na pessoa errada.
@@ -491,6 +499,12 @@ Telas: [prompts](docs/fork/prompts.png), [as duas etapas](docs/fork/etapas.png).
 o atalho de cada uma. Na barra de gravação, a segunda etapa aparece como
 "Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Vozerio
 não passam pelo pós-processamento.
+
+**Nomes** (`src-tauri/src/fork/names.rs`): quando a limpeza troca um nome por uma
+grafia parecida, o nome do texto original volta. Contam como nomes as palavras
+personalizadas e as palavras de 4 letras ou mais com maiúscula no meio da frase.
+Traduções ficam de fora. Um nome que já veio errado da transcrição só se corrige
+com as palavras personalizadas.
 
 **Textos longos** (`src-tauri/src/fork/long_text.rs`):
 
