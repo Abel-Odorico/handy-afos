@@ -261,7 +261,7 @@ pub fn lines(
 /// A text without times as lines, spread over the time someone was speaking.
 pub fn whole(text: &str, total_ms: i64, turns: &[Turn]) -> Vec<SpeakerSegment> {
     let mut transcript = Transcript::default();
-    transcript.text = text.to_string();
+    transcript.text.push_str(text);
     lines(&transcript, 0, total_ms, turns)
 }
 
