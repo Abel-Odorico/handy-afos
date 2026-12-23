@@ -22,7 +22,7 @@ from pathlib import Path
 import meeting
 
 RUST = Path(__file__).parent / "../../src-tauri/src/fork/summaries.rs"
-LANGUAGE = "pt-BR"
+LANGUAGE = "Brazilian Portuguese"
 SAME_PART, OTHER_PART = 0.5, 0.92
 SMALL_WORDS = set(
     "a o as os e de da do das dos em no na um uma uns para pelo pela por com que ao sera serao "
@@ -41,8 +41,8 @@ def prompt(name: str) -> str:
 
 def in_language(text: str) -> str:
     return (
-        f"{text}\nKeep the labels in English, but write everything after them in this language, "
-        f"even if the text is in another: {LANGUAGE}."
+        f"{text}\nKeep the labels in English. After them, you MUST write in {LANGUAGE}, "
+        "even if the text is in another language."
     )
 
 
@@ -132,6 +132,11 @@ def likeness(a: str, b: str) -> float:
     return 2 * len(a & b) / max(1, len(a) + len(b))
 
 
+def repeats(decision: str, task: str) -> bool:
+    """A decision that is the same person doing the same thing as a task."""
+    return stems(decision.split()[0]) == stems(task.split()[0]) and likeness(decision, task) >= SAME_PART
+
+
 def add_missed(items: list[str], more: list[str], same: float = SAME_PART) -> None:
     pairs = [(likeness(a, b), i, j) for i, a in enumerate(items) for j, b in enumerate(more)]
     twins = {}
@@ -171,6 +176,8 @@ def new(model: Model, text: str, limit: int) -> dict:
         report["SUMMARY"].append(" ".join(got["SUMMARY"]))
         for label in ("DECISION", "TASK"):
             add_missed(got[label], more[label])
+        got["DECISION"] = [d for d in got["DECISION"] if not any(repeats(d, t) for t in got["TASK"])]
+        for label in ("DECISION", "TASK"):
             add_missed(report[label], got[label], OTHER_PART)
         report["TOPIC"] += got["TOPIC"]
     notes = "\n".join(report["SUMMARY"] + report["DECISION"])

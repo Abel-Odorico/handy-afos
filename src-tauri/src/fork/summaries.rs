@@ -339,6 +339,34 @@ fn add_missed(items: &mut Vec<String>, more: Vec<String>, same: f64) {
     }
 }
 
+fn language_name(code: &str) -> String {
+    match code {
+        "pt-BR" => "Brazilian Portuguese",
+        "en" => "English",
+        "es" => "Spanish",
+        "fr" => "French",
+        "de" => "German",
+        "it" => "Italian",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        "zh" => "Simplified Chinese",
+        _ => return format!("the language whose code is {code}"),
+    }
+    .into()
+}
+
+/// Drops the decisions that only repeat a task: the same person doing the same
+/// thing. "The launch is on the 17th" stays, whoever makes sure of it.
+fn drop_tasks_from_decisions(report: &mut Report) {
+    let doer = |s: &str| due::words(s).into_iter().next();
+    let tasks = &report.tasks;
+    report.decisions.retain(|decision| {
+        !tasks
+            .iter()
+            .any(|task| doer(task) == doer(decision) && likeness(task, decision) >= SAME_PART)
+    });
+}
+
 /// What to read, and how.
 struct Job<'a> {
     target: &'a Target,
@@ -354,9 +382,11 @@ type Progress<'a> = &'a (dyn Fn(i32, i32) + Send + Sync);
 
 impl Job<'_> {
     fn in_language(&self, instructions: &str) -> String {
+        // Apple's model answers in the language of the instructions unless
+        // it's told this plainly, and doesn't always know a code.
         format!(
-            "{instructions}\nKeep the labels in English, but write everything after them in this language, even if the text is in another: {}.",
-            self.language
+            "{instructions}\nKeep the labels in English. After them, you MUST write in {}, even if the text is in another language.",
+            language_name(self.language)
         )
     }
 
@@ -378,6 +408,7 @@ impl Job<'_> {
                 Err(e) => warn!("Second look failed: {e}"),
             }
         }
+        drop_tasks_from_decisions(&mut report);
         Ok(report)
     }
 
@@ -1047,6 +1078,17 @@ pub(super) mod tests {
         assert_eq!(contracts.len(), 2);
         add_missed(&mut contracts, vec![other], OTHER_PART);
         assert_eq!(contracts.len(), 2);
+    }
+
+    #[test]
+    fn a_decision_that_is_really_a_task_shows_once() {
+        let mut report = parse(
+            "DECISION: O lançamento será em 17 de março\nDECISION: Ana fará uma pesquisa com clientes\n\
+             TASK: Ana faz uma pesquisa com clientes até sexta\nTASK: Rui garante o lançamento em 17 de março",
+        );
+        drop_tasks_from_decisions(&mut report);
+        assert_eq!(report.decisions, ["O lançamento será em 17 de março"]);
+        assert_eq!(report.tasks.len(), 2);
     }
 
     #[test]
