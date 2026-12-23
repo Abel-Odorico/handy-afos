@@ -71,6 +71,13 @@ const en = {
       timeout: "The model took too long to answer.",
       too_long: "The text is too long for this model.",
       empty_answer: "The model gave no usable answer. Try again.",
+      chatgpt_sign_in: "Connect your ChatGPT account.",
+      chatgpt_limit:
+        "The limit of your ChatGPT plan for this app was reached. See ChatGPT > Settings > Usage.",
+      chatgpt_not_eligible:
+        "This ChatGPT account can't use its plan in other apps. It takes a Plus or Pro plan.",
+      chatgpt_unavailable: "ChatGPT is unavailable right now. Try again soon.",
+      chatgpt_cut: "ChatGPT's answer was cut short. Try again.",
     },
   },
   tags: {
@@ -165,6 +172,14 @@ const pt: typeof en = {
       too_long: "O texto é longo demais para este modelo.",
       empty_answer:
         "O modelo não deu uma resposta aproveitável. Tente de novo.",
+      chatgpt_sign_in: "Conecte a sua conta do ChatGPT.",
+      chatgpt_limit:
+        "O limite do seu plano do ChatGPT para este app acabou. Veja em ChatGPT > Configurações > Uso.",
+      chatgpt_not_eligible:
+        "Esta conta do ChatGPT não pode usar o plano em outros apps. É preciso o plano Plus ou Pro.",
+      chatgpt_unavailable:
+        "O ChatGPT está indisponível agora. Tente de novo daqui a pouco.",
+      chatgpt_cut: "A resposta do ChatGPT veio cortada. Tente de novo.",
     },
   },
   tags: {

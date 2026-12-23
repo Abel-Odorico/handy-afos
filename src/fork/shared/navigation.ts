@@ -36,7 +36,11 @@ export type ForkSection =
   | "dashboard"
   | "transcriptions"
   | "participants"
-  | "history";
+  | "history"
+  | "models"
+  | "postprocessing"
+  | "advanced"
+  | "cloud";
 
 export function navigate(section: ForkSection) {
   window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: section }));
