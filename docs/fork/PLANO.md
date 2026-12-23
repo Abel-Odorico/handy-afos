@@ -24,7 +24,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Chamadas: perceber, propor, gravar microfone e som do Mac, separar por pessoa                 | Pronto no Mac, falta testar numa chamada real          |
 | iPhone: transcrever e separar as vozes do que chega numa pasta do iCloud Drive                | Pronto no código; falta testar num Mac com iCloud      |
 | iPhone: transcrições em texto numa pasta do iCloud Drive                                      | Pronto no código; falta testar num Mac com iCloud      |
-| Resumo de cada conversa, com assuntos, decisões e tarefas                                     | Pronto; falta testar com a Apple Intelligence num Mac  |
+| Resumo de cada conversa, com assuntos, decisões e tarefas                                     | Pronto; chamadas longas medidas com a Apple e o Gemma  |
 | Resumo da semana no Painel                                                                    | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Backup diário e sincronia entre computadores, por uma pasta                                   | Pronto no código; falta testar com iCloud em dois Macs |
 | Tarefas e decisões de todas as conversas numa lista, com responsável e prazo                  | Pronto; falta testar com a Apple Intelligence num Mac  |

@@ -12,7 +12,13 @@ const START_AFTER_MIC_ONLY: Duration = Duration::from_secs(45);
 /// The same, in apps that have no voice messages.
 const START_AFTER_MIC_ONLY_IN_MEETINGS: Duration = Duration::from_secs(12);
 /// Apps let go of the microphone briefly when the user changes headsets.
-const END_AFTER: Duration = Duration::from_secs(15);
+/// Ending too soon would cut a recording in two.
+const END_AFTER_RECORDING: Duration = Duration::from_secs(15);
+/// With nothing recorded, all there is to lose is a second offer, while a
+/// longer wait takes the next meeting for the same one.
+const END_AFTER: Duration = Duration::from_secs(6);
+/// Longer than between two readings: the app did let go of the microphone.
+const LET_GO: Duration = Duration::from_secs(3);
 /// Some apps let go of the microphone while the user is muted. The meeting's
 /// window tells the call is still on, until the user looks at another tab;
 /// then only the sound does, so it's trusted this long.
@@ -118,9 +124,33 @@ pub struct AudioUse {
     pub output: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// An app's meeting window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Meeting {
+    pub app: CallApp,
+    /// Tells one meeting from another, when the title has it.
+    pub code: Option<String>,
+}
+
+/// Google Meet's code in a title: "Meet - abc-defg-hij". Meetings with a name
+/// show that instead, and names aren't used: they may change midway.
+pub fn meeting_code(title: &str) -> Option<String> {
+    title
+        .split_whitespace()
+        .find(|word| {
+            let parts: Vec<&str> = word.split('-').collect();
+            parts.iter().map(|p| p.len()).eq([3, 4, 3])
+                && parts
+                    .iter()
+                    .all(|p| p.bytes().all(|b| b.is_ascii_lowercase()))
+        })
+        .map(str::to_string)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CallEvent {
-    Started(CallApp),
+    /// With the meeting's code, if known.
+    Started(CallApp, Option<String>),
     Ended(CallApp),
 }
 
@@ -162,6 +192,7 @@ struct Watched {
     last_seen: Instant,
     /// Since when the meeting goes on without the microphone.
     without_mic: Option<Instant>,
+    code: Option<String>,
     started: bool,
 }
 
@@ -170,13 +201,29 @@ pub struct CallTracker {
     watched: Vec<Watched>,
 }
 
+impl Watched {
+    fn new(app: CallApp, now: Instant) -> Self {
+        Self {
+            app,
+            since: now,
+            sure_since: None,
+            last_seen: now,
+            without_mic: None,
+            code: None,
+            started: false,
+        }
+    }
+}
+
 impl CallTracker {
-    /// `meetings`: the apps showing a meeting window.
+    /// `meetings`: the meeting windows of these apps. `recording`: a call is
+    /// being recorded, so ending one needs more certainty.
     pub fn tick(
         &mut self,
         now: Instant,
         uses: &[AudioUse],
-        meetings: &[CallApp],
+        meetings: &[Meeting],
+        recording: bool,
     ) -> Vec<CallEvent> {
         // An app's processes count together: (app, microphone, speakers).
         let mut apps: Vec<(CallApp, bool, bool)> = Vec::new();
@@ -196,25 +243,33 @@ impl CallTracker {
         let mut events = Vec::new();
         for &(app, input, output) in &apps {
             // A meeting's page left open after the call is silent.
-            let meeting = meetings.contains(&app);
+            let window = meetings.iter().find(|m| m.app == app);
+            let meeting = window.is_some();
             if !(input || meeting && output) {
                 continue;
             }
             let index = match self.watched.iter().position(|w| w.app == app) {
                 Some(i) => i,
                 None => {
-                    self.watched.push(Watched {
-                        app,
-                        since: now,
-                        sure_since: None,
-                        last_seen: now,
-                        without_mic: None,
-                        started: false,
-                    });
+                    self.watched.push(Watched::new(app, now));
                     self.watched.len() - 1
                 }
             };
             let w = &mut self.watched[index];
+            if let Some(code) = window.and_then(|m| m.code.as_ref()) {
+                // While recording, another meeting's window may only be the
+                // user looking at its page.
+                let left = !recording || now - w.last_seen > LET_GO;
+                if w.code.as_ref().is_some_and(|c| c != code) && left {
+                    if w.started {
+                        events.push(CallEvent::Ended(app));
+                    }
+                    *w = Watched::new(app, now);
+                }
+                if w.code.is_none() {
+                    w.code = Some(code.clone());
+                }
+            }
             w.last_seen = now;
             w.without_mic = (!input).then(|| w.without_mic.unwrap_or(now));
             let sure = [input, output, meeting].iter().filter(|x| **x).count() >= 2;
@@ -228,7 +283,7 @@ impl CallTracker {
                 || now - w.since >= mic_only;
             if !w.started && long_enough {
                 w.started = true;
-                events.push(CallEvent::Started(app));
+                events.push(CallEvent::Started(app, w.code.clone()));
             }
         }
         self.watched.retain(|w| {
@@ -239,6 +294,7 @@ impl CallTracker {
                 .is_some_and(|since| w.last_seen - since >= MUTED_FOR);
             let patience = match (w.started, frees_mic && playing) {
                 (false, _) => START_AFTER,
+                (true, false) if recording => END_AFTER_RECORDING,
                 (true, false) => END_AFTER,
                 (true, true) => END_AFTER_WHILE_PLAYING,
             };
@@ -266,6 +322,13 @@ mod tests {
         }
     }
 
+    fn meet(code: Option<&str>) -> Meeting {
+        Meeting {
+            app: by_id("chrome").unwrap(),
+            code: code.map(Into::into),
+        }
+    }
+
     /// Feeds `uses` every 2 s from `from` to `to` (seconds).
     fn run(
         t: &mut CallTracker,
@@ -274,7 +337,7 @@ mod tests {
         to: u64,
         uses: &[AudioUse],
     ) -> Vec<(u64, CallEvent)> {
-        run_with(t, start, from, to, uses, &[])
+        run_with(t, start, from, to, uses, &[], true)
     }
 
     fn run_with(
@@ -283,12 +346,13 @@ mod tests {
         from: u64,
         to: u64,
         uses: &[AudioUse],
-        meetings: &[CallApp],
+        meetings: &[Meeting],
+        recording: bool,
     ) -> Vec<(u64, CallEvent)> {
         (from..to)
             .step_by(2)
             .flat_map(|s| {
-                t.tick(start + Duration::from_secs(s), uses, meetings)
+                t.tick(start + Duration::from_secs(s), uses, meetings, recording)
                     .into_iter()
                     .map(move |e| (s, e))
             })
@@ -302,7 +366,7 @@ mod tests {
         let call = [using("us.zoom.xos", true, true)];
         assert_eq!(
             run(&mut t, start, 0, 100, &call),
-            vec![(4, CallEvent::Started(zoom))]
+            vec![(4, CallEvent::Started(zoom, None))]
         );
         // A headset change: too short to end it.
         assert!(run(&mut t, start, 100, 110, &[]).is_empty());
@@ -341,7 +405,7 @@ mod tests {
         ];
         assert_eq!(
             run(&mut t, start, 0, 10, &uses),
-            vec![(4, CallEvent::Started(by_id("chrome").unwrap()))]
+            vec![(4, CallEvent::Started(by_id("chrome").unwrap(), None))]
         );
     }
 
@@ -353,15 +417,15 @@ mod tests {
         // A video: sound alone is nothing.
         assert!(run(&mut t, start, 0, 100, &sound).is_empty());
         assert_eq!(
-            run_with(&mut t, start, 100, 120, &sound, &[chrome]),
-            vec![(104, CallEvent::Started(chrome))]
+            run_with(&mut t, start, 100, 120, &sound, &[meet(None)], true),
+            vec![(104, CallEvent::Started(chrome, None))]
         );
         // Muted and in another tab, with the call still playing.
         assert!(run(&mut t, start, 120, 400, &sound).is_empty());
-        assert!(run_with(&mut t, start, 400, 410, &sound, &[chrome]).is_empty());
+        assert!(run_with(&mut t, start, 400, 410, &sound, &[meet(None)], true).is_empty());
         // The page stays open after leaving, but goes silent.
         assert_eq!(
-            run_with(&mut t, start, 410, 440, &[], &[chrome]),
+            run_with(&mut t, start, 410, 440, &[], &[meet(None)], true),
             vec![(424, CallEvent::Ended(chrome))]
         );
     }
@@ -402,5 +466,54 @@ mod tests {
             .flat_map(|s| unknown.tick(start + Duration::from_secs(s), &uses))
             .collect();
         assert_eq!(told, vec!["com.example.calls"]);
+    }
+
+    #[test]
+    fn the_next_meeting_soon_after_is_another_call() {
+        let (mut t, start) = (CallTracker::default(), Instant::now());
+        let chrome = by_id("chrome").unwrap();
+        let call = [using("com.google.Chrome.helper", true, true)];
+        assert_eq!(run_with(&mut t, start, 0, 60, &call, &[], false).len(), 1);
+        // Twelve seconds between the two, with nothing recorded.
+        assert_eq!(
+            run_with(&mut t, start, 60, 72, &[], &[], false),
+            vec![(64, CallEvent::Ended(chrome))]
+        );
+        assert_eq!(run_with(&mut t, start, 72, 90, &call, &[], false).len(), 1);
+    }
+
+    #[test]
+    fn another_meetings_code_is_another_call() {
+        let (mut t, start) = (CallTracker::default(), Instant::now());
+        let chrome = by_id("chrome").unwrap();
+        let call = [using("com.google.Chrome.helper", true, true)];
+        let (one, two) = ([meet(Some("abc-defg-hij"))], [meet(Some("klm-nopq-rst"))]);
+        assert_eq!(
+            run_with(&mut t, start, 0, 20, &call, &one, true),
+            vec![(4, CallEvent::Started(chrome, one[0].code.clone()))]
+        );
+        // Recording: a look at another meeting's page changes nothing.
+        assert!(run_with(&mut t, start, 20, 30, &call, &two, true).is_empty());
+        assert!(run_with(&mut t, start, 30, 40, &call, &one, true).is_empty());
+        // Left one and joined the other, too fast for the microphone to tell.
+        assert!(run_with(&mut t, start, 40, 46, &[], &[], true).is_empty());
+        assert_eq!(
+            run_with(&mut t, start, 46, 60, &call, &two, true),
+            vec![
+                (46, CallEvent::Ended(chrome)),
+                (50, CallEvent::Started(chrome, two[0].code.clone()))
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_the_code_but_not_the_name() {
+        let code = |title| meeting_code(title);
+        assert_eq!(
+            code("Meet - abc-defg-hij - Google Chrome").as_deref(),
+            Some("abc-defg-hij")
+        );
+        assert_eq!(code("Meet – Semanal do time - Google Chrome"), None);
+        assert_eq!(code("Meet - one-on-one"), None);
     }
 }

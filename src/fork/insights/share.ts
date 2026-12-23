@@ -51,6 +51,9 @@ export function shareText(
     list(t("fork.insights.summary.topics"), report.topics),
     list(t("fork.insights.summary.decisions"), decisions),
     list(t("fork.insights.summary.tasks"), tasks),
+    report.unread_parts
+      ? t("fork.insights.long.unread", { count: report.unread_parts })
+      : null,
   ]
     .filter(Boolean)
     .join("\n\n");

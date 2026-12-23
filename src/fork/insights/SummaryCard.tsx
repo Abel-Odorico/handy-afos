@@ -5,6 +5,7 @@ import type { MeetingItem, Summary } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import "./i18n";
 import { AiSetup } from "./AiSetup";
+import { LongCallAdvice, SummaryProgress, UnreadParts } from "./LongCall";
 import { MoreMenu } from "./MoreMenu";
 import { ReportView } from "./ReportView";
 import { ShareDialog } from "./ShareDialog";
@@ -13,6 +14,8 @@ import { errorText, estimateTokens, refreshAi, useAiStatus } from "./stores";
 
 interface SummaryCardProps {
   summary: Summary | null;
+  /** The conversation it's about, unless it's about a week. */
+  entryId?: number;
   /** What it's about, to head what is shared. */
   subject: Subject;
   /** Its tasks and decisions as the user left them; see `ReportView`. */
@@ -31,6 +34,7 @@ interface SummaryCardProps {
 /** A summary, or the way to get one, for a conversation or a week. */
 export const SummaryCard: React.FC<SummaryCardProps> = ({
   summary,
+  entryId,
   subject,
   items = null,
   onDone,
@@ -83,14 +87,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
   // Above a report, so that they show without scrolling.
   const notes = (
     <>
-      {writing && (
-        <p className="text-sm text-ink-2" role="status">
-          {t("fork.insights.summary.writing")}{" "}
-          <span className="text-xs text-ink-3">
-            {t("fork.insights.summary.writingHint")}
-          </span>
-        </p>
-      )}
+      {writing && <SummaryProgress entryId={entryId} />}
       {error && (
         <p className="text-xs text-error break-words" role="alert">
           {errorText(t, error)}
@@ -154,6 +151,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
               {makeButton(t("fork.insights.summary.remake"))}
             </div>
           )}
+          <UnreadParts report={report} />
           <ReportView report={report} items={items} onDone={onDone} />
           <p className="text-xs text-ink-3">
             {t("fork.insights.summary.check")}
@@ -163,6 +161,9 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
       {!report && !writing && (
         <div className="space-y-3">
           <p className="text-sm text-ink-2">{emptyText}</p>
+          {!setup && (
+            <LongCallAdvice chars={chars} onSetup={() => setSetup(true)} />
+          )}
           {chars > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               {makeButton(makeLabel)}

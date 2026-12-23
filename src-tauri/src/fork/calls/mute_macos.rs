@@ -7,7 +7,7 @@ use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType};
 use std::ptr::NonNull;
 use std::time::{Duration, Instant};
 
-use super::tracker::{identify, is_meeting_window, CallApp};
+use super::tracker::{identify, is_meeting_window, meeting_code, CallApp, Meeting};
 use super::voice::{read_label, Mute};
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -102,18 +102,23 @@ fn running(app: CallApp) -> Vec<Element> {
     elements
 }
 
-/// Whether one of the app's windows is a meeting. Titles need nothing extra
+/// The app's meeting window, if it has one. Titles need nothing extra
 /// from the app, unlike the contents of its pages.
-pub fn shows_meeting(app: CallApp) -> bool {
+pub fn meeting_window(app: CallApp) -> Option<Meeting> {
     // SAFETY: no arguments.
     if unsafe { AXIsProcessTrusted() } == 0 {
-        return false;
+        return None;
     }
-    running(app)
+    let titles: Vec<String> = running(app)
         .iter()
         .flat_map(|e| children(e, "AXWindows"))
         .filter_map(|window| text(&window, "AXTitle"))
-        .any(|title| is_meeting_window(app, &title))
+        .filter(|title| is_meeting_window(app, title))
+        .collect();
+    (!titles.is_empty()).then(|| Meeting {
+        app,
+        code: titles.iter().find_map(|title| meeting_code(title)),
+    })
 }
 
 pub struct MuteReader {

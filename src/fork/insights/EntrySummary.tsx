@@ -37,6 +37,7 @@ export const EntrySummary: React.FC<{
     <section aria-label={t("fork.insights.summary.title")}>
       <SummaryCard
         summary={summary}
+        entryId={entryId}
         subject={subject}
         items={items}
         onDone={(item, done) => save(item, { done })}

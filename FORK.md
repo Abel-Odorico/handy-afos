@@ -300,16 +300,22 @@ falando.
   - A lista de apps e de títulos está em `calls/tracker.rs`. No navegador,
     qualquer página que use microfone e som conta como chamada.
 - **Aviso:** no canto superior direito da tela em que está o mouse, com um som
-  curto (dá para desligar). Depois de 1 minuto sem resposta encolhe para um
-  lembrete, que fica até você responder ou a chamada acabar. Nunca grava
-  sozinho.
+  curto (dá para desligar). Nunca grava sozinho.
+  - **X** ou **Agora não** recusa: não pergunta de novo nessa chamada.
+  - **–** minimiza para a barra de menus. Sem resposta em 30 segundos, o aviso
+    faz isso sozinho.
+  - Minimizado, aparece **Chamada** ao lado do ícone, e o menu tem **Transcrever
+    a chamada em …**, que traz o aviso de volta, até a chamada acabar.
+  - Outra reunião logo em seguida pergunta de novo: basta o app soltar o
+    microfone por uns 6 segundos, ou o código do Meet no título mudar.
 - **Conferir:** em Participantes > Chamadas, **Ver um exemplo** mostra o aviso, e
   **Últimas chamadas percebidas** diz o que houve com cada uma: sem resposta,
   recusada, ou feita num app que o Vozerio não conhece. O log (`handy.log`) tem as
   linhas `Using audio` e `Call:`, com o que o macOS informou.
 - **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
   Participantes). Grava o microfone escolhido no Vozerio e tudo o que o Mac toca,
-  inclusive música e notificações. O aviso fica na tela enquanto grava.
+  inclusive música e notificações. O aviso fica na tela enquanto grava;
+  minimizado, a barra de menus mostra **Gravando**.
 - **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
   mudo. O Vozerio lê, pela permissão de Acessibilidade, o nome do botão de
   microfone do app (nunca aperta nada), 4 vezes por segundo, e só grava os
@@ -432,7 +438,9 @@ gravação. O botão fica cinza até o microfone começar a captar.
 
 - **Clique na barra** enquanto grava: abre uma janela com o texto da gravação.
   Em cinza, o que ainda pode mudar; em preto, o que já está pronto. Numa
-  chamada, use **Ver o texto** no aviso. Fechar a janela não para a gravação.
+  chamada, use **Ver o texto** no aviso. O **–** minimiza a janela sem
+  parar a gravação; **Mostrar o texto ao vivo**, no menu do ícone do Vozerio,
+  traz de volta.
 - **Final rápido:** a gravação é transcrita em pedaços de cerca de 30 segundos
   enquanto acontece. Ao parar, falta só o último pedaço, e não a reunião
   inteira. Se o computador não acompanhar, a janela mostra o atraso, e o resto
@@ -576,8 +584,27 @@ Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
   os primeiros 1.500 caracteres.
 - **Automático (opcional, desligado).** Resume sozinho as conversas novas com
   150 palavras ou mais. Trocar de provedor desliga.
-- Textos longos vão em partes (6 mil caracteres na Apple Intelligence, 9 mil
-  num servidor local, 60 mil num serviço externo) e as partes são juntadas.
+- **Chamadas longas** vão em partes (6 mil caracteres na Apple Intelligence, 9 mil
+  num servidor local). Num serviço externo, até 100 mil caracteres vão de uma vez:
+  uma reunião de 1h20 cabe inteira. As decisões e tarefas de cada parte são
+  juntadas pelo Vozerio, não pelo modelo, que ao juntar perdia itens; ele só
+  escreve o texto de abertura. A tela mostra em que parte está.
+- Uma parte que o modelo recusa é refeita em duas metades. Se ainda falhar, o
+  resumo sai com as outras e avisa quantos trechos ficaram de fora. Se faltar
+  metade da conversa, dá erro em vez de um resumo pela metade.
+- **Qual modelo usar numa chamada longa.** Medido numa reunião inventada de 1h20
+  (67 mil caracteres, 7 decisões e 11 tarefas no meio de conversa fiada), uma vez
+  cada. "A mais" são itens que não são decisão, ou que repetem outro:
+
+  | Modelo                    | Decisões | Tarefas  | A mais | Tempo                  |
+  | ------------------------- | -------- | -------- | ------ | ---------------------- |
+  | Apple Intelligence, antes | 0 de 7   | 10 de 11 | 23     | 2 min (MacBook Air M4) |
+  | Apple Intelligence, agora | 5 de 7   | 11 de 11 | 18     | 1 min (MacBook Air M4) |
+  | Gemma 4 E4B, agora        | 7 de 7   | 10 de 11 | 5      | não medido num Mac     |
+
+  Por isso o app sugere um modelo maior antes de resumir uma conversa longa com a
+  Apple. Para repetir: `scripts/fork-summary-bench/bench.py`.
+
 - O resumo sai no idioma do app. Se a conversa mudar (texto, nomes das vozes),
   ele aparece como desatualizado. Apagar a conversa no Histórico apaga o resumo
   dela e o da semana em que ela está; as etiquetas ficam, com os números.
@@ -609,7 +636,7 @@ Sem resumo, uma conversa não tem tarefas na lista.
   sexta; "semana que vem" é a sexta dela; "fim do mês" é o último dia. O que não
   vira data ("quando der") fica sem prazo.
 - **Modelos neste computador** leem a conversa uma segunda vez, só atrás de
-  tarefas, porque os pequenos deixam algumas de fora do resumo. O resumo demora
+  decisões e tarefas, porque os pequenos deixam algumas de fora do resumo. O resumo demora
   mais. Com um serviço externo há uma leitura só, para não dobrar o custo.
 - **Nomes:** o responsável usa o nome dado à voz. Dar nome à "Pessoa 2" depois do
   resumo já troca o nome na lista.

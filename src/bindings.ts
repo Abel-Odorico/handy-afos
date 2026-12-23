@@ -1090,8 +1090,8 @@ async forkCallSetVoice(on: boolean) : Promise<void> {
     await TAURI_INVOKE("fork_call_set_voice", { on });
 },
 /**
- * Close the card. An offer is declined for this call; a recording's card
- * stays, so recording is always visible.
+ * Close the card. An offer is declined for this call; a recording's card can
+ * only be minimized, so recording is always visible.
  */
 async forkCallDismiss() : Promise<void> {
     await TAURI_INVOKE("fork_call_dismiss");
@@ -1101,6 +1101,12 @@ async forkCallDismiss() : Promise<void> {
  */
 async forkCallOpen() : Promise<void> {
     await TAURI_INVOKE("fork_call_open");
+},
+/**
+ * Put the card away; the menu bar brings it back.
+ */
+async forkCallMinimize() : Promise<void> {
+    await TAURI_INVOKE("fork_call_minimize");
 },
 /**
  * Show what an offer looks like, where it would show up.
@@ -1943,9 +1949,13 @@ ignored: CallAppInfo[];
  */
 notices: CallNotice[]; phase: CallPhase; 
 /**
- * The offer went unanswered for a while and is now a small reminder.
+ * The card is away; the menu bar brings it back.
  */
-reminder: boolean; 
+minimized: boolean; 
+/**
+ * Whether there is a menu bar icon to minimize the card to.
+ */
+can_minimize: boolean; 
 /**
  * The offer only shows what one looks like.
  */
@@ -2374,7 +2384,11 @@ export type RecordingStateEvent = { phase: RecordingPhase }
 /**
  * What the model wrote.
  */
-export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[] }
+export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[]; 
+/**
+ * Parts of the text the model couldn't read, so nothing here is from them.
+ */
+unread_parts?: number }
 /**
  * A retired ONNX model found on disk.
  */
