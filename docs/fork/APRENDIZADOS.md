@@ -114,6 +114,11 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   1h20 (estimativa: 60 mil caracteres ou mais) não cabe no modelo da Apple. A
   chamada a ele também travava a tarefa, então nem o limite nem o cancelar
   funcionavam. Agora roda numa thread própria.
+- Um modelo local maior acerta mais que o da Apple: o Gemma 4 E4B (5 GB) limpou
+  de 88% a 95% dos ditados de teste, contra 68%. Tamanho não é tudo: ele foi
+  melhor que o Qwen3.5 9B e que o GPT-OSS 20B. A tabela está no FORK.md.
+- O llama.cpp do conda-forge vem sem AVX e fica umas 7 vezes mais lento. Para
+  testar modelos no Linux, compile com `GGML_NATIVE=ON`.
 - Sem Xcode, o código Swift do app não compila no Mac. O teste de prompts
   (`scripts/fork-prompt-bench/bench.swift`) roda só com as Command Line Tools.
 
