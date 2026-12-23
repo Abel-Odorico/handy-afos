@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use log::{info, warn};
 
-use super::ai::external_host;
+use super::{ai::external_host, names};
 use crate::actions::{post_process_transcription, PostProcessOutcome, POST_PROCESS_TIMEOUT};
 use crate::settings::AppSettings;
 
@@ -75,6 +75,9 @@ pub(crate) async fn post_process(settings: &AppSettings, text: &str) -> LongOutc
         .await
     };
     match tokio::time::timeout(limit, work).await {
+        Ok(PostProcessOutcome::Done(result)) => LongOutcome::Processed(PostProcessOutcome::Done(
+            names::restore(text, &result, &settings.custom_words),
+        )),
         Ok(outcome) => LongOutcome::Processed(outcome),
         Err(_) => {
             warn!("Post-processing timed out after {limit:?}; keeping the original transcription");
