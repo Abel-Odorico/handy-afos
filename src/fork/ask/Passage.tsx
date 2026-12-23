@@ -41,7 +41,7 @@ export const Passage: React.FC<{
   return (
     <div className="flex gap-3 px-3 py-2.5">
       {number !== undefined && (
-        <span className="w-5 h-5 mt-0.5 shrink-0 rounded-full bg-logo-primary/80 flex items-center justify-center text-xs font-semibold">
+        <span className="w-5 h-5 mt-0.5 shrink-0 rounded-full bg-background-ui text-white flex items-center justify-center text-xs font-semibold">
           {number}
         </span>
       )}

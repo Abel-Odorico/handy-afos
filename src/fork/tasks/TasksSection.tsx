@@ -49,7 +49,7 @@ function Choice<T extends string>({
           aria-pressed={value === o.value}
           className={`px-2.5 py-1 text-xs rounded-md cursor-pointer transition-colors ${
             value === o.value
-              ? "bg-logo-primary/80 font-medium"
+              ? "bg-background-ui text-white font-medium"
               : "text-ink-2 hover:bg-line"
           }`}
         >

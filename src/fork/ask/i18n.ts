@@ -1,5 +1,6 @@
 // Texts of the Ask tab, next to the ones in ../i18n.ts.
 import i18n from "@/i18n";
+import { withAppName } from "@/fork/brand/name";
 
 const en = {
   title: "Ask",
@@ -110,7 +111,7 @@ for (const [lang, ask] of Object.entries({ en, pt })) {
   i18n.addResourceBundle(
     lang,
     "translation",
-    { sidebar: { ask: ask.title }, fork: { ask } },
+    withAppName({ sidebar: { ask: ask.title }, fork: { ask } }),
     true,
     false,
   );

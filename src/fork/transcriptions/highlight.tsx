@@ -13,7 +13,7 @@ export function highlight(text: string, query: string): React.ReactNode {
     parts.push(
       <mark
         key={i}
-        className="bg-logo-primary/40 text-inherit rounded-sm data-current:bg-logo-primary data-current:outline-2 data-current:outline-plum"
+        className="bg-logo-primary/30 text-inherit rounded-sm data-current:bg-background-ui data-current:text-white data-current:outline-2 data-current:outline-plum"
       >
         {text.slice(i, i + q.length)}
       </mark>,

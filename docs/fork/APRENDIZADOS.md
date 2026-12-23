@@ -206,6 +206,10 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   testada no Chromium, com dados de exemplo.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
+- Identidade: o ícone na barra de menus e no Dock, o nome nos pedidos de permissão, e
+  se Microfone e Acessibilidade continuam liberados depois da atualização que troca o
+  nome (o identificador e o certificado são os mesmos). As telas em `docs/fork/*.png`
+  e a prévia ainda são do visual antigo.
 - Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que
   demoram a chegar ou só existem na nuvem). Foi testado com dois Handys no Linux
   e uma pasta comum.

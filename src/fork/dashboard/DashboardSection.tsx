@@ -212,7 +212,7 @@ export const DashboardSection: React.FC = () => {
               onClick={() => setRange(r)}
               className={`px-2.5 py-1 text-xs rounded-md cursor-pointer transition-colors ${
                 range === r
-                  ? "bg-logo-primary/80 font-medium"
+                  ? "bg-background-ui text-white font-medium"
                   : "text-ink-2 hover:bg-line"
               }`}
             >

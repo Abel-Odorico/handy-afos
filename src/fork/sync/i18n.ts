@@ -1,5 +1,6 @@
 // Text of the backup and sync settings, and of deleting a transcription.
 import i18n from "@/i18n";
+import { withAppName } from "@/fork/brand/name";
 
 const en = {
   title: "Backup and sync",
@@ -135,5 +136,15 @@ const pt: typeof en = {
   },
 };
 
-i18n.addResourceBundle("en", "translation", { fork: { sync: en } }, true);
-i18n.addResourceBundle("pt", "translation", { fork: { sync: pt } }, true);
+i18n.addResourceBundle(
+  "en",
+  "translation",
+  withAppName({ fork: { sync: en } }),
+  true,
+);
+i18n.addResourceBundle(
+  "pt",
+  "translation",
+  withAppName({ fork: { sync: pt } }),
+  true,
+);

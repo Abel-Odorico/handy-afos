@@ -428,7 +428,7 @@ export const Reader: React.FC<ReaderProps> = ({
                 <span
                   className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${
                     steps[s].done
-                      ? "bg-logo-primary/80"
+                      ? "bg-background-ui text-white"
                       : "border border-line-strong text-ink-2"
                   }`}
                 >

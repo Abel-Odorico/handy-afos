@@ -130,7 +130,7 @@ export const Player: React.FC<PlayerProps> = ({
       <button
         onClick={toggle}
         disabled={!src}
-        className="w-8 h-8 shrink-0 rounded-full bg-logo-primary/80 hover:bg-logo-primary flex items-center justify-center cursor-pointer disabled:opacity-50"
+        className="w-8 h-8 shrink-0 rounded-full bg-background-ui text-white hover:bg-background-ui/80 flex items-center justify-center cursor-pointer disabled:opacity-50"
         aria-label={
           playing
             ? t("fork.transcriptions.pause")
