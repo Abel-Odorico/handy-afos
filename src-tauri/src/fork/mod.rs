@@ -15,6 +15,7 @@ pub mod iphone;
 mod iphone_export;
 pub mod live;
 pub mod long_text;
+pub mod minimized;
 pub mod overlay_drag;
 pub mod overlay_stop;
 pub mod prompts;

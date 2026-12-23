@@ -370,6 +370,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             }
             // Fork: post-processing prompt submenu
             id if id.starts_with(fork::prompts::MENU_ID) => fork::prompts::picked(app, id),
+            // Fork: what was minimized to the menu bar
+            id if id.starts_with(fork::minimized::MENU_ID) => fork::minimized::picked(app, id),
             _ => {}
         })
         .build(app_handle)
@@ -838,6 +840,7 @@ pub fn run(cli_args: CliArgs) {
             fork::calls::fork_call_set_voice,      // Fork: calls
             fork::calls::fork_call_dismiss,        // Fork: calls
             fork::calls::fork_call_open,           // Fork: calls
+            fork::calls::fork_call_minimize,       // Fork: calls
             fork::calls::fork_call_example,        // Fork: calls
             fork::calls::fork_call_set_sound,      // Fork: calls
             fork::calls::fork_call_set_enabled,    // Fork: calls

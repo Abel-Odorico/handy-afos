@@ -6,6 +6,8 @@ name: "Fork Mac Check"
 
 on:
   workflow_dispatch:
+  push: # TEMP
+    branches: [claude/project-thread-d5z2uh]
 
 concurrency:
   group: fork-mac-check-${{ github.ref }}
@@ -71,9 +73,11 @@ jobs:
 
       # The real thing, without a fake call: Chrome on a page that sounds like
       # a call. First joined muted (only the window's title tells), then with
-      # the microphone open on a page with any other title.
+      # the microphone open on a page with any other title. The second call comes
+      # 12 seconds after the first and gets its own offer; an offer left alone
+      # leaves the screen by itself.
       - name: Notice calls in Chrome
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: |
           pgrep -f vite >/dev/null || (bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &)
           sleep 3
@@ -89,9 +93,12 @@ jobs:
               --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --use-mock-keychain \
               --user-data-dir="$RUNNER_TEMP/chrome-$1" "file://$PWD/scripts/fork-fake-meet.html#$1" >/dev/null 2>&1 &
             CHROME=$!
-            sleep 35
+            sleep 15
+            swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"
+            sleep 28
+            ! swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"
             kill $CHROME || true
-            sleep 22
+            sleep 12
           }
           join sound-meet
           join sound-mic

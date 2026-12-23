@@ -292,16 +292,22 @@ falando.
   - A lista de apps e de títulos está em `calls/tracker.rs`. No navegador,
     qualquer página que use microfone e som conta como chamada.
 - **Aviso:** no canto superior direito da tela em que está o mouse, com um som
-  curto (dá para desligar). Depois de 1 minuto sem resposta encolhe para um
-  lembrete, que fica até você responder ou a chamada acabar. Nunca grava
-  sozinho.
+  curto (dá para desligar). Nunca grava sozinho.
+  - **X** ou **Agora não** recusa: não pergunta de novo nessa chamada.
+  - **–** minimiza para a barra de menus. Sem resposta em 30 segundos, o aviso
+    faz isso sozinho.
+  - Minimizado, aparece **Chamada** ao lado do ícone, e o menu tem **Transcrever
+    a chamada em …**, que traz o aviso de volta, até a chamada acabar.
+  - Outra reunião logo em seguida pergunta de novo: basta o app soltar o
+    microfone por uns 6 segundos, ou o código do Meet no título mudar.
 - **Conferir:** em Participantes > Chamadas, **Ver um exemplo** mostra o aviso, e
   **Últimas chamadas percebidas** diz o que houve com cada uma: sem resposta,
   recusada, ou feita num app que o Vozerio não conhece. O log (`handy.log`) tem as
   linhas `Using audio` e `Call:`, com o que o macOS informou.
 - **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
   Participantes). Grava o microfone escolhido no Vozerio e tudo o que o Mac toca,
-  inclusive música e notificações. O aviso fica na tela enquanto grava.
+  inclusive música e notificações. O aviso fica na tela enquanto grava;
+  minimizado, a barra de menus mostra **Gravando**.
 - **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
   mudo. O Vozerio lê, pela permissão de Acessibilidade, o nome do botão de
   microfone do app (nunca aperta nada), 4 vezes por segundo, e só grava os
@@ -424,7 +430,9 @@ gravação. O botão fica cinza até o microfone começar a captar.
 
 - **Clique na barra** enquanto grava: abre uma janela com o texto da gravação.
   Em cinza, o que ainda pode mudar; em preto, o que já está pronto. Numa
-  chamada, use **Ver o texto** no aviso. Fechar a janela não para a gravação.
+  chamada, use **Ver o texto** no aviso. O **–** minimiza a janela sem
+  parar a gravação; **Mostrar o texto ao vivo**, no menu do ícone do Vozerio,
+  traz de volta.
 - **Final rápido:** a gravação é transcrita em pedaços de cerca de 30 segundos
   enquanto acontece. Ao parar, falta só o último pedaço, e não a reunião
   inteira. Se o computador não acompanhar, a janela mostra o atraso, e o resto

@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowDown, Check, Copy, Square, X } from "lucide-react";
+import { ArrowDown, Check, Copy, Minus, Square, X } from "lucide-react";
 import { commands, type LiveState } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { useElapsed } from "../calls/useCallState";
@@ -63,6 +63,10 @@ export const LiveWindow: React.FC = () => {
     setTimeout(() => setCopied(false), 1500);
   };
 
+  // Out of the way while there's more to come: the menu bar brings it back.
+  const inProgress = recording || phase === "finishing";
+  const closeLabel = t(inProgress ? "fork.live.minimize" : "fork.live.close");
+
   const emptyText = () => {
     if (!state.enabled) return t("fork.live.off");
     if (phase === "recording") return t("fork.live.waiting");
@@ -102,11 +106,11 @@ export const LiveWindow: React.FC = () => {
         )}
         <button
           onClick={() => commands.forkLiveShow(false)}
-          aria-label={t("fork.live.close")}
-          title={t("fork.live.close")}
+          aria-label={closeLabel}
+          title={closeLabel}
           className="p-1 rounded text-ink-3 hover:text-ink hover:bg-line cursor-pointer"
         >
-          <X size={16} />
+          {inProgress ? <Minus size={16} /> : <X size={16} />}
         </button>
       </header>
 

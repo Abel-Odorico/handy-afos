@@ -2,7 +2,7 @@
 // (`card_height` in src-tauri/src/fork/calls/mod.rs).
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Phone, X } from "lucide-react";
+import { Minus, Phone, X } from "lucide-react";
 import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { formatClock } from "../shared/format";
@@ -23,9 +23,22 @@ export const CallCard: React.FC = () => {
     <button
       onClick={() => commands.forkCallDismiss()}
       aria-label={t("fork.calls.close")}
+      title={t("fork.calls.close")}
       className="p-1 rounded text-ink-3 hover:text-ink hover:bg-line cursor-pointer"
     >
       <X size={14} />
+    </button>
+  );
+  const minimize = state.can_minimize && (
+    <button
+      onClick={() =>
+        state.example ? commands.forkCallDismiss() : commands.forkCallMinimize()
+      }
+      aria-label={t("fork.calls.minimize")}
+      title={t("fork.calls.minimize")}
+      className="p-1 rounded text-ink-3 hover:text-ink hover:bg-line cursor-pointer"
+    >
+      <Minus size={14} />
     </button>
   );
 
@@ -38,30 +51,13 @@ export const CallCard: React.FC = () => {
           : "border-line"
       }`}
     >
-      {state.phase === "offer" && state.reminder && (
-        <div className="flex items-center gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold truncate">
-              {t("fork.calls.reminder")}
-            </p>
-            <p className="text-xs text-ink-3 truncate">
-              {t("fork.calls.reminderText", { app: app?.name })}
-            </p>
-          </div>
-          <Button size="sm" onClick={accept}>
-            {t("fork.calls.accept")}
-          </Button>
-          {close}
-        </div>
-      )}
-
-      {state.phase === "offer" && !state.reminder && (
+      {state.phase === "offer" && (
         <>
-          <div className="flex items-center gap-3">
+          <div className="flex items-start gap-3">
             <span className="flex items-center justify-center w-9 h-9 rounded-full bg-logo-primary/20 shrink-0">
               <Phone size={18} />
             </span>
-            <div className="min-w-0">
+            <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold">
                 {t("fork.calls.offerTitle")}
               </p>
@@ -70,6 +66,10 @@ export const CallCard: React.FC = () => {
                   ? t("fork.calls.exampleText")
                   : t("fork.calls.offerText", { app: app?.name })}
               </p>
+            </div>
+            <div className="flex shrink-0 -mr-2">
+              {minimize}
+              {close}
             </div>
           </div>
           <p className="text-xs text-ink-3">
@@ -110,6 +110,9 @@ export const CallCard: React.FC = () => {
             <span className="text-sm tabular-nums text-ink-2">
               {formatClock(elapsed)}
             </span>
+            {minimize}
+          </div>
+          <div className="flex gap-2">
             <Button
               size="sm"
               variant="secondary"
