@@ -225,6 +225,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(TranscriptionJobManager::new(app_handle));
     fork::dashboard::init(app_handle); // Fork: Dashboard usage log
     fork::calls::init(app_handle); // Fork: call detection
+    fork::live::init(app_handle); // Fork: transcription while recording
     fork::iphone::init(app_handle); // Fork: iPhone folders
     fork::summaries::init(app_handle); // Fork: automatic summaries
     fork::sync::init(app_handle); // Fork: backup and sync between computers
@@ -841,6 +842,12 @@ pub fn run(cli_args: CliArgs) {
             fork::calls::fork_call_set_sound,      // Fork: calls
             fork::calls::fork_call_set_enabled,    // Fork: calls
             fork::calls::fork_call_set_ignored,    // Fork: calls
+            fork::live::fork_live_state,           // Fork: live transcription
+            fork::live::fork_live_show,            // Fork: live transcription
+            fork::live::fork_live_stop,            // Fork: live transcription
+            fork::live::fork_live_copy,            // Fork: live transcription
+            fork::live::fork_live_open_entry,      // Fork: live transcription
+            fork::live::fork_live_set_enabled,     // Fork: live transcription
             fork::voices::fork_people_overview,    // Fork: voice memory
             fork::voices::fork_forget_voice,       // Fork: voice memory
             fork::iphone::fork_iphone_status,      // Fork: iPhone folders

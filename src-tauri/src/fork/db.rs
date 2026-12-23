@@ -85,6 +85,19 @@ pub fn open(path: &Path) -> Result<Connection> {
             file_name TEXT PRIMARY KEY,
             title TEXT NOT NULL
         );
+        -- Dictations being recorded; a row left over means Handy quit.
+        CREATE TABLE IF NOT EXISTS live_recordings (
+            file_name TEXT PRIMARY KEY
+        );
+        -- What was already transcribed of each recording.
+        CREATE TABLE IF NOT EXISTS live_pieces (
+            file_name TEXT NOT NULL,
+            from_sample INTEGER NOT NULL,
+            to_sample INTEGER NOT NULL,
+            made_with TEXT NOT NULL,
+            transcript TEXT NOT NULL,
+            PRIMARY KEY (file_name, from_sample)
+        );
         CREATE TABLE IF NOT EXISTS iphone_files (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,

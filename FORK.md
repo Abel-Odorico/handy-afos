@@ -32,6 +32,10 @@ começa, propõe transcrever e só grava se você aceitar. Veja
 **Barra de gravação móvel**: arraste a barrinha que aparece ao gravar para onde
 quiser. Veja [Mover a barra de gravação](#mover-a-barra-de-gravação).
 
+**Texto ao vivo**: clique na barra de gravação para acompanhar a transcrição. O
+texto fica pronto logo depois de parar, mesmo numa reunião longa. Veja
+[Texto ao vivo](#texto-ao-vivo).
+
 **Prompts por finalidade**, em Pós-Processamento: ditado limpo, e-mail,
 WhatsApp, ata, tarefas e tradução, com troca pelo ícone do Handy e um campo para
 testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
@@ -50,7 +54,7 @@ e as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png) e
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
 [uma transcrição](docs/fork/transcricao-texto.png), [as pessoas dela](docs/fork/transcricao-pessoas.png),
-[Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
+[Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [texto ao vivo](docs/fork/texto-ao-vivo.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md); o que aprendemos e o que falta conferir em
 [docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md).
 
@@ -71,6 +75,7 @@ handy-afos/
 │   │   ├── transcriptions/         aba Transcrições (lista, leitura, pessoas, exportação)
 │   │   ├── participants/           aba Participantes
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
+│   │   ├── live/                   janela do texto ao vivo e a opção em Avançado
 │   │   ├── iphone/                 Painel > iPhone
 │   │   ├── overlay/                barra de gravação: arrastar e animações
 │   │   ├── prompts/                prompts prontos e campo de teste
@@ -94,6 +99,7 @@ handy-afos/
             ├── turns.rs            dá cada pedaço de texto a quem falava
             ├── voices.rs           memória de vozes (reconhecer a mesma pessoa)
             ├── calls/              chamadas: detectar, propor e gravar
+            ├── live/               transcrição durante a gravação, janela e cópia do áudio
             ├── iphone.rs           pasta do iPhone: acha, transcreve, separa vozes
             ├── iphone_export.rs    transcrições em texto numa pasta do iCloud
             ├── ai.rs               modelo dos resumos e autorização de envio
@@ -112,6 +118,11 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   `fork::calls::init(...)`, `fork::iphone::init(...)`,
   `fork::summaries::init(...)`, `fork::sync::init(...)` e os comandos `fork::...` na lista de comandos.
 - `src-tauri/src/main.rs`: abre o processo que separa vozes.
+- `src-tauri/src/lib.rs` (`fork::live::init`), `actions.rs`, `utils.rs`,
+  `managers/audio.rs`, `managers/transcription.rs`,
+  `managers/transcription/` (`live.rs`, `chunked.rs`) e
+  `audio_toolkit/chunking.rs`: avisam o fork do começo, do áudio, de cada pedaço
+  de texto e do fim de uma gravação, e deixam o Whisper transcrever em pedaços.
 - `src-tauri/src/engine_supervisor/`, `src-tauri/src/catalog/mod.rs` e
   `src-tauri/src/managers/` (`model.rs`, `transcription.rs`,
   `transcription/job.rs`): deixam o fork usar o catálogo, o download e o motor de
@@ -120,8 +131,10 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   trocam a posição calculada pela que você escolheu.
 - `src-tauri/src/shortcut/mod.rs`: escolher Topo ou Base esquece essa posição.
 - `src/overlay/RecordingOverlay.tsx`: o arrasto (`useOverlayDrag`), de que lado
-  a barra cresce (`forkOverlayEdge`) e a animação escolhida.
-- `src/components/settings/advanced/AdvancedSettings.tsx`: a escolha da animação.
+  a barra cresce (`forkOverlayEdge`), a animação escolhida, o clique que abre o
+  texto ao vivo e os textos do fork.
+- `src/components/settings/advanced/AdvancedSettings.tsx`: a escolha da animação e
+  a opção Transcrever Durante a Gravação.
 - `src/components/settings/post-processing/PostProcessingSettings.tsx`: os
   prompts prontos e o campo de teste, abaixo do editor de prompts.
 - `src-tauri/src/tray.rs`: o submenu Prompt.
@@ -135,8 +148,9 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   (só no macOS). `Cargo.lock` muda junto.
   As dependências das chamadas ficam no mesmo bloco.
 - `src-tauri/Info.plist`: o texto do pedido de permissão para gravar o som do Mac.
-- `vite.config.ts`: a página do aviso de chamada. A permissão dela fica em
-  `src-tauri/capabilities/fork.json` (arquivo do fork).
+- `vite.config.ts`: as páginas do aviso de chamada e do texto ao vivo. As
+  permissões ficam em `src-tauri/capabilities/fork.json` e `fork-live.json`
+  (arquivos do fork).
 - `.gitignore`: ignora `src-tauri/resources/fork/` (modelos de voz).
 - `src/bindings.ts`: gerado automaticamente pelo `tauri dev`; inclui os
   comandos `getDashboardEvents`, `fork...` e seus tipos.
@@ -336,6 +350,29 @@ O botão redondo e colorido, à esquerda da barra, para a gravação e segue par
 transcrição, como o atalho. Vale para qualquer gravação de ditado, também a que
 começou com pós-processamento. O **X**, à direita, continua **descartando** a
 gravação. O botão fica cinza até o microfone começar a captar.
+
+## Texto ao vivo
+
+- **Clique na barra** enquanto grava: abre uma janela com o texto da gravação.
+  Em cinza, o que ainda pode mudar; em preto, o que já está pronto. Numa
+  chamada, use **Ver o texto** no aviso. Fechar a janela não para a gravação.
+- **Final rápido:** a gravação é transcrita em pedaços de cerca de 30 segundos
+  enquanto acontece. Ao parar, falta só o último pedaço, e não a reunião
+  inteira. Se o computador não acompanhar, a janela mostra o atraso, e o resto
+  termina depois de parar.
+- **Não perde a reunião:** depois de 30 segundos, o áudio de um ditado também é
+  gravado no disco, a cada 5 segundos. Se o Handy fechar no meio, a gravação
+  aparece no Histórico como **Gravação recuperada** quando ele abrir de novo.
+- **Cancelar** (Esc ou o X) uma gravação com 2 minutos ou mais de fala não a
+  apaga: ela vai para o Histórico, sem colar o texto. As curtas são descartadas,
+  como antes.
+- **Atalho ou aviso de chamada:** pelo atalho, o Handy grava só o microfone. Com
+  fone de ouvido, a voz dos outros não entra. Pelo aviso de chamada, ele grava
+  também o som do Mac.
+- **Desligar:** Avançado > **Transcrever Durante a Gravação**. Ligado, gasta mais
+  bateria enquanto grava.
+- Os pedaços ficam na tabela `live_pieces` do `dashboard.db`, e a separação de
+  vozes os aproveita em vez de transcrever de novo.
 
 ## Animação da barra de gravação
 

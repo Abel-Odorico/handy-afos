@@ -200,6 +200,32 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitleIn: "Call on {{app}}",
       },
       overlayStop: "Stop and transcribe",
+      live: {
+        see: "See the text",
+        openHint: "Click to follow the text",
+        phase: {
+          idle: "Live text",
+          recording: "Recording",
+          finishing: "Finishing the text…",
+          done: "Text ready",
+        },
+        stop: "Stop",
+        close: "Close (the recording goes on)",
+        waiting:
+          "Listening… The text appears here a few seconds after someone speaks.",
+        finishing: "Transcribing what was recorded…",
+        nothing: "Nothing is being recorded.",
+        off: "Transcribing while recording is off. Turn it on in Advanced > Transcription.",
+        toEnd: "Go to the latest",
+        left: "{{time}} of audio left",
+        behind: "The text is {{time}} behind",
+        copy: "Copy",
+        copied: "Copied",
+        open: "Open",
+        setting: "Transcribe While Recording",
+        settingDescription:
+          "Long recordings are transcribed as you go, so the text is ready soon after you stop. It uses more battery while recording. Off, everything is transcribed at the end.",
+      },
       animation: {
         title: "Recording Animation",
         description:
@@ -632,6 +658,32 @@ const bundles: Record<string, Record<string, unknown>> = {
         entryTitleIn: "Chamada em {{app}}",
       },
       overlayStop: "Parar e transcrever",
+      live: {
+        see: "Ver o texto",
+        openHint: "Clique para acompanhar o texto",
+        phase: {
+          idle: "Texto ao vivo",
+          recording: "Gravando",
+          finishing: "Terminando o texto…",
+          done: "Texto pronto",
+        },
+        stop: "Parar",
+        close: "Fechar (a gravação continua)",
+        waiting:
+          "Ouvindo… O texto aparece aqui alguns segundos depois da fala.",
+        finishing: "Transcrevendo o que foi gravado…",
+        nothing: "Nada está sendo gravado.",
+        off: "Transcrever durante a gravação está desligado. Ligue em Avançado > Transcrição.",
+        toEnd: "Ir para o mais recente",
+        left: "Faltam {{time}} de áudio",
+        behind: "O texto está {{time}} atrasado",
+        copy: "Copiar",
+        copied: "Copiado",
+        open: "Abrir",
+        setting: "Transcrever Durante a Gravação",
+        settingDescription:
+          "Gravações longas são transcritas aos poucos, e o texto fica pronto logo depois de parar. Gasta mais bateria enquanto grava. Desligado, tudo é transcrito no fim.",
+      },
       animation: {
         title: "Animação da Gravação",
         description:

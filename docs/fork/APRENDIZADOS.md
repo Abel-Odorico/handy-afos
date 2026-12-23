@@ -133,6 +133,19 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - O workflow `Main Branch Build` do Handy oficial falha aqui, porque usa os
   certificados do autor. Pode ser desativado.
 
+## Transcrição durante a gravação
+
+- O Handy oficial já transcreve em pedaços enquanto grava, mas não com o
+  Whisper: com ele, tudo ficava para o fim. Era essa a demora das reuniões.
+- O estilo "Ao vivo" da barra só mostra texto dos modelos que transcrevem em
+  fluxo.
+- O áudio de um ditado ficava só na memória até parar. Fechar o app, ou apertar
+  Esc sem querer (o atalho padrão de cancelar), apagava a reunião inteira.
+- A janela da barra não carregava os textos do fork. Quem usa `fork.*` ali
+  precisa do `import "@/fork/i18n"` em `RecordingOverlay.tsx`.
+- Para testar sem microfone no Linux: PulseAudio com um _null sink_, `paplay`
+  nele e `kill -USR2` no processo do Handy para começar e parar.
+
 ## Telas
 
 - A janela do app abre com 720 × 600. Confira cada tela nesse tamanho: a aba
@@ -144,6 +157,9 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 
 - Transcrições: a página de leitura só foi testada no Chromium, com dados de
   exemplo.
+- Texto ao vivo: se o Whisper Large v3 acompanha a fala, uma gravação de 1 hora,
+  a janela sobre outro app em tela cheia (o `Fork Mac Check` só confere que ela abre) e o arrasto da barra junto com o
+  clique. O caminho das chamadas também.
 - Chamadas: uma chamada real, com o som dela na gravação, e apps fora do Chrome.
   No workflow manual `Fork Mac Check`, com uma página que imita o Meet, o aviso
   apareceu entrando no mudo e com o microfone aberto, e a leitura do mudo

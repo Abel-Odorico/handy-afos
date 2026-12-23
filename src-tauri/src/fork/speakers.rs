@@ -438,12 +438,13 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     };
     show(&[], 0);
 
+    let known = super::live::known_pieces(app, &path);
     tm.set_job_active(true);
     let control = Transcribing {
         reporter: &reporter,
         started: Instant::now(),
     };
-    let transcribed = tm.transcribe_by_voice(&samples, &turns, &control, &mut show);
+    let transcribed = tm.transcribe_by_voice(&samples, &turns, known, &control, &mut show);
     tm.set_job_active(false);
     if !crate::tray::dictation_in_progress(app) {
         tm.maybe_unload_immediately("voice separation");

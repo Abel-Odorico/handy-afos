@@ -18,6 +18,7 @@ use super::{
 };
 use crate::audio_toolkit::chunking::Chunker;
 use crate::engine_supervisor::EngineError;
+use crate::fork::live::Piece;
 use crate::fork::speakers::SpeakerSegment;
 use crate::fork::turns::{self, Turn};
 use crate::managers::audio::create_detector;
@@ -36,12 +37,14 @@ impl TranscriptionManager {
     }
 
     /// `samples` (16 kHz) as lines by voice. `on_lines` gets the conversation
-    /// so far, and how far into the audio it goes, after each chunk. `None` if
-    /// `control` stopped it.
+    /// so far, and how far into the audio it goes, after each chunk. What was
+    /// transcribed while recording (`known`) is reused. `None` if `control`
+    /// stopped it.
     pub fn transcribe_by_voice(
         &self,
         samples: &[f32],
         turns: &[Turn],
+        known: Vec<Piece>,
         control: &dyn ChunkControl,
         on_lines: &mut dyn FnMut(&[SpeakerSegment], i64),
     ) -> Result<Option<Vec<SpeakerSegment>>> {
@@ -52,8 +55,14 @@ impl TranscriptionManager {
         // Without times there's no telling who said what in a chunk, so those
         // models still get one stretch of one voice at a time.
         let timed = context.info.capabilities.max_timestamp_kind != TimestampKind::None;
+        let known = if timed {
+            self.usable(known, samples.len(), &context)
+        } else {
+            Vec::new()
+        };
+        let reused = known.last().map_or(0, |p| p.to);
         let stretches: Vec<(usize, usize, Option<i32>)> = if timed {
-            vec![(0, samples.len(), None)]
+            vec![(reused, samples.len(), None)]
         } else {
             turns
                 .iter()
@@ -68,6 +77,25 @@ impl TranscriptionManager {
         let mut done = 0;
         let mut chunks = 0;
         let mut conversation: Vec<SpeakerSegment> = Vec::new();
+        for piece in known {
+            let start_ms = (piece.from / SAMPLES_PER_MS) as i64;
+            let end_ms = (piece.to / SAMPLES_PER_MS) as i64;
+            // The same rule as below: nobody speaks in it, so nothing was said.
+            if turns
+                .iter()
+                .any(|t| t.start_ms < end_ms && t.end_ms > start_ms)
+            {
+                let lines = turns::lines(&piece.transcript, start_ms, end_ms, turns);
+                turns::append(
+                    &mut conversation,
+                    polish(lines, &context, &piece.transcript),
+                );
+            }
+        }
+        if reused > 0 {
+            info!("Reusing {}s transcribed while recording", reused / 16_000);
+            on_lines(&conversation, (reused / SAMPLES_PER_MS) as i64);
+        }
         control.progress(0, total);
 
         for (from, to, voice) in stretches {
@@ -120,7 +148,7 @@ impl TranscriptionManager {
         }
 
         let elapsed = started.elapsed().as_secs_f64();
-        let audio = samples.len() as f64 / 16_000.0;
+        let audio = total as f64 / 16_000.0;
         info!(
             "Transcribed {audio:.0}s of conversation in {chunks} chunks in {elapsed:.1}s ({:.1}x real time, {})",
             real_time_factor(audio, elapsed),

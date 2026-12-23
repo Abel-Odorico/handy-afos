@@ -17,9 +17,8 @@ use std::time::Duration;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::{db, speakers};
+use super::{db, live, speakers};
 use crate::managers::history::HistoryManager;
-use crate::managers::transcription::TranscriptionManager;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -587,6 +586,7 @@ fn follow_mute(app: &AppHandle, call: Option<CallApp>, verdicts: &mpsc::Sender<V
 /// Record until stopped, then hand the recording to the history. Runs on its
 /// own thread for the whole call.
 fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
+    let mut following = None;
     let result = (|| -> Result<(i64, bool)> {
         let (_, recordings) = db::history_paths(app)?;
         let file_name = format!("call-{}.wav", chrono::Utc::now().timestamp_millis());
@@ -600,7 +600,13 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
         let call = state().app;
         let handle = app.clone();
         std::thread::spawn(move || follow_mute(&handle, call, &sender));
-        let recorded = recorder::record(&path, mic.as_deref(), stop, &verdicts);
+        let live = live::call_started(app, &file_name);
+        let recorded = recorder::record(&path, mic.as_deref(), stop, &verdicts, &mut |audio| {
+            if let Some(live) = &live {
+                live.heard(audio);
+            }
+        });
+        following = live::call_stopped(app, live);
         let recorded = match recorded {
             Ok(r) => r,
             Err(e) => {
@@ -623,9 +629,11 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
             }
             publish(app);
             finish(app, entry_id, mic_only);
+            live::call_over(app, following.as_ref(), Some(entry_id));
         }
         Err(e) => {
             warn!("Recording the call failed: {e}");
+            live::call_over(app, following.as_ref(), None);
             {
                 let mut s = state();
                 let call = s.app;
@@ -700,34 +708,39 @@ fn finish(app: &AppHandle, entry_id: i64, mic_only: bool) {
 /// Returns whether the voices were separated.
 fn transcribe(app: &AppHandle, entry_id: i64) -> Result<bool> {
     let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
+    let entry = tauri::async_runtime::block_on(hm.get_entry_by_id(entry_id))?
+        .ok_or_else(|| anyhow!("The recording was deleted"))?;
+    // Transcribed while it was recorded: the text can be read right away, and
+    // the voices only have to be told apart.
+    let settling = live::settling(entry_id);
+    let mut heard_language = None;
+    match live::call_text(app, &entry.file_name) {
+        Ok(Some((t, recording))) if !t.text.trim().is_empty() => {
+            heard_language = t.language.clone();
+            hm.update_transcription(entry_id, t.text, None, None, t.language)?;
+            live::call_over(app, Some(&recording), Some(entry_id));
+        }
+        Ok(_) => {}
+        Err(e) => warn!("The call's live text was lost: {e}"),
+    }
     let (text, language, separated) = match speakers::run_when_free(app, entry_id, None) {
         Ok(result) if !result.segments.is_empty() => {
             let lines: Vec<_> = result.segments.into_iter().map(|s| s.text).collect();
-            (lines.join("\n"), None, true)
+            (lines.join("\n"), heard_language, true)
         }
         other => {
             // The text is worth having even without who said it.
             if let Err(e) = other {
                 warn!("Could not separate the call's voices: {e}");
             }
-            let entry = tauri::async_runtime::block_on(hm.get_entry_by_id(entry_id))?
-                .ok_or_else(|| anyhow!("The recording was deleted"))?;
-            let samples =
-                crate::audio_toolkit::decode_audio_file(&hm.get_audio_file_path(&entry.file_name))?;
-            let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
-            tm.set_job_active(true);
-            let transcribed = tm.transcribe_in_chunks(samples, &speakers::YieldToDictation { app });
-            tm.set_job_active(false);
-            if !crate::tray::dictation_in_progress(app) {
-                tm.maybe_unload_immediately("call transcription");
-            }
-            let transcription = transcribed?.ok_or_else(|| anyhow!("Cancelled"))?;
+            let transcription = live::transcribe_file(app, &entry.file_name)?;
             (transcription.text, transcription.language, false)
         }
     };
     if text.trim().is_empty() {
         bail!("No speech was found in the recording");
     }
+    drop(settling);
     hm.update_transcription(entry_id, text, None, None, language)?;
     Ok(separated)
 }

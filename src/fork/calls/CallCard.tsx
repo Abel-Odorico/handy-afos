@@ -110,6 +110,13 @@ export const CallCard: React.FC = () => {
             <span className="text-sm tabular-nums text-ink-2">
               {formatClock(elapsed)}
             </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => commands.forkLiveShow(true)}
+            >
+              {t("fork.live.see")}
+            </Button>
             <Button size="sm" onClick={() => commands.forkCallStop()}>
               {t("fork.calls.stop")}
             </Button>
