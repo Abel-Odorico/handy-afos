@@ -7,7 +7,8 @@
 The meeting is invented (meeting.py). `--way old` runs what the app did before
 long calls got their own path, with the prompts of that time (`--rust`, from
 `git show 8da5134:src-tauri/src/fork/summaries.rs`). The steps mirror write_report in
-src-tauri/src/fork/summaries.rs; the prompts are read from that file.
+src-tauri/src/fork/summaries.rs; the prompts are read from
+summary_prompts.rs, in Portuguese.
 """
 
 import argparse
@@ -21,8 +22,7 @@ from pathlib import Path
 
 import meeting
 
-RUST = Path(__file__).parent / "../../src-tauri/src/fork/summaries.rs"
-LANGUAGE = "Brazilian Portuguese"
+RUST = Path(__file__).parent / "../../src-tauri/src/fork/summary_prompts.rs"
 SAME_PART, OTHER_PART = 0.5, 0.92
 SMALL_WORDS = set(
     "a o as os e de da do das dos em no na um uma uns para pelo pela por com que ao sera serao "
@@ -34,16 +34,18 @@ rust = RUST
 
 
 def prompt(name: str) -> str:
-    found = re.search(rf'const {name}: &str =\s*"(.*?)(?<!\\)";', rust.read_text(), re.S)
+    source = rust.read_text()
+    found = re.search(rf'const {name}: &str =\s*"(.*?)(?<!\\)";', source, re.S)
     text = re.sub(r"\\\n\s*", "", found.group(1))
     return text.replace('\\"', '"')
 
 
+def in_old_language(text: str) -> str:
+    return f"{text}\nKeep the labels in English, but write the content in this language: pt-BR."
+
+
 def in_language(text: str) -> str:
-    return (
-        f"{text}\nKeep the labels in English. After them, you MUST write in {LANGUAGE}, "
-        "even if the text is in another language."
-    )
+    return f"{text}\nEscreva tudo em português do Brasil, mesmo que o texto esteja em outra língua."
 
 
 class Model:
@@ -91,7 +93,9 @@ class Model:
 def parse(answer: str) -> dict:
     report = {"SUMMARY": [], "TOPIC": [], "DECISION": [], "TASK": []}
     section = "SUMMARY"
-    answer = answer.replace("**", "").replace("DECISÃO:", "DECISION:").replace("TAREFA:", "TASK:")
+    answer = answer.replace("**", "")
+    for ours, theirs in (("RESUMO", "SUMMARY"), ("ASSUNTO", "TOPIC"), ("DECISÃO", "DECISION"), ("TAREFA", "TASK")):
+        answer = answer.replace(f"{ours}:", f"{theirs}:")
     for line in re.sub(r"(SUMMARY|TOPIC|DECISION|TASK):", r"\n\1:", answer).splitlines():
         line = line.strip(" -*•#")
         if m := re.match(r"(SUMMARY|TOPIC|DECISION|TASK)S?:\s*(.*)", line):
@@ -154,25 +158,25 @@ def old(model: Model, text: str, limit: int) -> dict:
     entry, form = prompt("ENTRY"), prompt("FORMAT")
     parts, note = split(text, limit), ""
     while len(parts) > 1:
-        what = in_language(f"{entry}{prompt('PART_NOTE')}{note}\n{form}")
+        what = in_old_language(f"{entry}{prompt('PART_NOTE')}{note}\n{form}")
         reports = [model.ask(what, p) for p in parts]
         if None in reports:
             raise SystemExit(f"The whole summary failed: {model.failed}")
         parts = split("\n\n".join(to_lines(parse(r)) for r in reports), limit)
         note = prompt("MERGE_NOTE")
-    report = parse(model.ask(in_language(f"{entry}{note}\n{form}"), parts[0]) or "")
-    found = [parse(model.ask(in_language(prompt("TASKS")), p) or "")["TASK"] for p in split(text, limit)]
+    report = parse(model.ask(in_old_language(f"{entry}{note}\n{form}"), parts[0]) or "")
+    found = [parse(model.ask(in_old_language(prompt("TASKS")), p) or "")["TASK"] for p in split(text, limit)]
     add_missed(report["TASK"], sum(found, []))
     return report
 
 
 def new(model: Model, text: str, limit: int) -> dict:
-    form = prompt("FORMAT")
+    form = prompt("FORMAT_PT")
     report = {"SUMMARY": [], "TOPIC": [], "DECISION": [], "TASK": []}
     for part in split(text, limit):
-        what = in_language(f"{prompt('ENTRY')}{prompt('PART_NOTE')}\n{form}")
+        what = in_language(f"{prompt('ENTRY_PT')}{prompt('PART_NOTE_PT')}\n{form}")
         got = parse(model.ask(what, part) or "")
-        more = parse(model.ask(in_language(prompt("SECOND_LOOK")), part) or "")
+        more = parse(model.ask(in_language(prompt("SECOND_LOOK_PT")), part) or "")
         report["SUMMARY"].append(" ".join(got["SUMMARY"]))
         for label in ("DECISION", "TASK"):
             add_missed(got[label], more[label])
@@ -183,10 +187,10 @@ def new(model: Model, text: str, limit: int) -> dict:
     notes = "\n".join(report["SUMMARY"] + report["DECISION"])
     while len(split(notes, limit)) > 1:
         notes = "\n".join(
-            " ".join(parse(model.ask(in_language(prompt("OVERVIEW")), p) or "")["SUMMARY"])
+            " ".join(parse(model.ask(in_language(prompt("OVERVIEW_PT")), p) or "")["SUMMARY"])
             for p in split(notes, limit)
         )
-    final = parse(model.ask(in_language(prompt("OVERVIEW")), notes) or "")
+    final = parse(model.ask(in_language(prompt("OVERVIEW_PT")), notes) or "")
     return {**report, "SUMMARY": final["SUMMARY"], "TOPIC": final["TOPIC"]}
 
 

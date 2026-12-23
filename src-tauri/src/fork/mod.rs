@@ -21,6 +21,7 @@ pub mod prompts;
 pub mod recall;
 pub mod speakers;
 pub mod summaries;
+mod summary_prompts;
 pub mod sync;
 pub mod tags;
 pub mod tasks;
