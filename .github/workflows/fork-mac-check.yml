@@ -6,8 +6,6 @@ name: "Fork Mac Check"
 
 on:
   workflow_dispatch:
-  push: # TEMP
-    branches: [claude/project-thread-d5z2uh]
 
 concurrency:
   group: fork-mac-check-${{ github.ref }}
@@ -96,7 +94,7 @@ jobs:
             sleep 15
             swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"
             sleep 28
-            ! swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"
+            if swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"; then exit 1; fi
             kill $CHROME || true
             sleep 12
           }
