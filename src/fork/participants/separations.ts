@@ -8,6 +8,8 @@ import { refreshPeople } from "../shared/usePeople";
 
 /** The error of a separation the user stopped. */
 const CANCELLED = "cancelled";
+/** The error of one that would have replaced the text with much less. */
+export const LOST_TEXT = "lost_text";
 
 interface Request {
   entryId: number;
