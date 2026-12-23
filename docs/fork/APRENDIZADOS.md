@@ -117,6 +117,12 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Num ditado de 5 minutos (716 palavras), o modelo da Apple levou 25 s e devolveu
   o texto quase igual, com 4 palavras mudadas. Duas delas pioraram: ele espalhou
   a grafia errada de um nome. Os testes de 60 ditados curtos não mostravam isso.
+- Limpar um ditado longo em partes não compensa na Apple Intelligence. Num texto
+  inventado de 589 palavras (`scripts/fork-prompt-bench/long.swift`, uma rodada):
+  17,7 s inteiro e 14,0 s na melhor divisão; três partes ao mesmo tempo ganharam
+  no máximo 1,3 s. Em partes, uma das saídas inventou uma lista. Das 5
+  autocorreções da fala, no máximo 1 foi resolvida, em qualquer tamanho. A
+  contagem do script subestima isso: é preciso ler as saídas.
 - Um modelo local maior acerta mais que o da Apple: o Gemma 4 E4B (5 GB) limpou
   de 88% a 95% dos ditados de teste, contra 68%. Tamanho não é tudo: ele foi
   melhor que o Qwen3.5 9B e que o GPT-OSS 20B. A tabela está no FORK.md.
