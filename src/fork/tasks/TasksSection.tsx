@@ -12,7 +12,7 @@ import { normalize } from "../shared/format";
 import { summarize, usePeople } from "../shared/usePeople";
 import { CatchUp } from "./CatchUp";
 import { ItemRow, PEOPLE_LIST } from "./ItemRow";
-import { dateOf, grouped, idOf, isDate, useItems } from "./items";
+import { dateOf, grouped, idOf, useItems } from "./items";
 
 type Kind = "task" | "decision";
 type State = "open" | "done" | "all";
@@ -155,7 +155,7 @@ export const TasksSection: React.FC = () => {
 
   const copy = async () => {
     const line = (i: MeetingItem) => {
-      const due = isDate(i.due) ? day.format(dateOf(i.due)) : i.due;
+      const due = i.due && day.format(dateOf(i.due));
       const extra = [i.owner, due, titleOf(i)].filter(Boolean).join(" · ");
       const mark = isTask ? (i.done_at === null ? "- [ ]" : "- [x]") : "-";
       return `${mark} ${i.text} (${extra})`;

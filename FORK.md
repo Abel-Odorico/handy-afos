@@ -456,10 +456,13 @@ Sem resumo, uma conversa não tem tarefas na lista.
 - **Conversas sem resumo:** a aba conta as dos últimos 30 dias com 150 palavras
   ou mais e oferece resumir todas, uma por vez, mostrando antes quantos tokens
   lê e para onde o texto vai. Valem o provedor e a autorização dos resumos.
-- **Responsável e prazo** vêm do que foi dito. O modelo só copia as palavras
-  ("sexta", "dia 15"); quem calcula a data é o Handy, a partir do dia da
-  conversa. "Sexta" é a próxima sexta; "semana que vem" é a sexta dela; "fim do
-  mês" é o último dia. O que não vira data ("quando der") aparece como foi dito.
+- **Responsável e prazo** saem da frase da tarefa ("Ana envia a arte até sexta").
+  Quem calcula a data é o Handy, a partir do dia da conversa: "sexta" é a próxima
+  sexta; "semana que vem" é a sexta dela; "fim do mês" é o último dia. O que não
+  vira data ("quando der") fica sem prazo.
+- **Modelos neste computador** leem a conversa uma segunda vez, só atrás de
+  tarefas, porque os pequenos deixam algumas de fora do resumo. O resumo demora
+  mais. Com um serviço externo há uma leitura só, para não dobrar o custo.
 - **Nomes:** o responsável usa o nome dado à voz. Dar nome à "Pessoa 2" depois do
   resumo já troca o nome na lista.
 - **Editar:** marque como feita, mude o texto, o responsável ou o prazo, ou tire da
@@ -468,9 +471,8 @@ Sem resumo, uma conversa não tem tarefas na lista.
   parecido no resumo novo. Se nenhum se parece, ele continua na lista. Como a
   comparação é pelas palavras, uma tarefa escrita de outro jeito pode aparecer
   repetida.
-- **Resumos antigos**, feitos antes desta aba, também entram. Neles, responsável e
-  prazo só aparecem quando a frase começa com um nome conhecido ou diz "até
-  sexta"; resuma de novo para o modelo separar os dois.
+- **Resumos antigos**, feitos antes desta aba, também entram, mas podem ter menos
+  tarefas. Resuma de novo para achar as que faltam.
 - Apagar a conversa apaga as tarefas dela. As alterações vão no backup e na
   sincronia; se os dois computadores mudarem a mesma tarefa, vale a última.
 

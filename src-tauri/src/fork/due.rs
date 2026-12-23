@@ -1,6 +1,6 @@
 //! Turns a deadline as it was said ("sexta", "dia 15", "by Friday") into a
-//! date. Small language models get date arithmetic wrong, so they only copy
-//! the words, and this counts from the day of the conversation.
+//! date. Small language models get date arithmetic wrong, so summaries keep the
+//! words that were said, and this counts from the day of the conversation.
 
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 
@@ -259,45 +259,49 @@ fn slashed(text: &str, base: NaiveDate) -> Option<NaiveDate> {
         })
 }
 
-fn scan(text: &str, base: NaiveDate) -> Option<NaiveDate> {
-    let in_words = |text: &str| {
-        let words = words(text);
-        let w: Vec<&str> = words.iter().map(String::as_str).collect();
-        (0..w.len()).find_map(|i| date_at(&w[i..], base))
-    };
-    slashed(text, base)
-        .or_else(|| in_words(text))
-        // "Sexta: urgente" is still a Friday.
-        .or_else(|| {
-            text.split([',', ';', ':', '.', '(', ')', '!'])
-                .find_map(in_words)
-        })
-}
+/// Words before a date that make it a deadline. "A ata de sexta" is not one.
+const BEFORE: &[&str] = &[
+    "ate", "prazo", "para", "pra", "na", "no", "nesta", "neste", "by", "until", "due", "on", "for",
+    "before",
+];
+/// Those that need nothing before them.
+const ALONE: &[&str] = &[
+    "hoje", "amanha", "today", "tonight", "tomorrow", "em", "in", "within", "next",
+];
 
-/// The date a deadline means, or `None` if its words name none.
-pub fn resolve(due: &str, base: NaiveDate) -> Option<NaiveDate> {
-    if let [only] = words(due).as_slice() {
-        // Just "15".
-        if number(only).is_some() {
-            return scan(&format!("dia {only}"), base);
-        }
-    }
-    scan(due, base)
-}
-
-/// The deadline inside a whole sentence: only what comes right after "até",
-/// "by" and the like, since other dates there may mean something else.
+/// The deadline inside a whole sentence, such as "Ana envia a arte até sexta".
 pub fn find(sentence: &str, base: NaiveDate) -> Option<NaiveDate> {
-    // Folding keeps one character for each, so words stay findable.
+    let in_clause = |clause: &str| {
+        let words = words(clause);
+        let w: Vec<&str> = words.iter().map(String::as_str).collect();
+        (0..w.len()).find_map(|i| {
+            let mut before = w[..i]
+                .iter()
+                .rev()
+                .skip_while(|x| matches!(**x, "a" | "o" | "as" | "os" | "the"));
+            let deadline = ALONE.contains(&w[i])
+                || w[i..].starts_with(&["depois", "de", "amanha"])
+                || before
+                    .next()
+                    .is_some_and(|x| BEFORE.contains(x) || *x == "daqui");
+            deadline.then(|| date_at(&w[i..], base)).flatten()
+        })
+    };
+    // "Até 15/01": the words above lose the bar.
     let text = fold(sentence);
-    ["ate ", "prazo", "by ", "until ", "due "]
+    let slashed_date = ["ate ", "prazo", "para ", "by ", "until ", "due "]
         .iter()
         .flat_map(|mark| text.match_indices(mark))
         .filter(|(at, _)| !text[..*at].ends_with(char::is_alphanumeric))
         .find_map(|(at, mark)| {
-            let near: Vec<&str> = text[at + mark.len()..].split_whitespace().take(6).collect();
-            scan(&near.join(" "), base)
-        })
+            let near: Vec<&str> = text[at + mark.len()..].split_whitespace().take(3).collect();
+            slashed(&near.join(" "), base)
+        });
+    slashed_date.or_else(|| in_clause(sentence)).or_else(|| {
+        sentence
+            .split([',', ';', ':', '.', '(', ')', '!'])
+            .find_map(in_clause)
+    })
 }
 
 #[cfg(test)]
@@ -317,7 +321,7 @@ mod tests {
             ("amanhã cedo", "2026-12-23"),
             ("depois de amanhã", "2026-12-24"),
             ("sexta", "2026-12-25"),
-            ("até sexta-feira que vem", "2026-12-25"),
+            ("sexta-feira que vem", "2026-12-25"),
             ("terça", "2026-12-29"),
             ("sexta, dia 8", "2027-01-08"),
             ("sexta, urgente", "2026-12-25"),
@@ -331,7 +335,6 @@ mod tests {
             ("daqui a duas semanas", "2027-01-05"),
             ("dia 30", "2026-12-30"),
             ("dia 15", "2027-01-15"),
-            ("15", "2027-01-15"),
             ("15 de janeiro", "2027-01-15"),
             ("dia 20 de dezembro", "2026-12-20"),
             ("15 de março de 2028", "2028-03-15"),
@@ -341,7 +344,8 @@ mod tests {
             ("1/15", "2027-01-15"),
             ("2027-02-03", "2027-02-03"),
         ] {
-            assert_eq!(resolve(said, base), Some(day(date)), "{said}");
+            let task = format!("Enviar até {said}");
+            assert_eq!(find(&task, base), Some(day(date)), "{said}");
         }
         for said in [
             "quando der",
@@ -351,11 +355,11 @@ mod tests {
             "segunda versão",
             "",
         ] {
-            assert_eq!(resolve(said, base), None, "{said}");
+            assert_eq!(find(&format!("Enviar até {said}"), base), None, "{said}");
         }
         // The next month that has a 31st.
         assert_eq!(
-            resolve("dia 31", day("2027-02-10")),
+            find("até dia 31", day("2027-02-10")),
             Some(day("2027-03-31"))
         );
     }
@@ -370,7 +374,21 @@ mod tests {
         );
         assert_eq!(f("Enviar (prazo: 15/01)"), Some(day("2027-01-15")));
         assert_eq!(f("Send it by Friday"), Some(day("2026-12-25")));
+        assert_eq!(
+            f("Abel manda o contrato na segunda"),
+            Some(day("2026-12-28"))
+        );
+        assert_eq!(f("Marina paga até o fim do mês"), Some(day("2026-12-31")));
+        assert_eq!(
+            f("Marina agenda para a semana que vem"),
+            Some(day("2027-01-01"))
+        );
+        assert_eq!(f("Renovar o domínio até o dia 15"), Some(day("2027-01-15")));
+        assert_eq!(f("Júlia passa a lista hoje"), Some(day("2026-12-22")));
+        assert_eq!(f("Responder daqui a 3 dias"), Some(day("2026-12-25")));
         assert_eq!(f("Revisar a ata de sexta"), None);
+        assert_eq!(f("Entrar na segunda versão"), None);
+        assert_eq!(f("Convidar até 4 pessoas"), None);
         assert_eq!(f("Contratar 2 pessoas para a equipe"), None);
         assert_eq!(f("Combate sexta"), None);
     }

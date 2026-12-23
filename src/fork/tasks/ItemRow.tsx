@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { openTranscription } from "../shared/navigation";
 import { TagChip } from "../insights/Tags";
 import { useTags } from "../insights/stores";
-import { dateOf, groupOf, isDate } from "./items";
+import { dateOf, groupOf } from "./items";
 
 /** Names offered when assigning a task. */
 export const PEOPLE_LIST = "fork-task-people";
@@ -28,9 +28,8 @@ const Editor: React.FC<{
   const { t } = useTranslation();
   const [text, setText] = useState(item.text);
   const [owner, setOwner] = useState(item.owner ?? "");
-  const [due, setDue] = useState(isDate(item.due) ? item.due : "");
+  const [due, setDue] = useState(item.due ?? "");
   const isTask = item.kind === "task";
-  const said = item.due !== null && !isDate(item.due) ? item.due : null;
   const field = "flex flex-col gap-1 text-xs text-ink-2";
 
   return (
@@ -41,8 +40,7 @@ const Editor: React.FC<{
         const failed = await onSave({
           text,
           owner: owner.trim() || null,
-          // Words that name no date stay until a date replaces them.
-          due: due || said,
+          due: due || null,
         });
         if (!failed) onClose();
       }}
@@ -81,11 +79,6 @@ const Editor: React.FC<{
             />
           </label>
         </div>
-      )}
-      {said && (
-        <p className="text-xs text-ink-2">
-          {t("fork.tasks.dueSaid", { said })}
-        </p>
       )}
       <div className="flex gap-2">
         <Button size="sm" type="submit" disabled={!text.trim()}>
@@ -159,9 +152,9 @@ export const ItemRow: React.FC<ItemRowProps> = ({
                     onClick={() => setEditing(true)}
                   >
                     <CalendarDays size={13} className="shrink-0" />
-                    {isDate(item.due)
+                    {item.due
                       ? day.format(dateOf(item.due))
-                      : (item.due ?? t("fork.tasks.addDue"))}
+                      : t("fork.tasks.addDue")}
                   </button>
                 </>
               )}

@@ -2066,7 +2066,7 @@ key: string;
  */
 kind: string; text: string; owner: string | null; 
 /**
- * `YYYY-MM-DD`, or the words said when they name no date.
+ * `YYYY-MM-DD`.
  */
 due: string | null; 
 /**
@@ -2209,16 +2209,7 @@ export type RecordingStateEvent = { phase: RecordingPhase }
 /**
  * What the model wrote.
  */
-export type Report = { summary: string; topics: string[]; decisions: string[]; 
-/**
- * Each task as one line, with who and by when in parentheses.
- */
-tasks: string[]; 
-/**
- * The parts of each of `tasks`, in the same order. Missing in reports
- * written before the task list existed.
- */
-details?: TaskDetail[] }
+export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[] }
 /**
  * A retired ONNX model found on disk.
  */
@@ -2429,14 +2420,6 @@ export type Tag = { id: number; name: string;
  */
 color: number }
 export type TagsOverview = { tags: Tag[]; entries: EntryTag[] }
-/**
- * A task in parts, as the model wrote them.
- */
-export type TaskDetail = { what: string; owner: string | null; 
-/**
- * In the words used in the conversation, such as "sexta".
- */
-due: string | null }
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.

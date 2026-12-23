@@ -59,10 +59,6 @@ export function isoDay(now: Date, ahead = 0): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
-/** Whether a deadline is a date, not just the words that were said. */
-export const isDate = (due: string | null): due is string =>
-  due !== null && /^\d{4}-\d{2}-\d{2}$/.test(due);
-
 /** A due date as a local `Date`; parsing it directly would read it as UTC. */
 export const dateOf = (due: string) => new Date(`${due}T00:00:00`);
 
@@ -70,7 +66,7 @@ export const GROUPS = ["overdue", "today", "week", "later", "none"] as const;
 export type Group = (typeof GROUPS)[number];
 
 export function groupOf(item: MeetingItem, now: Date): Group {
-  if (!isDate(item.due)) return "none";
+  if (item.due === null) return "none";
   const today = isoDay(now);
   if (item.due < today) return "overdue";
   if (item.due === today) return "today";

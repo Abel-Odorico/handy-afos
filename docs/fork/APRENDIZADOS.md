@@ -117,6 +117,16 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Sem Xcode, o código Swift do app não compila no Mac. O teste de prompts
   (`scripts/fork-prompt-bench/bench.swift`) roda só com as Command Line Tools.
 
+## Tarefas nos resumos
+
+- Testado com o Qwen2.5 3B, do tamanho do modelo da Apple, em quatro conversas
+  curtas inventadas. Pedir a tarefa em colunas (`o quê | quem | quando`) piorou:
+  ele deixava "o quê" vazio. Uma frase que começa pelo nome, com dois exemplos,
+  funcionou melhor, e o Handy tira dela o responsável e a data.
+- Num pedido só, ele deixa tarefas de fora. Um segundo pedido só de tarefas acha
+  outras, e juntar os dois cobre mais que qualquer um sozinho. Mesmo assim
+  algumas escapam: confira as reuniões importantes.
+
 ## Compilar e testar no Linux
 
 - Pacotes apt: `libgtk-3-dev libwebkit2gtk-4.1-dev
@@ -152,6 +162,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - iPhone: iCloud Drive de verdade, transcrição completa a partir da pasta, um
   iPhone de verdade.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.
+- Tarefas: com a Apple Intelligence e com uma reunião longa de verdade. A tela foi
+  testada no Chromium, com dados de exemplo.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
 - Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que

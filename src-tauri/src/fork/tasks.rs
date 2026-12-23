@@ -22,7 +22,7 @@ use super::due;
 use super::summaries::{self, Report};
 
 /// How much two wordings must share to be the same item, from 0 to 1.
-const SAME: f64 = 0.65;
+pub(super) const SAME: f64 = 0.65;
 /// Endings change ("envia", "enviar"), so words are compared by their start.
 const STEM: usize = 5;
 
@@ -35,7 +35,7 @@ pub struct MeetingItem {
     pub kind: String,
     pub text: String,
     pub owner: Option<String>,
-    /// `YYYY-MM-DD`, or the words said when they name no date.
+    /// `YYYY-MM-DD`.
     pub due: Option<String>,
     /// Unix seconds.
     pub done_at: Option<i64>,
@@ -147,33 +147,64 @@ impl Names {
         }
     }
 
-    /// Whom a sentence starts with: "Ana envia a arte".
-    fn at_start(&self, sentence: &str) -> Option<String> {
+    /// Whom a sentence starts with: "Ana envia a arte". `text` is what was
+    /// said, to tell the names that were only mentioned from other words.
+    fn at_start(&self, sentence: &str, entry_id: i64, text: &str) -> Option<String> {
         let said = due::words(sentence);
-        if let [word, n, ..] = said.as_slice() {
-            let voice = format!("{word} {n}");
+        let first: Vec<&str> = sentence
+            .split_whitespace()
+            .take(2)
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+            .collect();
+        if let [_, _] = first[..] {
+            let voice = first.join(" ");
             if voice_number(&voice).is_some() {
-                return Some(
-                    sentence
-                        .split_whitespace()
-                        .take(2)
-                        .collect::<Vec<_>>()
-                        .join(" "),
-                )
-                .map(|v| {
-                    v.trim_end_matches(|c: char| !c.is_alphanumeric())
-                        .to_string()
-                });
+                return Some(voice);
             }
         }
-        self.all
-            .iter()
-            .find(|n| {
-                let name = due::words(n);
-                !name.is_empty() && said.len() > name.len() && said.starts_with(&name)
+        let known = self.all.iter().find(|n| {
+            let name = due::words(n);
+            !name.is_empty() && said.len() > name.len() && said.starts_with(&name)
+        });
+        if known.is_some() {
+            return known.cloned();
+        }
+        // "Ana" when a voice here is "Ana Souza".
+        let first_name = |name: &str| {
+            let name = due::words(name);
+            self.by_entry.get(&entry_id).is_some_and(|here| {
+                here.iter()
+                    .any(|(_, n, _)| due::words(n).starts_with(&name))
             })
-            .cloned()
+        };
+        match first[..] {
+            [name, _] if !name.is_empty() && (first_name(name) || is_name_in(name, text)) => {
+                Some(name.to_string())
+            }
+            _ => None,
+        }
     }
+}
+
+/// Whether `word` is always written as a name in `text`: with a capital in
+/// the middle of a sentence, and never without one.
+fn is_name_in(word: &str, text: &str) -> bool {
+    let lower = word.to_lowercase();
+    if word.chars().count() < 3 || lower == word {
+        return false;
+    }
+    let mut named = false;
+    let mut inside = false;
+    for token in text.split_whitespace() {
+        let bare = token.trim_matches(|c: char| !c.is_alphanumeric());
+        if bare == lower {
+            return false;
+        }
+        named |= inside && bare == word;
+        // After a full stop, or a voice's name, any word has a capital.
+        inside = !token.ends_with(['.', '!', '?', ':', '…']);
+    }
+    named
 }
 
 fn found_in(
@@ -181,6 +212,7 @@ fn found_in(
     entry_id: i64,
     day: NaiveDate,
     written_at: i64,
+    text: &str,
     names: &Names,
 ) -> Vec<Found> {
     let mut found = Vec::new();
@@ -197,21 +229,12 @@ fn found_in(
             });
         }
     };
-    let in_parts = report.details.len() == report.tasks.len();
-    for (i, line) in report.tasks.iter().enumerate() {
-        let detail = report.details.get(i).filter(|_| in_parts);
-        let what = detail.map_or(line.as_str(), |d| d.what.as_str());
-        let owner = detail
-            .and_then(|d| d.owner.clone())
-            .or_else(|| names.at_start(what))
+    for task in &report.tasks {
+        let owner = names
+            .at_start(task, entry_id, text)
             .map(|o| names.known_as(&o, entry_id, written_at));
-        let due = match detail.and_then(|d| d.due.as_deref()) {
-            Some(said) => {
-                Some(due::resolve(said, day).map_or_else(|| said.to_string(), |d| d.to_string()))
-            }
-            None => due::find(what, day).map(|d| d.to_string()),
-        };
-        add("task", what, owner, due);
+        let due = due::find(task, day).map(|d| d.to_string());
+        add("task", task, owner, due);
     }
     for decision in &report.decisions {
         add("decision", decision, None, None);
@@ -220,7 +243,7 @@ fn found_in(
 }
 
 /// How much two sentences share, from 0 to 1.
-fn likeness(a: &str, b: &str) -> f64 {
+pub(super) fn likeness(a: &str, b: &str) -> f64 {
     let stems = |s: &str| -> HashSet<String> {
         due::words(s)
             .into_iter()
@@ -300,7 +323,7 @@ struct Conversation {
 fn conversations(conn: &Connection, names: &Names) -> Result<Vec<Conversation>> {
     let rows = conn
         .prepare(
-            "SELECT e.entry_id, e.timestamp, e.source_name, s.report, s.created_at
+            "SELECT e.entry_id, e.timestamp, e.source_name, s.report, s.created_at, e.text
              FROM dashboard_events e LEFT JOIN summaries s ON s.key = 'entry:' || e.entry_id
              WHERE e.deleted_at IS NULL AND (s.key IS NOT NULL
                 OR e.entry_id IN (SELECT entry_id FROM meeting_items))
@@ -313,26 +336,36 @@ fn conversations(conn: &Connection, names: &Names) -> Result<Vec<Conversation>> 
                 r.get::<_, Option<String>>(2)?,
                 r.get::<_, Option<String>>(3)?,
                 r.get::<_, Option<i64>>(4)?,
+                r.get::<_, Option<String>>(5)?.unwrap_or_default(),
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
-        .map(|(entry_id, timestamp, source_name, report, written_at)| {
-            let day = chrono::DateTime::from_timestamp(timestamp, 0)
-                .context("conversation without a date")?
-                .with_timezone(&Local)
-                .date_naive();
-            let report: Report = match report {
-                Some(json) => serde_json::from_str(&json)?,
-                None => Report::default(),
-            };
-            Ok(Conversation {
-                entry_id,
-                timestamp,
-                source_name,
-                found: found_in(&report, entry_id, day, written_at.unwrap_or(0), names),
-            })
-        })
+        .map(
+            |(entry_id, timestamp, source_name, report, written_at, text)| {
+                let day = chrono::DateTime::from_timestamp(timestamp, 0)
+                    .context("conversation without a date")?
+                    .with_timezone(&Local)
+                    .date_naive();
+                let report: Report = match report {
+                    Some(json) => serde_json::from_str(&json)?,
+                    None => Report::default(),
+                };
+                Ok(Conversation {
+                    entry_id,
+                    timestamp,
+                    source_name,
+                    found: found_in(
+                        &report,
+                        entry_id,
+                        day,
+                        written_at.unwrap_or(0),
+                        &text,
+                        names,
+                    ),
+                })
+            },
+        )
         .collect()
 }
 
@@ -510,10 +543,15 @@ mod tests {
     #[test]
     fn who_and_when_come_from_the_summary() {
         let (_dir, conn) = database();
+        conn.execute(
+            "UPDATE dashboard_events SET text = 'Falei com a Rita. Contrato novo, viu? O contrato é da Rita.'",
+            [],
+        )
+        .unwrap();
         summarize(
             &conn,
-            "TASK: Enviar a arte | ana | sexta\nTASK: Rever | Pessoa 2 | quando der\n\
-             TASK: Ana Souza liga para o Caio até dia 30\nDECISION: usar azul",
+            "TASK: Ana envia a arte até sexta\nTASK: Pessoa 2: rever quando der\n\
+             TASK: Rita paga até o dia 30\nTASK: Contrato precisa de revisão\nDECISION: usar azul",
         );
         let items = list(&conn).unwrap();
         let who_when: Vec<_> = items
@@ -523,9 +561,12 @@ mod tests {
         assert_eq!(
             who_when,
             [
+                // Only "Ana Souza" is an Ana in this conversation.
                 ("task", Some("Ana Souza"), Some("2026-12-25")),
-                ("task", Some("Pessoa 2"), Some("quando der")),
-                ("task", Some("Ana Souza"), Some("2026-12-30")),
+                ("task", Some("Pessoa 2"), None),
+                // Mentioned, but not one of the voices.
+                ("task", Some("Rita"), Some("2026-12-30")),
+                ("task", None, None),
                 ("decision", None, None),
             ]
         );
