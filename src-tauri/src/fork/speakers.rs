@@ -335,7 +335,7 @@ fn recording_of(app: &AppHandle, entry_id: i64) -> Result<std::path::PathBuf> {
     let (_, recordings) = history_paths(app)?;
     let path = recordings.join(&file_name);
     if !path.is_file() {
-        bail!("Minuta already deleted this recording, so its voices can't be separated. To keep recordings, set History > Recording retention to keep them.");
+        bail!("Vozerio already deleted this recording, so its voices can't be separated. To keep recordings, set History > Recording retention to keep them.");
     }
     Ok(path)
 }

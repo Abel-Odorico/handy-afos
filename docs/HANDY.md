@@ -1,9 +1,9 @@
-<!-- Fork: cópia do README do Handy, que o Minuta usa como base. -->
+<!-- Fork: cópia do README do Handy, que o Vozerio usa como base. -->
 
 > **Este é o README original do [Handy](https://github.com/cjpais/Handy)**, de
 > CJ Pais, guardado aqui porque quase tudo o que ele explica vale também para o
-> Minuta. Os links de download, o Discord, os patrocinadores e o contato são do
-> Handy, que não tem vínculo com o Minuta.
+> Vozerio. Os links de download, o Discord, os patrocinadores e o contato são do
+> Handy, que não tem vínculo com o Vozerio.
 
 # Handy
 

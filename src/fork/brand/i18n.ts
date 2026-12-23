@@ -11,7 +11,7 @@ const en = {
     title: "Based on Handy",
     description: "The open source project this app started from",
     details:
-      "Minuta is based on Handy, by CJ Pais, under the MIT license. It is an independent project, not affiliated with or endorsed by Handy or its author.",
+      "Vozerio is based on Handy, by CJ Pais, under the MIT license. It is an independent project, not affiliated with or endorsed by Handy or its author.",
     project: "See Handy",
     donate: "Support Handy",
   },
@@ -27,7 +27,7 @@ const pt: typeof en = {
     title: "Baseado no Handy",
     description: "O projeto de código aberto do qual este app partiu",
     details:
-      "O Minuta é baseado no Handy, de CJ Pais, sob a licença MIT. É um projeto independente, sem vínculo com o Handy nem apoio do autor.",
+      "O Vozerio é baseado no Handy, de CJ Pais, sob a licença MIT. É um projeto independente, sem vínculo com o Handy nem apoio do autor.",
     project: "Ver o Handy",
     donate: "Apoiar o Handy",
   },

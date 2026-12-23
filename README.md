@@ -1,18 +1,18 @@
-# Minuta
+# Vozerio
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/fork/marca/minuta-banner-dark.jpg">
-  <img alt="Minuta" src="docs/fork/marca/minuta-banner-light.jpg" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/fork/marca/vozerio-banner-dark.jpg">
+  <img alt="Vozerio" src="docs/fork/marca/vozerio-banner-light.jpg" width="100%">
 </picture>
 
-**Reuniões transcritas e organizadas no seu Mac.** O Minuta grava o que você dita
+**Reuniões transcritas e organizadas no seu Mac.** O Vozerio grava o que você dita
 e as suas reuniões, transcreve no próprio computador, separa quem falou e tira
 dali as tarefas e decisões.
 
 [Baixar a última versão](https://github.com/Abel-Odorico/handy-afos/releases/latest)
 · [Guia completo](FORK.md)
 
-> O Minuta é baseado no [Handy](https://github.com/cjpais/Handy), de CJ Pais, sob
+> O Vozerio é baseado no [Handy](https://github.com/cjpais/Handy), de CJ Pais, sob
 > a licença MIT. É um projeto independente, sem vínculo com o Handy nem apoio do
 > autor.
 
@@ -24,7 +24,7 @@ dali as tarefas e decisões.
 </picture>
 
 Segure ou toque no atalho, fale, e o texto aparece no app que você estiver usando.
-Numa chamada, o Minuta percebe que ela começou e só grava se você aceitar.
+Numa chamada, o Vozerio percebe que ela começou e só grava se você aceitar.
 
 ## Veja quem disse o quê
 
@@ -34,7 +34,7 @@ Numa chamada, o Minuta percebe que ela começou e só grava se você aceitar.
 </picture>
 
 As vozes são separadas e transcritas uma a uma. Dê nome a cada pessoa uma vez e,
-no Mac, o Minuta a reconhece nas próximas gravações.
+no Mac, o Vozerio a reconhece nas próximas gravações.
 
 ## Saia da reunião com as tarefas
 
@@ -51,7 +51,7 @@ conversa aquilo foi dito.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/fork/marca/04-macos-dock-dark.jpg">
-  <img alt="Minuta no Dock do macOS" src="docs/fork/marca/04-macos-dock-light.jpg" width="100%">
+  <img alt="Vozerio no Dock do macOS" src="docs/fork/marca/04-macos-dock-light.jpg" width="100%">
 </picture>
 
 A transcrição e a separação de vozes rodam no seu Mac, sem enviar o áudio. Os

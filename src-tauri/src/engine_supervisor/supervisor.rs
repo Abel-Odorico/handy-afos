@@ -1435,7 +1435,7 @@ pub(crate) fn worker_exe() -> io::Result<PathBuf> {
         if file_id(path).ok().as_ref() != Some(launched) {
             return Err(io::Error::other(
                 // Fork: this app's own name
-                "Minuta was updated or moved while it was running; restart Minuta",
+                "Vozerio was updated or moved while it was running; restart Vozerio",
             ));
         }
     }

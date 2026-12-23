@@ -2,7 +2,7 @@
 // language, and so do the fork's; they are renamed as they load, so upstream's
 // files stay untouched and the next merge brings no conflicts.
 
-export const APP_NAME = "Minuta";
+export const APP_NAME = "Vozerio";
 
 // Folders on disk keep the old name (see FORK.md), and so must the texts that
 // name them.

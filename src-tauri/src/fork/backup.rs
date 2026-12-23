@@ -274,7 +274,7 @@ fn write_backup(
 fn import_into(backup: &Path, dest: &Path) -> Result<PathBuf> {
     let manifest: Manifest = serde_json::from_str(
         &fs::read_to_string(backup.join(MANIFEST))
-            .map_err(|_| anyhow!("This folder is not a Minuta data export (no {MANIFEST})"))?,
+            .map_err(|_| anyhow!("This folder is not a Vozerio data export (no {MANIFEST})"))?,
     )?;
     let incoming: Vec<&String> = manifest
         .entries

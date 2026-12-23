@@ -1,6 +1,6 @@
-# Minuta: guia do app
+# Vozerio: guia do app
 
-O Minuta é um fork pessoal do [Handy](https://github.com/cjpais/Handy) com identidade e
+O Vozerio é um fork pessoal do [Handy](https://github.com/cjpais/Handy) com identidade e
 recursos próprios. O que mudou no nome e no visual está em
 [Identidade](#identidade).
 Tudo o que é do fork mora em pastas próprias, para que puxar as atualizações
@@ -46,7 +46,7 @@ texto fica pronto logo depois de parar, mesmo numa reunião longa. Veja
 [Texto ao vivo](#texto-ao-vivo).
 
 **Prompts por finalidade**, em Pós-Processamento: ditado limpo, e-mail,
-WhatsApp, ata, tarefas e tradução, com troca pelo ícone do Minuta e um campo para
+WhatsApp, ata, tarefas e tradução, com troca pelo ícone do Vozerio e um campo para
 testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
 
 Em cima disso, nas abas Painel e Transcrições:
@@ -124,7 +124,7 @@ handy-afos/
             ├── tasks.rs            lista única de tarefas e decisões
             ├── due.rs              "sexta", "dia 15": de palavras para data
             ├── overlay_drag.rs     posição da barra de gravação
-            ├── prompts.rs          prompts no ícone do Minuta e campo de teste
+            ├── prompts.rs          prompts no ícone do Vozerio e campo de teste
             ├── files.rs            salvar exportação, achar a gravação
             ├── sync/               sincronia: o que muda (items.rs), pasta (folder.rs)
             └── backup.rs           exportar/importar dados e backup diário
@@ -144,7 +144,7 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/engine_supervisor/`, `src-tauri/src/catalog/mod.rs` e
   `src-tauri/src/managers/` (`model.rs`, `transcription.rs`,
   `transcription/job.rs`): deixam o fork usar o catálogo, o download e o motor de
-  transcrição do Minuta.
+  transcrição do Vozerio.
 - `src-tauri/src/overlay.rs`: duas chamadas a `fork::overlay_drag::adjust`, que
   trocam a posição calculada pela que você escolheu.
 - `src-tauri/src/shortcut/mod.rs`: escolher Topo ou Base esquece essa posição.
@@ -165,7 +165,7 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
   (só no macOS). `Cargo.lock` muda junto.
   As dependências das chamadas ficam no mesmo bloco. Outro bloco tem
-  `rust-stemmers`, das perguntas, que o Minuta já usava por outra biblioteca.
+  `rust-stemmers`, das perguntas, que o Vozerio já usava por outra biblioteca.
 - `src-tauri/Info.plist`: o texto do pedido de permissão para gravar o som do Mac.
 - `vite.config.ts`: as páginas do aviso de chamada e do texto ao vivo. As
   permissões ficam em `src-tauri/capabilities/fork.json` e `fork-live.json`
@@ -182,12 +182,12 @@ Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
 do app e nunca vão para o git. O texto de uma conversa só sai do computador se
 você ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
 escolher), se escolher um serviço externo para os resumos e as perguntas e autorizar o envio, ou se usar
-o pós-processamento do Minuta com um serviço externo.
+o pós-processamento do Vozerio com um serviço externo.
 
 ## Identidade
 
 O código do Handy é MIT, mas o nome, o logotipo e o ícone dele não são livres, e
-forks precisam usar os próprios. Por isso o app se chama **Minuta** em tudo o que
+forks precisam usar os próprios. Por isso o app se chama **Vozerio** em tudo o que
 aparece.
 
 | Papel                         | Cor                                                           |
@@ -222,7 +222,7 @@ procuram por isso:
 
 **Quem já tem o app no Mac:** a atualização troca o conteúdo no mesmo lugar, então o
 arquivo em Aplicativos segue se chamando `Handy.app` até ser renomeado à mão ou
-reinstalado pelo `.dmg`. No Windows, o instalador novo cria uma pasta `Minuta` ao
+reinstalado pelo `.dmg`. No Windows, o instalador novo cria uma pasta `Vozerio` ao
 lado da antiga; desinstale o Handy depois, sem marcar a opção de
 apagar os dados, que são os mesmos.
 
@@ -231,12 +231,12 @@ apagar os dados, que são os mesmos.
 preenchendo o espaço. Os estados: barras e linhas (parado), disco com barras
 (gravando) e disco com linhas (transcrevendo). As mesmas formas estão em
 `src/fork/brand/Mark.tsx`. Imagens do README em `docs/fork/marca/`; a de
-compartilhamento (`minuta-open-graph-light.jpg`) se envia em Settings > Social
+compartilhamento (`vozerio-open-graph-light.jpg`) se envia em Settings > Social
 preview.
 
 ## Como o Painel conta
 
-O histórico do Minuta guarda só os últimos ditados (5 por padrão). Por isso o
+O histórico do Vozerio guarda só os últimos ditados (5 por padrão). Por isso o
 fork mantém um registro próprio em `dashboard.db`, ao lado do `history.db`,
 alimentado pelos eventos do histórico: uma linha por transcrição com o texto
 completo, palavras, caracteres, duração do áudio, idioma e o nome do arquivo.
@@ -249,11 +249,11 @@ falando.
 ## Separação de vozes (Participantes)
 
 - Quem fala quando: o modelo Nemotron 3 Diarization, da NVIDIA (até 8 vozes),
-  no mesmo motor do Minuta (transcribe.cpp). Usa a placa gráfica quando dá e, se
+  no mesmo motor do Vozerio (transcribe.cpp). Usa a placa gráfica quando dá e, se
   ela falhar, recomeça no processador. Roda num processo separado
-  (`voice_worker.rs`), offline. O Minuta baixa o modelo (~109 MB) na primeira vez.
+  (`voice_worker.rs`), offline. O Vozerio baixa o modelo (~109 MB) na primeira vez.
 - Fluxo: separa as vozes, transcreve a gravação **uma vez só**, em pedaços de uns
-  30 s, com o modelo escolhido no Minuta, e dá cada pedaço de texto a quem falava
+  30 s, com o modelo escolhido no Vozerio, e dá cada pedaço de texto a quem falava
   naquele momento. Modelos que não informam tempos continuam fala por fala, o que
   demora mais. Se você começar a ditar, a separação pausa.
 - O Whisper informa o tempo por frase, não por palavra. Quando duas pessoas falam
@@ -270,12 +270,12 @@ falando.
   gravação de teste a mesma pessoa deu 0,91+ e pessoas diferentes até 0,24)
   já aparece com o nome e a etiqueta "reconhecido pela voz"; **Confirmar**
   reforça a memória. Em Participantes > Pessoas dá para esquecer uma voz.
-- Só funciona em gravações que o Minuta ainda guarda: em Histórico, ajuste a
+- Só funciona em gravações que o Vozerio ainda guarda: em Histórico, ajuste a
   retenção de gravações para mantê-las.
 - **A memória de vozes é só no Mac.** Ela usa o
   [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) com o modelo WeSpeaker
   ResNet34 (~27 MB, no app de Mac), e no Windows as bibliotecas prontas dele usam
-  outro tipo de runtime do C++ que o do Minuta. Separar vozes funciona nos dois.
+  outro tipo de runtime do C++ que o do Vozerio. Separar vozes funciona nos dois.
 - Para rodar em desenvolvimento no Mac: `scripts/fork-fetch-diarization-models.sh`
   uma vez, depois `bun run tauri dev`.
 
@@ -297,13 +297,13 @@ falando.
   sozinho.
 - **Conferir:** em Participantes > Chamadas, **Ver um exemplo** mostra o aviso, e
   **Últimas chamadas percebidas** diz o que houve com cada uma: sem resposta,
-  recusada, ou feita num app que o Minuta não conhece. O log (`handy.log`) tem as
+  recusada, ou feita num app que o Vozerio não conhece. O log (`handy.log`) tem as
   linhas `Using audio` e `Call:`, com o que o macOS informou.
 - **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
-  Participantes). Grava o microfone escolhido no Minuta e tudo o que o Mac toca,
+  Participantes). Grava o microfone escolhido no Vozerio e tudo o que o Mac toca,
   inclusive música e notificações. O aviso fica na tela enquanto grava.
 - **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
-  mudo. O Minuta lê, pela permissão de Acessibilidade, o nome do botão de
+  mudo. O Vozerio lê, pela permissão de Acessibilidade, o nome do botão de
   microfone do app (nunca aperta nada), 4 vezes por segundo, e só grava os
   trechos em que duas leituras seguidas disseram "aberto". Na dúvida, grava
   silêncio no lugar da sua voz; a dos outros continua. Os nomes reconhecidos, em
@@ -318,7 +318,7 @@ falando.
   microfone. Se o app solta o microfone porque você está no mudo, a gravação
   segue enquanto a janela da chamada estiver à vista e com som; em outra aba,
   por até 5 minutos. A gravação entra no Histórico como arquivo, fica até você apagar
-  (~115 MB por hora) e é separada por voz. Se o Minuta fechar no meio, o que foi
+  (~115 MB por hora) e é separada por voz. Se o Vozerio fechar no meio, o que foi
   gravado é recuperado na próxima vez que abrir.
 - **Requisitos:** macOS 14.2 ou mais novo. Na primeira gravação o macOS pede a
   permissão de gravar o áudio do sistema; sem ela, só o seu microfone é gravado,
@@ -334,7 +334,7 @@ falando.
 Fica em **Painel > Backup e sincronia**. São duas chaves, desligadas de fábrica
 e separadas em cada computador.
 
-**Backup diário.** Uma vez por dia o Minuta salva uma pasta `Handy-backup-<data>`
+**Backup diário.** Uma vez por dia o Vozerio salva uma pasta `Handy-backup-<data>`
 com transcrições, pessoas, etiquetas, resumos, tarefas e configurações. Guarda os 7
 últimos e mais um por semana das 4 semanas anteriores. Cada cópia é conferida
 antes de valer. Ficam de fora as gravações, que são grandes, e as chaves de API.
@@ -353,14 +353,14 @@ trocado nem removido.
   para um computador do trabalho cujas conversas não podem sair dele.
 - **Gravações:** a chave **Incluir as gravações** copia o áudio de arquivos e
   chamadas. Vem desligada porque uma hora de chamada ocupa uns 115 MB. O áudio dos
-  ditados não vai, porque o Minuta apaga os antigos.
+  ditados não vai, porque o Vozerio apaga os antigos.
 - **Apagar:** apagar uma conversa (botão **Apagar** na transcrição, ou no
   Histórico) apaga nos outros também. O texto sai dos arquivos de sincronia de cada
-  computador cerca de um dia depois, com o Minuta aberto, e dos backups quando eles
+  computador cerca de um dia depois, com o Vozerio aberto, e dos backups quando eles
   vencem.
 - **Conversas recebidas** aparecem no Painel, em Transcrições e em Participantes,
   mas não no Histórico, que é só deste computador.
-- Os computadores não precisam estar ligados ao mesmo tempo. O Minuta confere a
+- Os computadores não precisam estar ligados ao mesmo tempo. O Vozerio confere a
   pasta a cada 10 segundos.
 - **Importar dados desliga a sincronia.** Senão, uma conversa que você quis
   recuperar seria apagada de novo.
@@ -380,7 +380,7 @@ Tela: [backup e sincronia](docs/fork/sincronia.png).
 
 Fica em **Painel > iPhone**. São duas chaves, desligadas de fábrica:
 
-- **Transcrever gravações do iPhone**: o Minuta olha uma pasta do iCloud Drive a
+- **Transcrever gravações do iPhone**: o Vozerio olha uma pasta do iCloud Drive a
   cada 15 segundos (sugestão: `Handy/Gravações`), transcreve cada áudio novo e
   separa as vozes, um por vez. Nunca move nem apaga o original.
 - **Salvar transcrições para o iPhone**: cada arquivo transcrito ou gravação com
@@ -393,10 +393,10 @@ Handy > Gravações.
 
 Regras que vale saber:
 
-- O Mac precisa estar ligado, com o Minuta aberto e um modelo escolhido.
+- O Mac precisa estar ligado, com o Vozerio aberto e um modelo escolhido.
 - Arquivo editado no iPhone não é sobrescrito; arquivo apagado lá não volta;
-  apagar a transcrição no Histórico do Minuta apaga a cópia (se não foi editada).
-- Áudio que o Minuta não lê é convertido pelo `afconvert` do próprio macOS.
+  apagar a transcrição no Histórico do Vozerio apaga a cópia (se não foi editada).
+- Áudio que o Vozerio não lê é convertido pelo `afconvert` do próprio macOS.
 - As pastas ficam em `iphone.json`, fora da exportação de dados: ligue em um
   Mac só, senão os dois transcrevem o mesmo áudio.
 
@@ -430,12 +430,12 @@ gravação. O botão fica cinza até o microfone começar a captar.
   inteira. Se o computador não acompanhar, a janela mostra o atraso, e o resto
   termina depois de parar.
 - **Não perde a reunião:** depois de 30 segundos, o áudio de um ditado também é
-  gravado no disco, a cada 5 segundos. Se o Minuta fechar no meio, a gravação
+  gravado no disco, a cada 5 segundos. Se o Vozerio fechar no meio, a gravação
   aparece no Histórico como **Gravação recuperada** quando ele abrir de novo.
 - **Cancelar** (Esc ou o X) uma gravação com 2 minutos ou mais de fala não a
   apaga: ela vai para o Histórico, sem colar o texto. As curtas são descartadas,
   como antes.
-- **Atalho ou aviso de chamada:** pelo atalho, o Minuta grava só o microfone. Com
+- **Atalho ou aviso de chamada:** pelo atalho, o Vozerio grava só o microfone. Com
   fone de ouvido, a voz dos outros não entra. Pelo aviso de chamada, ele grava
   também o som do Mac.
 - **Desligar:** Avançado > **Transcrever Durante a Gravação**. Ligado, gasta mais
@@ -447,7 +447,7 @@ gravação. O botão fica cinza até o microfone começar a captar.
 
 Em **Avançado > Animação da Gravação** há seis opções: Barras (a original),
 Onda, Espectro, Esfera, Pontos e Brilho. Cada uma tem um movimento para quando o
-Minuta escuta, que segue o volume da voz, e outro para quando processa. A escolha
+Vozerio escuta, que segue o volume da voz, e outro para quando processa. A escolha
 vale a partir da próxima gravação e fica só neste computador. Para criar outra,
 acrescente o nome em `ANIMATIONS` (`src/fork/overlay/look.ts`), os dois desenhos
 em `animations.tsx` e o texto em `src/fork/i18n.ts`.
@@ -466,7 +466,7 @@ transcrição.
 
 ## Prompts do pós-processamento
 
-Em **Pós-Processamento**, abaixo do editor de prompts do Minuta:
+Em **Pós-Processamento**, abaixo do editor de prompts do Vozerio:
 
 - **Prompts prontos**, um por finalidade, para ditados em português. **Usar**
   acrescenta o prompt à sua lista e o seleciona; os seus não mudam. Depois ele é
@@ -474,14 +474,14 @@ Em **Pós-Processamento**, abaixo do editor de prompts do Minuta:
   `src/fork/prompts/templates/`.
 - **Testar o prompt** roda o prompt selecionado num texto, sem colar nada. Usa o
   mesmo provedor do ditado: com um serviço externo, o texto vai para ele.
-- **Troca rápida**: ícone do Minuta > **Prompt**, sem abrir as configurações.
+- **Troca rápida**: ícone do Vozerio > **Prompt**, sem abrir as configurações.
   Aparece com o pós-processamento ligado e pelo menos dois prompts.
 
 Telas: [prompts](docs/fork/prompts.png), [as duas etapas](docs/fork/etapas.png).
 
 **Transcrever ou pós-processar.** O topo da tela explica as duas etapas e mostra
 o atalho de cada uma. Na barra de gravação, a segunda etapa aparece como
-"Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Minuta
+"Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Vozerio
 não passam pelo pós-processamento.
 
 **Textos longos** (`src-tauri/src/fork/long_text.rs`):
@@ -550,7 +550,7 @@ Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
 | Custom com um servidor local (Ollama…)    | Fica no computador                          | Nenhum                |
 | OpenAI, Anthropic, Groq, OpenRouter…      | Sai para o serviço escolhido, com sua chave | O que o serviço cobra |
 
-- A chave e o modelo são os mesmos do pós-processamento do Minuta, mas a escolha
+- A chave e o modelo são os mesmos do pós-processamento do Vozerio, mas a escolha
   do provedor é separada: ligar um não liga o outro.
 - **Autorização.** Um serviço externo só recebe texto depois que você marca a
   autorização para aquele endereço. A checagem fica em `ai.rs`, junto do envio:
@@ -580,7 +580,7 @@ Sem resumo, uma conversa não tem tarefas na lista.
   ou mais e oferece resumir todas, uma por vez, mostrando antes quantos tokens
   lê e para onde o texto vai. Valem o provedor e a autorização dos resumos.
 - **Responsável e prazo** saem da frase da tarefa ("Ana envia a arte até sexta").
-  Quem calcula a data é o Minuta, a partir do dia da conversa: "sexta" é a próxima
+  Quem calcula a data é o Vozerio, a partir do dia da conversa: "sexta" é a próxima
   sexta; "semana que vem" é a sexta dela; "fim do mês" é o último dia. O que não
   vira data ("quando der") fica sem prazo.
 - **Modelos neste computador** leem a conversa uma segunda vez, só atrás de
@@ -606,7 +606,7 @@ Tela: [tarefas](docs/fork/tarefas.png).
 Na aba **Perguntar**, escreva (ou dite) uma pergunta. A resposta traz números, e
 cada número abre a conversa no momento em que aquilo foi dito.
 
-- **Como funciona:** o Minuta procura os trechos neste computador, por palavras, e
+- **Como funciona:** o Vozerio procura os trechos neste computador, por palavras, e
   só esses trechos vão para o modelo. Encontra outras formas da palavra
   ("combinamos", "combinado") e dá valor ao título, às pessoas e às etiquetas da
   conversa. Se faltar uma palavra da pergunta, pede ao modelo sinônimos e procura
@@ -620,7 +620,7 @@ cada número abre a conversa no momento em que aquilo foi dito.
 - **Limites:** a resposta lê trechos, não conversas inteiras. Para saber tudo o que
   houve numa reunião longa, use o Resumo dela. Os resumos em dia entram na busca.
   Cada pergunta é independente: "e o prazo?" não lembra a anterior.
-- Perguntas e respostas não são gravadas: somem ao fechar o Minuta.
+- Perguntas e respostas não são gravadas: somem ao fechar o Vozerio.
 
 Tela: [perguntar](docs/fork/perguntar.png).
 
@@ -656,7 +656,7 @@ publica os arquivos na página **Releases**.
   "atualiza" para o Handy oficial e perde o Painel) e tira a assinatura do
   Windows, que usa credenciais do autor original.
 - O app de Mac não é notarizado pela Apple: na primeira vez, clique com o botão
-  direito no Minuta > Abrir, ou libere em Ajustes do Sistema > Privacidade e
+  direito no Vozerio > Abrir, ou libere em Ajustes do Sistema > Privacidade e
   Segurança.
 - Se faltar uma parte (por exemplo, o GitHub cancelar os jobs de Mac por falta
   de máquinas), a Release fica como rascunho. Veja
@@ -665,10 +665,10 @@ publica os arquivos na página **Releases**.
 
 ## Atualização automática
 
-Quando sai uma versão nova em Releases, o Minuta mostra um aviso com o que
+Quando sai uma versão nova em Releases, o Vozerio mostra um aviso com o que
 mudou e os botões **Atualizar e reiniciar** e **Depois**. Aceitando, ele
 baixa, instala e abre de novo sozinho (`src/fork/update/UpdatePrompt.tsx`).
-Ele confere ao abrir e a cada 4 horas, e respeita a opção do Minuta de procurar
+Ele confere ao abrir e a cada 4 horas, e respeita a opção do Vozerio de procurar
 atualizações.
 
 O aviso lista os commits desde a versão anterior (a partir da 0.10.3009).
@@ -703,19 +703,19 @@ O workflow "Main Branch Build" do upstream falha neste repositório porque
 depende dos certificados do autor original; pode ser desativado em
 Actions > Main Branch Build > Disable workflow.
 
-## Levar o Minuta para outro computador
+## Levar o Vozerio para outro computador
 
 Para usar os dois ao mesmo tempo, prefira a [sincronia](#backup-e-sincronia).
 Para mudar de computador de uma vez, com gravações e configurações:
 
-1. Instale o Minuta deste fork no outro computador (página **Releases**).
+1. Instale o Vozerio deste fork no outro computador (página **Releases**).
 2. No computador atual: **Painel > Seus dados > Exportar dados…**. Isso cria
    uma pasta `Handy-dados-<data>` com histórico, gravações, registro do Painel e
-   configurações (os modelos ficam de fora; o Minuta baixa de novo).
+   configurações (os modelos ficam de fora; o Vozerio baixa de novo).
 3. Leve a pasta (AirDrop, pendrive, iCloud Drive) e, no outro computador, use
-   **Painel > Seus dados > Importar dados…**. O Minuta troca os dados e reinicia;
+   **Painel > Seus dados > Importar dados…**. O Vozerio troca os dados e reinicia;
    o que havia antes fica em `backups-before-import/` dentro da pasta de dados
    do app (no Mac, `~/Library/Application Support/com.pais.handy`).
 
 As permissões do macOS (Microfone e Acessibilidade) são por computador: o
-Minuta pede de novo na primeira vez.
+Vozerio pede de novo na primeira vez.
