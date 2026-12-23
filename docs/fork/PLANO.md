@@ -28,6 +28,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Resumo da semana no Painel                                                                    | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Backup diário e sincronia entre computadores, por uma pasta                                   | Pronto no código; falta testar com iCloud em dois Macs |
 | Tarefas e decisões de todas as conversas numa lista, com responsável e prazo                  | Pronto; falta testar com a Apple Intelligence num Mac  |
+| Perguntar às conversas, com a resposta apontando a conversa e o momento                       | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Etiquetas por cliente ou projeto                                                              | Pronto                                                 |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                        | Pronto                                                 |
 | Separação de vozes no Windows                                                                 | Pronto no código; falta testar num Windows             |
@@ -65,6 +66,9 @@ está no [FORK.md](../../FORK.md).
 - **Lista de tarefas lida dos resumos a cada vez**: só o que você muda é gravado
   (`meeting_items`). Copiar as tarefas para uma tabela as duplicaria entre
   computadores e a cada novo resumo.
+- **Perguntas com busca por palavras, sem banco de vetores**: não baixa outro
+  modelo, não precisa indexar nada e funciona mesmo sem modelo de linguagem. Os
+  sinônimos, que ela não enxerga, vêm do modelo quando falta uma palavra.
 - **Formato em linhas (`SUMMARY:`, `TASK:`…) em vez de JSON**: modelos pequenos
   erram menos, e serve para todos os provedores.
   O que aprendemos no caminho e o que falta conferir num Mac: [APRENDIZADOS.md](APRENDIZADOS.md).

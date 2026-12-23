@@ -3,6 +3,7 @@
 //! that register what lives here (see `FORK.md` at the repository root).
 
 pub mod ai;
+pub mod ask;
 pub mod backup;
 pub mod calls;
 pub mod dashboard;
@@ -16,6 +17,7 @@ pub mod long_text;
 pub mod overlay_drag;
 pub mod overlay_stop;
 pub mod prompts;
+pub mod recall;
 pub mod speakers;
 pub mod summaries;
 pub mod sync;

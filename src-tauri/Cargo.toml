@@ -231,3 +231,8 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "AudioHardware", "objc2", "objc2-foundation", "objc2-core-audio-types"] }
 objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
 rtrb = "0.4"
+
+# Fork: word stems for questions about past conversations (src/fork/recall.rs).
+# Handy's `natural` already pulls in this version.
+[target.'cfg(all())'.dependencies]
+rust-stemmers = "1.2"

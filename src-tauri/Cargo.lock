@@ -2633,6 +2633,7 @@ dependencies = [
  "rubato",
  "rusqlite",
  "rusqlite_migration",
+ "rust-stemmers",
  "rustfft",
  "serde",
  "serde_json",

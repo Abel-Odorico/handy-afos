@@ -390,6 +390,27 @@ fn entry_source(conn: &Connection, entry_id: i64) -> Result<Option<String>> {
     }))
 }
 
+/// A conversation's summary as plain lines, unless the conversation has
+/// changed since it was written.
+pub(super) fn current_report(conn: &Connection, entry_id: i64) -> Result<Option<String>> {
+    let key = entry_key(entry_id);
+    if load(conn, &key, None)?.is_none() {
+        return Ok(None);
+    }
+    let now = entry_source(conn, entry_id)?.map(|s| hash(&s));
+    Ok(load(conn, &key, now.as_deref())?
+        .filter(|s| !s.outdated)
+        .map(|s| {
+            let r = s.report;
+            let mut lines = vec![r.summary, r.topics.join(", ")];
+            lines.extend(r.decisions);
+            lines.extend(r.tasks);
+            lines.retain(|l| !l.trim().is_empty());
+            lines.join("\n")
+        })
+        .filter(|text| !text.is_empty()))
+}
+
 struct Week {
     /// What the model reads: each conversation's summary, or its start.
     source: String,
@@ -539,7 +560,7 @@ impl Drop for InProgress {
     }
 }
 
-fn language_of(settings: &crate::settings::AppSettings) -> &str {
+pub(super) fn language_of(settings: &crate::settings::AppSettings) -> &str {
     match settings.app_language.as_str() {
         "pt" => "pt-BR",
         other => other,
@@ -782,7 +803,7 @@ pub async fn fork_summarize_week(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::fork::ai::tests::{choose_custom, settings_for};
     use std::sync::Arc;
@@ -857,7 +878,7 @@ mod tests {
         assert!(split(" \n ", 20).is_empty());
     }
 
-    fn add(conn: &Connection, id: i64, timestamp: i64, text: &str) {
+    pub fn add(conn: &Connection, id: i64, timestamp: i64, text: &str) {
         conn.execute(
             "INSERT INTO dashboard_events (entry_id, timestamp, kind, words, chars, text)
              VALUES (?1, ?2, 'dictation', ?3, 0, ?4)",
@@ -868,7 +889,7 @@ mod tests {
 
     /// A model server that gives every request the same answer and keeps
     /// what it was asked.
-    async fn model(answer: &str) -> (String, Arc<Mutex<Vec<String>>>) {
+    pub async fn model(answer: &str) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/v1", listener.local_addr().unwrap());
         let body = serde_json::json!({

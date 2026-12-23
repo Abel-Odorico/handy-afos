@@ -1483,6 +1483,31 @@ async forkSaveTask(entryId: number, key: string, edit: ItemEdit) : Promise<Resul
 }
 },
 /**
+ * The passages a question is about. Reads only this computer, with or
+ * without a model.
+ */
+async forkAskFind(question: string) : Promise<Result<AskFound, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ask_find", { question }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Answer a question from past conversations. Fails with a code from
+ * `AiStatus::problem`, `no_question`, `timeout` or `empty_answer`, or with
+ * the provider's own message.
+ */
+async forkAsk(question: string) : Promise<Result<AskAnswer, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ask", { question }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Delete a transcription and everything said in it, also one that Handy's
  * history no longer has. Its numbers stay.
  */
@@ -1769,6 +1794,74 @@ language_detection_window_secs?: number;
  * `overlay_position` (position `none` → style `None`).
  */
 overlay_style?: OverlayStyle }
+export type AskAnswer = { 
+/**
+ * The answer, with `[1]` after what came from passage 1. `None` when the
+ * passages don't have it.
+ */
+text: string | null; 
+/**
+ * The lines the answer relies on, as they were said.
+ */
+quotes: AskQuote[]; 
+/**
+ * What was read for it, or would have been.
+ */
+found: AskFound; 
+/**
+ * Provider and model that wrote it; `None` when nothing was asked.
+ */
+author: string | null; 
+/**
+ * The service the question and passages went to; `None` if they stayed
+ * here.
+ */
+sent_to: string | null }
+/**
+ * What a question found, before any model reads it.
+ */
+export type AskFound = { passages: AskPassage[]; 
+/**
+ * First and last day looked at, `YYYY-MM-DD`, when the question named them.
+ */
+days: [string, string] | null; 
+/**
+ * Only the last meeting was looked at.
+ */
+last: boolean; 
+/**
+ * Words of the question that nobody said in these passages: the answer
+ * may be about something else.
+ */
+missing: string[] }
+/**
+ * Part of a conversation that may answer the question.
+ */
+export type AskPassage = { 
+/**
+ * Its number in the answer, from 1.
+ */
+number: number; entry_id: number; 
+/**
+ * When the conversation was, in Unix seconds.
+ */
+timestamp: number; 
+/**
+ * The file it was transcribed from; `None` for a dictation.
+ */
+source_name: string | null; 
+/**
+ * Where it is in the conversation; `None` for the conversation's summary.
+ */
+start_ms: number | null; text: string }
+/**
+ * A line of a passage.
+ */
+export type AskQuote = { 
+/**
+ * The passage it is in.
+ */
+number: number; text: string }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 

@@ -132,6 +132,23 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   outras, e juntar os dois cobre mais que qualquer um sozinho. Mesmo assim
   algumas escapam: confira as reuniões importantes.
 
+## Perguntas às conversas
+
+- Testado com o Qwen2.5 3B, do tamanho do modelo da Apple, em 18 perguntas sobre
+  conversas inventadas com muita conversa fiada no meio. Pedir só a resposta
+  falhou: ele dizia que não achou, com a resposta na frente. Funcionou repetir a
+  pergunta depois dos trechos e pedir primeiro as frases copiadas (`QUOTE:`) e só
+  depois a resposta (`ANSWER:`).
+- Ele troca os números dos trechos. Por isso o Handy confere: a frase copiada
+  precisa existir, e um número vai para o trecho que tem as palavras da resposta.
+- Resta um erro que o Handy não evita: perguntado sobre algo que ninguém disse (o
+  preço do treinamento), ele pode responder com algo parecido (o do contrato). A
+  tela avisa qual palavra da pergunta não aparece nos trechos.
+- A busca é por palavras: "orçamento para publicidade" não acha "verba para
+  anúncios" se o modelo não sugerir essas palavras.
+- Uma pergunta ditada no Handy vira uma transcrição igual à pergunta. A busca a
+  ignora, senão ela seria o melhor resultado.
+
 ## Compilar e testar no Linux
 
 - Pacotes apt: `libgtk-3-dev libwebkit2gtk-4.1-dev
@@ -184,6 +201,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   iPhone de verdade.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.
 - Tarefas: com a Apple Intelligence e com uma reunião longa de verdade. A tela foi
+  testada no Chromium, com dados de exemplo.
+- Perguntas: com a Apple Intelligence e com conversas de verdade. A tela foi
   testada no Chromium, com dados de exemplo.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
