@@ -12,7 +12,7 @@ import {
 import { openParticipants } from "../shared/navigation";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { SeparationProgress } from "../participants/SeparationProgress";
-import { useSeparations } from "../participants/separations";
+import { LOST_TEXT, useSeparations } from "../participants/separations";
 
 const VOICE_CHOICES = [0, 2, 3, 4, 5, 6, 7, 8]; // 0 = as many as there are
 /** Other conversations listed for each person. */
@@ -137,7 +137,11 @@ export const PeoplePanel: React.FC<PeoplePanelProps> = ({
           {t("fork.transcriptions.people.noRecording")}
         </p>
       )}
-      {error && <p className="text-sm text-error break-words">{error}</p>}
+      {error && (
+        <p className="text-sm text-error break-words">
+          {error === LOST_TEXT ? t("fork.participants.lostText") : error}
+        </p>
+      )}
     </div>
   );
 

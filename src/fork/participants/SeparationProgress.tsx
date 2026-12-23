@@ -15,16 +15,18 @@ export const SeparationProgress: React.FC<{
   onCancel: () => void;
 }> = ({ title, progress, waiting, cancelling, onCancel }) => {
   const { t } = useTranslation();
-  const { stage, percent, seconds_left: left } = progress;
+  const { stage, percent, seconds_left: left, waiting: paused } = progress;
   const at = STEPS.findIndex((s) => s === stage);
 
   const status = [
     t(`fork.participants.stage.${stage}`, { percent }),
-    left === null
-      ? null
-      : left < 60
-        ? t("fork.participants.underAMinute")
-        : t("fork.participants.minutesLeft", { count: Math.ceil(left / 60) }),
+    paused
+      ? t("fork.participants.pausedByDictation")
+      : left === null
+        ? null
+        : left < 60
+          ? t("fork.participants.underAMinute")
+          : t("fork.participants.minutesLeft", { count: Math.ceil(left / 60) }),
   ]
     .filter(Boolean)
     .join(" · ");

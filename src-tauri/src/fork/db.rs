@@ -27,6 +27,16 @@ const ADDED_COLUMNS: &[(&str, &str, &str)] = &[
     ("speaker_names", "recognized", "INTEGER NOT NULL DEFAULT 0"),
 ];
 
+/// Entries whose separated lines hold far less text than their transcription:
+/// the separation went wrong, so they count as not separated and show their own
+/// text. The same rule as `speakers::loses_text`.
+pub const LOST_SEPARATIONS: &str = "SELECT r.entry_id FROM speaker_runs r
+    JOIN dashboard_events e ON e.entry_id = r.entry_id
+    WHERE length(e.text) >= 40 AND length(e.text) >
+        (CASE WHEN e.post_processed THEN 4 ELSE 2 END) *
+        (SELECT COALESCE(SUM(length(s.text)), 0) FROM speaker_segments s
+         WHERE s.entry_id = r.entry_id)";
+
 pub fn open(path: &Path) -> Result<Connection> {
     let conn = Connection::open(path)?;
     conn.execute_batch(
