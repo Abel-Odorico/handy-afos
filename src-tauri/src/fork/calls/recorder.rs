@@ -199,11 +199,13 @@ pub struct Recorded {
 
 /// Records into `path` until `stop`. An error means nothing was recorded.
 /// The microphone is written only where `verdicts` allow it (see `voice.rs`).
+/// `on_audio` gets the same audio as the file, to transcribe it meanwhile.
 pub fn record(
     path: &Path,
     mic_name: Option<&str>,
     stop: &AtomicBool,
     verdicts: &mpsc::Receiver<Verdict>,
+    on_audio: &mut dyn FnMut(&[f32]),
 ) -> Result<Recorded> {
     let mut mic = Some(Mic::open(mic_name)?);
     let mut system = SystemSource::default();
@@ -240,8 +242,10 @@ pub fn record(
         mixer.push_mic(&gate.drain(Instant::now()));
         let samples = system.read(mixer.system_heard());
         mixer.push_system(&samples);
-        let written = mixer
-            .take_until(started.elapsed().as_millis() as u64 + if stopping { TAIL_MS } else { 0 })
+        let mixed = mixer
+            .take_until(started.elapsed().as_millis() as u64 + if stopping { TAIL_MS } else { 0 });
+        on_audio(&mixed);
+        let written = mixed
             .into_iter()
             .try_for_each(|s| wav.write_sample((s * i16::MAX as f32) as i16));
         if let Err(e) = written {

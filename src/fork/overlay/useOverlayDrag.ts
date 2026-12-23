@@ -6,6 +6,8 @@ import "./overlayDrag.css";
 
 /** Movement, in pixels, that turns a press into a drag. */
 const THRESHOLD = 4;
+/** A click waits this long for a second one before it counts as a tap. */
+const DOUBLE_CLICK_MS = 280;
 
 const onButton = (event: MouseEvent) =>
   event.target instanceof Element && !!event.target.closest("button");
@@ -13,15 +15,28 @@ const onButton = (event: MouseEvent) =>
 /**
  * Drag the recording overlay by its card, or double-click it to send it back
  * to the place chosen in the settings. Rust moves the window and remembers the
- * spot (fork/overlay_drag.rs). `onEdge` gets the window edge to draw against.
+ * spot (fork/overlay_drag.rs). `onEdge` gets the window edge to draw against;
+ * `onTap` runs on a plain click.
  */
-export const useOverlayDrag = (onEdge: (edge: OverlayPosition) => void) => {
+export const useOverlayDrag = (
+  onEdge: (edge: OverlayPosition) => void,
+  onTap: () => void,
+) => {
   const stopRef = useRef<() => void>();
   const draggedRef = useRef(false);
   const onEdgeRef = useRef(onEdge);
   onEdgeRef.current = onEdge;
+  const tapRef = useRef<ReturnType<typeof setTimeout>>();
+  const onTapRef = useRef(onTap);
+  onTapRef.current = onTap;
 
-  useEffect(() => () => stopRef.current?.(), []);
+  useEffect(
+    () => () => {
+      stopRef.current?.();
+      clearTimeout(tapRef.current);
+    },
+    [],
+  );
 
   return useMemo(
     () => ({
@@ -82,7 +97,13 @@ export const useOverlayDrag = (onEdge: (edge: OverlayPosition) => void) => {
 
       // The click that ends a drag must not dismiss a notice.
       onClickCapture: (event: MouseEvent) => {
+        clearTimeout(tapRef.current);
         if (draggedRef.current) event.stopPropagation();
+        else if (!onButton(event) && event.detail === 1)
+          tapRef.current = setTimeout(
+            () => onTapRef.current(),
+            DOUBLE_CLICK_MS,
+          );
         draggedRef.current = false;
       },
 

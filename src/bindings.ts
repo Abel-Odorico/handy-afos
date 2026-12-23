@@ -1141,6 +1141,50 @@ async forkCallSetIgnored(appId: string, ignored: boolean) : Promise<Result<null,
     else return { status: "error", error: e  as any };
 }
 },
+async forkLiveState() : Promise<LiveState> {
+    return await TAURI_INVOKE("fork_live_state");
+},
+/**
+ * Show the text of what's being recorded, or hide it.
+ */
+async forkLiveShow(open: boolean) : Promise<void> {
+    await TAURI_INVOKE("fork_live_show", { open });
+},
+/**
+ * Stop recording and finish the transcription.
+ */
+async forkLiveStop() : Promise<void> {
+    await TAURI_INVOKE("fork_live_stop");
+},
+/**
+ * Copy the text so far. Done here because the window never has the focus,
+ * which a page needs to write to the clipboard.
+ */
+async forkLiveCopy() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_live_copy") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Show the finished recording in the main window.
+ */
+async forkLiveOpenEntry() : Promise<void> {
+    await TAURI_INVOKE("fork_live_open_entry");
+},
+/**
+ * Whether to transcribe recordings while they're made.
+ */
+async forkLiveSetEnabled(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_live_set_enabled", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Every named person across separated recordings, and the remembered voices.
  */
@@ -2055,6 +2099,34 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
+export type LiveLine = { start_ms: number; text: string }
+export type LivePhase = "idle" | "recording" | 
+/**
+ * Stopped; the last pieces are being transcribed.
+ */
+"finishing" | "done"
+export type LiveSource = "dictation" | "call"
+/**
+ * What the window shows.
+ */
+export type LiveState = { 
+/**
+ * Whether recordings are transcribed while they're made.
+ */
+enabled: boolean; phase: LivePhase; source: LiveSource; 
+/**
+ * Unix milliseconds.
+ */
+started_at: number | null; lines: LiveLine[]; 
+/**
+ * Words not in `lines` yet, which may still change.
+ */
+preview: string; 
+/**
+ * Audio recorded so far and how much of it is in `lines`. A dictation's
+ * silences are left out of both.
+ */
+recorded_ms: number; done_ms: number; entry_id: number | null }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
 export type MeetingItem = { entry_id: number; 
 /**

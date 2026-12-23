@@ -16,6 +16,7 @@ import {
   Words,
 } from "@/fork/overlay/animations"; // Fork
 import { readLook, splitWords } from "@/fork/overlay/look"; // Fork
+import "@/fork/i18n"; // Fork
 import { longTextNotice } from "@/fork/prompts/notice"; // Fork
 import { StopButton } from "@/fork/overlay/StopButton"; // Fork
 import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
@@ -100,7 +101,10 @@ const RecordingOverlay: React.FC = () => {
   const capRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const direction = getLanguageDirection(i18n.language);
-  const drag = useOverlayDrag(setPosition); // Fork: drag the overlay
+  // Fork: drag the overlay, or click it to follow the text
+  const drag = useOverlayDrag(setPosition, () => {
+    if (!isNoticeState(state)) void commands.forkLiveShow(true);
+  });
   const [look, setLook] = useState(readLook); // Fork: animation, colors, words
   useLayoutEffect(() => {
     document.documentElement.dataset.forkColors = look.colors;
@@ -424,6 +428,7 @@ const RecordingOverlay: React.FC = () => {
           } ${noticeClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
           onClick={dismissNotice}
+          title={liveNotice ? undefined : t("fork.live.openHint")} // Fork
           {...drag} // Fork
         >
           <div className="stext">
@@ -485,6 +490,7 @@ const RecordingOverlay: React.FC = () => {
         className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
         onClick={dismissNotice}
+        title={shownNotice ? undefined : t("fork.live.openHint")} // Fork
         {...drag} // Fork
       >
         {shownNotice
