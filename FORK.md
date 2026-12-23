@@ -453,6 +453,30 @@ Para textos importantes, confira ou use um modelo maior.
 O teste é `scripts/fork-prompt-bench/bench.swift` (num Mac com Apple
 Intelligence). Mudou um prompt? Rode de novo antes de publicar.
 
+**Outros modelos.** Os mesmos 60 ditados, com o prompt Ditado limpo, em 23/12/2026
+(modelos em 4 bits no llama.cpp, no Linux; a linha da Apple é a do teste acima):
+
+| Modelo                      | Arquivo | Só as palavras | Só os 20 novos |
+| --------------------------- | ------- | -------------- | -------------- |
+| **Gemma 4 E4B**             | 5,0 GB  | 95%            | 90%            |
+| Gemma 4 E4B, modo do Custom | 5,0 GB  | 88% a 90%      | 85%            |
+| Gemma 4 12B                 | 7,0 GB  | 88%            | 95%            |
+| GPT-OSS 20B, modo do Custom | 12,1 GB | 85%            | 85%            |
+| Qwen3.5 4B                  | 2,7 GB  | 83%            | 85%            |
+| Qwen3.5 9B                  | 5,7 GB  | 83%            | 85%            |
+| Gemma 4 E2B                 | 3,1 GB  | 75%            | 70%            |
+| Ministral 3 8B              | 5,2 GB  | 75%            | 85%            |
+| Apple Intelligence          | nenhum  | 68%            | 60%            |
+| LFM3 1.7B                   | 1,1 GB  | 33%            | 30%            |
+
+"Modo do Custom" é o pedido que o Handy faz ao provedor Custom, que é o do Ollama
+e do LM Studio: uma mensagem só, com a variação normal do modelo. As outras
+linhas usam o modo do fork para a Apple. São 60 ditados: diferenças de 2 ou 3
+acertos não querem dizer nada. Os tempos no Mac não foram medidos.
+
+`python3 scripts/fork-prompt-bench/bench.py <endereço> <modelo>` faz o teste em
+qualquer servidor compatível com a OpenAI, no modo do Custom, e mede o tempo.
+
 ## Resumos e etiquetas
 
 Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
