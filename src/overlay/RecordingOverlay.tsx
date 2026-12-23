@@ -10,6 +10,16 @@ import type {
   StreamTextEvent,
   StreamWorkKind,
 } from "@/bindings";
+import {
+  ListeningAnimation,
+  WorkingAnimation,
+  Words,
+} from "@/fork/overlay/animations"; // Fork
+import { readLook, splitWords } from "@/fork/overlay/look"; // Fork
+import "@/fork/i18n"; // Fork
+import { longTextNotice } from "@/fork/prompts/notice"; // Fork
+import { StopButton } from "@/fork/overlay/StopButton"; // Fork
+import { useOverlayDrag } from "@/fork/overlay/useOverlayDrag"; // Fork
 import { NoticeBadgeIcon } from "@/components/icons/NoticeBadgeIcon";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { noticeDisplay } from "@/lib/notices";
@@ -91,6 +101,14 @@ const RecordingOverlay: React.FC = () => {
   const capRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const direction = getLanguageDirection(i18n.language);
+  // Fork: drag the overlay, or click it to follow the text
+  const drag = useOverlayDrag(setPosition, () => {
+    if (!isNoticeState(state)) void commands.forkLiveShow(true);
+  });
+  const [look, setLook] = useState(readLook); // Fork: animation, colors, words
+  useLayoutEffect(() => {
+    document.documentElement.dataset.forkColors = look.colors;
+  }, [look.colors]);
 
   useEffect(() => {
     const setupEventListeners = async () => {
@@ -117,15 +135,11 @@ const RecordingOverlay: React.FC = () => {
         // The Live panel flows downward from a top overlay and upward from a
         // bottom one; read the placement so the layout can flip to match.
         try {
-          const settings = await commands.getAppSettings();
-          if (settings.status === "ok") {
-            setPosition(
-              settings.data.overlay_position === "top" ? "top" : "bottom",
-            );
-          }
+          setPosition(await commands.forkOverlayEdge()); // Fork: may be dragged
         } catch {
           // Keep the previous/default placement if settings can't be read.
         }
+        setLook(readLook()); // Fork
         setState(overlayState);
         if (overlayState === "streaming") {
           setPhase("listening");
@@ -280,18 +294,31 @@ const RecordingOverlay: React.FC = () => {
     : t("overlay.transcribing");
 
   // ---- Shared building blocks (one visual language for every overlay form) ----
-  const waveform = (
-    <div className={`swave ${captureReady ? "ready" : "arming"}`}>
-      {levels.map((v, i) => (
-        <i
-          key={i}
-          style={{
-            height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
-          }}
-        />
-      ))}
-    </div>
-  );
+  const { animation } = look; // Fork
+  const waveform =
+    animation === "bars" && look.colors === "brand" ? (
+      <div className={`swave ${captureReady ? "ready" : "arming"}`}>
+        {levels.map((v, i) => (
+          <i
+            key={i}
+            style={{
+              height: `${Math.max(3, Math.min(18, 3 + Math.pow(v, 0.7) * 15))}px`,
+            }}
+          />
+        ))}
+      </div>
+    ) : (
+      <ListeningAnimation
+        animation={animation}
+        levels={levels}
+        ready={captureReady}
+      /> // Fork
+    );
+
+  // Fork: the user's words, if any, beside the waveform and in place of the
+  // label. A model that is still loading is always announced.
+  const listeningWords = splitWords(look.listening);
+  const workingWords = modelLoading ? [] : splitWords(look.working);
 
   const cancelBtn = (
     <button
@@ -315,9 +342,16 @@ const RecordingOverlay: React.FC = () => {
   const listeningRow = (showTimer: boolean, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        <span className={`sdot ${captureReady ? "ready" : "arming"}`} />
+        <StopButton ready={captureReady} /> {/* Fork: instead of the dot */}
       </div>
-      {waveform}
+      {listeningWords.length > 0 ? (
+        <div className="fork-listening">
+          {waveform}
+          <Words words={listeningWords} />
+        </div>
+      ) : (
+        waveform
+      )}
       <div className="sbase-r">
         {showTimer && <span className="stimer">{fmtTime(elapsed)}</span>}
         {showCancel && cancelBtn}
@@ -330,9 +364,15 @@ const RecordingOverlay: React.FC = () => {
   const workingRow = (label: string, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        <span className="sspinner" />
+        {animation === "bars" && look.colors === "brand" ? (
+          <span className="sspinner" />
+        ) : (
+          <WorkingAnimation animation={animation} /> // Fork
+        )}
       </div>
-      <span className="swork-label">{label}</span>
+      <span className="swork-label">
+        {workingWords.length > 0 ? <Words words={workingWords} /> : label}
+      </span>
       <div className="sbase-r">{showCancel && cancelBtn}</div>
     </div>
   );
@@ -362,7 +402,9 @@ const RecordingOverlay: React.FC = () => {
     // A notice keeps the transcript; with none, the panel explains the notice.
     const noticeText =
       liveNotice && !hasText
-        ? (noticeDisplay(liveNotice.code).explanation?.(t) ?? liveNotice.detail)
+        ? (longTextNotice(liveNotice, t)?.explanation ?? // Fork
+          noticeDisplay(liveNotice.code).explanation?.(t) ??
+          liveNotice.detail)
         : null;
     // While listening, a slow model load opens the panel with a notice where the
     // text would be, so speech that isn't transcribing yet doesn't look ignored.
@@ -386,6 +428,8 @@ const RecordingOverlay: React.FC = () => {
           } ${noticeClass}`}
           style={liveNotice && !open ? { width: noticeWidth } : undefined}
           onClick={dismissNotice}
+          title={liveNotice ? undefined : t("fork.live.openHint")} // Fork
+          {...drag} // Fork
         >
           <div className="stext">
             <div className="stext-clip">
@@ -419,7 +463,7 @@ const RecordingOverlay: React.FC = () => {
             : working
               ? workingRow(
                   workKind === "polishing"
-                    ? t("overlay.processing")
+                    ? t("fork.prompts.rewriting") // Fork
                     : transcribingLabel,
                   true,
                 )
@@ -434,7 +478,7 @@ const RecordingOverlay: React.FC = () => {
   // width between them; the cancel button is in both rows so it stays put.
   const working = state === "transcribing" || state === "processing";
   const workLabel =
-    state === "processing" ? t("overlay.processing") : transcribingLabel;
+    state === "processing" ? t("fork.prompts.rewriting") : transcribingLabel; // Fork
 
   return (
     <div
@@ -446,6 +490,8 @@ const RecordingOverlay: React.FC = () => {
         className={`scard compact ${working && isVisible ? "cworking" : ""} ${noticeClass}`}
         style={shownNotice ? { width: noticeWidth } : undefined}
         onClick={dismissNotice}
+        title={shownNotice ? undefined : t("fork.live.openHint")} // Fork
+        {...drag} // Fork
       >
         {shownNotice
           ? noticeRow

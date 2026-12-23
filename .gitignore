@@ -45,3 +45,6 @@ result
 
 # Python bytecode (scripts/)
 __pycache__/
+
+# Fork: voice models, downloaded by scripts/fork-fetch-diarization-models.sh
+src-tauri/resources/fork/

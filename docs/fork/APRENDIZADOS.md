@@ -1,0 +1,220 @@
+# Aprendizados do fork
+
+O que se descobriu ao construir este fork e o que ainda falta conferir. Serve
+para quem for mexer nele depois (pessoa ou IA), para não repetir os mesmos
+tropeços. O guia de uso e a estrutura estão no [FORK.md](../../FORK.md), e a
+situação de cada recurso no [PLANO.md](PLANO.md).
+
+## Branches
+
+- `main`: espelho do Handy oficial mais o fork. Recebe o fork pelo PR da
+  `fork/combined`.
+- `fork/combined`: integração. Cada recurso nasce numa branch própria e o PR é
+  mesclado aqui. É a fonte dos instaladores.
+- `fork-release`: enviar commits para ela gera um instalador. Ela só avança
+  com o mesmo conteúdo da `fork/combined`, sem commits próprios.
+- `fork-keys`: só existe para rodar o `Fork Keys` uma vez. Não use de novo
+  (veja abaixo).
+
+## Instaladores e versões
+
+- A versão é `0.10.<patch × 1000 + número da execução>` do workflow
+  `Fork Release`. Assim cada build é mais novo que o anterior, também para o
+  atualizador.
+- A publicação só acontece se Mac Apple, Mac Intel e Windows compilarem. Se uma
+  parte falha, a Release fica como **rascunho** e o app não a vê.
+- O GitHub às vezes cancela os jobs de Mac sem começar ("The job was not
+  acquired by Runner..."): faltam máquinas Mac. Não é erro do código. Espere a
+  execução terminar e use **Re-run failed jobs**, que mantém o mesmo número de
+  versão. Se já houver código novo, é mais simples gerar a versão seguinte e
+  deixar a outra como rascunho.
+- Num repositório privado, os minutos de Mac do Actions acabam rápido (o Mac
+  conta 10 vezes mais). Quando acabaram, todos os jobs foram recusados. No
+  repositório público os minutos não são cobrados.
+- Do ambiente da IA não é possível criar, editar nem publicar uma Release, nem
+  apagar branches remotas. Gerar versões é sempre enviando commits para
+  `fork-release`.
+
+## Atualização automática
+
+- As chaves são geradas uma vez, dentro do GitHub (`fork-keys.yml`), e vão para
+  um único segredo `FORK_KEYS`. **Nunca gere chaves de novo:** apps já
+  instalados só aceitam atualizações assinadas com a chave atual. O workflow se
+  recusa a rodar se o segredo já existe ou se o repositório é público (num
+  repositório público qualquer um baixa os artifacts).
+- Chaves nunca passam por chat, por arquivos de projeto nem pelo git.
+- O app de Mac é assinado com um certificado próprio, não da Apple. Mesmo sem
+  ser confiável, ele dá ao app a mesma identidade em todas as versões
+  (`identifier "com.pais.handy" and certificate leaf = H"..."`). Por isso o
+  macOS mantém Microfone e Acessibilidade depois de atualizar. Com assinatura
+  "ad-hoc", cada versão vira um app novo e o macOS pede tudo de novo.
+- O app baixa a atualização sem login, então as Releases precisam ser
+  públicas.
+- O texto do aviso vem de `notes` no `latest.json`. Até a 0.10.3008 ia vazio. A
+  partir da 0.10.3009, o workflow coloca ali a lista de commits desde a versão
+  anterior.
+- Para procurar na hora: **Verificar atualizações** no rodapé ou no menu do
+  ícone (recurso do Handy oficial, que usa o mesmo endereço).
+- A primeira versão assinada (0.10.3006) foi instalada à mão. As seguintes
+  chegam pelo aviso.
+
+## Juntar branches
+
+- Conflitos quase sempre estão nas linhas `Fork` dos arquivos do Handy
+  (`lib.rs`, `Sidebar.tsx`) e nos docs. A solução foi juntar os dois lados.
+- `src/bindings.ts` não se resolve à mão: gere de novo. No Linux, um teste
+  temporário em `lib.rs` copia o bloco `Builder` do specta de `run()` e exporta
+  o arquivo. Depois, troque o comentário da versão Linux de
+  `is_laptop` pelo da versão Mac, que é a que vale no app.
+- Tabelas novas vão em `db.rs`. Colunas acrescentadas depois de a tabela já
+  existir entram na lista `ADDED_COLUMNS`, que as cria em bancos antigos.
+- Apagar uma conversa do histórico também apaga as falas e vozes dela no
+  `dashboard.db` (desde a 0.10.3005).
+
+## Vozes
+
+- O motor antigo (sherpa-onnx) não informava progresso na primeira parte do
+  trabalho, então a tela ficava em 0% sem estar travada. Depois, cada fala era
+  transcrita sozinha, e o Whisper gasta 30 s de áudio até numa fala de 2 s.
+- O Nemotron às vezes junta pessoas que falam pouco ou têm vozes muito parecidas.
+  Testamos dividir uma voz pela impressão de voz: em 9 gravações reais, melhorou
+  uma e piorou duas, então ficou de fora.
+- Juntar vozes com semelhança de 0,7 ou mais é seguro: em 13 gravações reais,
+  pessoas diferentes ficaram em até 0,47.
+- Vozes sintéticas enganam: duas delas podem soar iguais para o modelo. Para medir
+  a separação, use gravações reais (AMI e VoxConverse, no Hugging Face).
+- Falta conferir num Mac de verdade: a separação na placa gráfica (Metal) e o
+  tempo total de uma gravação longa. O teste com o modelo é
+  `finds_several_voices_in_a_real_recording`.
+- Memória de vozes: semelhança mínima 0,5. No mesmo teste, pessoas diferentes
+  ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
+  não entram.
+
+## Sincronia
+
+- Um dado novo a sincronizar entra em três lugares de `sync/items.rs`: `gather`
+  (ler), `apply_one` (gravar) e `KINDS` (ordem). Gravar e ler de novo precisa dar
+  o mesmo valor; senão os computadores ficam mandando a mudança um para o outro
+  sem parar. O teste `conversations_cross_whole_and_nothing_echoes` pega isso.
+- Mudar o significado de um campo já enviado pede aumentar `FORMAT` em
+  `sync/folder.rs`: versões antigas então avisam em vez de ler errado.
+- O id de uma conversa não vale em outro computador. As recebidas têm id negativo;
+  o nome comum fica em `sync_entries`.
+- Texto vazio não quer dizer apagado. Só `deleted_at` quer.
+
+## Pós-processamento com a Apple Intelligence
+
+- O que mais atrapalha é pedir a resposta num campo estruturado, como o Handy
+  oficial faz. Texto simples com o ditado entre marcas, e sempre a resposta mais
+  provável, funciona melhor. O tamanho do prompt pesou menos do que parecia.
+- Mesmo com o melhor prompt, cerca de 40% dos ditados novos saem com algum erro,
+  e às vezes o conteúdo muda (uma data trocada). Para textos importantes, use um
+  modelo maior.
+- A transcrição inteira ia num pedido só, com 1 minuto de limite. Uma reunião de
+  1h20 (estimativa: 60 mil caracteres ou mais) não cabe no modelo da Apple. A
+  chamada a ele também travava a tarefa, então nem o limite nem o cancelar
+  funcionavam. Agora roda numa thread própria.
+- Um modelo local maior acerta mais que o da Apple: o Gemma 4 E4B (5 GB) limpou
+  de 88% a 95% dos ditados de teste, contra 68%. Tamanho não é tudo: ele foi
+  melhor que o Qwen3.5 9B e que o GPT-OSS 20B. A tabela está no FORK.md.
+- O llama.cpp do conda-forge vem sem AVX e fica umas 7 vezes mais lento. Para
+  testar modelos no Linux, compile com `GGML_NATIVE=ON`.
+- Sem Xcode, o código Swift do app não compila no Mac. O teste de prompts
+  (`scripts/fork-prompt-bench/bench.swift`) roda só com as Command Line Tools.
+
+## Tarefas nos resumos
+
+- Testado com o Qwen2.5 3B, do tamanho do modelo da Apple, em quatro conversas
+  curtas inventadas. Pedir a tarefa em colunas (`o quê | quem | quando`) piorou:
+  ele deixava "o quê" vazio. Uma frase que começa pelo nome, com dois exemplos,
+  funcionou melhor, e o Handy tira dela o responsável e a data.
+- Num pedido só, ele deixa tarefas de fora. Um segundo pedido só de tarefas acha
+  outras, e juntar os dois cobre mais que qualquer um sozinho. Mesmo assim
+  algumas escapam: confira as reuniões importantes.
+
+## Perguntas às conversas
+
+- Testado com o Qwen2.5 3B, do tamanho do modelo da Apple, em 18 perguntas sobre
+  conversas inventadas com muita conversa fiada no meio. Pedir só a resposta
+  falhou: ele dizia que não achou, com a resposta na frente. Funcionou repetir a
+  pergunta depois dos trechos e pedir primeiro as frases copiadas (`QUOTE:`) e só
+  depois a resposta (`ANSWER:`).
+- Ele troca os números dos trechos. Por isso o Handy confere: a frase copiada
+  precisa existir, e um número vai para o trecho que tem as palavras da resposta.
+- Resta um erro que o Handy não evita: perguntado sobre algo que ninguém disse (o
+  preço do treinamento), ele pode responder com algo parecido (o do contrato). A
+  tela avisa qual palavra da pergunta não aparece nos trechos.
+- A busca é por palavras: "orçamento para publicidade" não acha "verba para
+  anúncios" se o modelo não sugerir essas palavras.
+- Uma pergunta ditada no Handy vira uma transcrição igual à pergunta. A busca a
+  ignora, senão ela seria o melhor resultado.
+
+## Compilar e testar no Linux
+
+- Pacotes apt: `libgtk-3-dev libwebkit2gtk-4.1-dev
+libayatana-appindicator3-dev librsvg2-dev libasound2-dev libevdev-dev
+libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
+- Atrás de um proxy com certificado próprio, o download do sherpa-onnx falha:
+  baixe o arquivo à parte e aponte `SHERPA_ONNX_ARCHIVE_DIR` para a pasta.
+- Para abrir o binário de debug: `LD_LIBRARY_PATH` na pasta `out/lib` de
+  `transcribe-cpp-sys` em `target/debug/build/`.
+- Teste do app de verdade no Linux: build de debug + `vite` + Xvfb +
+  WebKitWebDriver (`TAURI_AUTOMATION=true`, pacote `webkit2gtk-driver`).
+- `test_delete_reports_a_file_it_cant_remove` (do Handy oficial) falha quando
+  os testes rodam como root.
+- O workflow `Main Branch Build` do Handy oficial falha aqui, porque usa os
+  certificados do autor. Pode ser desativado.
+
+## Transcrição durante a gravação
+
+- O Handy oficial já transcreve em pedaços enquanto grava, mas não com o
+  Whisper: com ele, tudo ficava para o fim. Era essa a demora das reuniões.
+- O estilo "Ao vivo" da barra só mostra texto dos modelos que transcrevem em
+  fluxo.
+- O áudio de um ditado ficava só na memória até parar. Fechar o app, ou apertar
+  Esc sem querer (o atalho padrão de cancelar), apagava a reunião inteira.
+- A janela da barra não carregava os textos do fork. Quem usa `fork.*` ali
+  precisa do `import "@/fork/i18n"` em `RecordingOverlay.tsx`.
+- Para testar sem microfone no Linux: PulseAudio com um _null sink_, `paplay`
+  nele e `kill -USR2` no processo do Handy para começar e parar.
+
+## Telas
+
+- A janela do app abre com 720 × 600. Confira cada tela nesse tamanho: a aba
+  Transcrições mostrava o detalhe abaixo da lista, fora da vista, e parecia que
+  clicar não fazia nada.
+- O app inteiro tem `select-none`. Texto para ler precisa de `select-text`.
+
+## Ainda não conferido num Mac de verdade
+
+- Transcrições: a página de leitura só foi testada no Chromium, com dados de
+  exemplo.
+- Texto ao vivo: se o Whisper Large v3 acompanha a fala, uma gravação de 1 hora,
+  a janela sobre outro app em tela cheia (o `Fork Mac Check` só confere que ela abre) e o arrasto da barra junto com o
+  clique. O caminho das chamadas também.
+- Chamadas: uma chamada real, com o som dela na gravação, e apps fora do Chrome.
+  No workflow manual `Fork Mac Check`, com uma página que imita o Meet, o aviso
+  apareceu entrando no mudo e com o microfone aberto, e a leitura do mudo
+  acompanhou o botão. O `open` do macOS trava nesse Mac: abra o Chrome pelo
+  executável.
+- iPhone: iCloud Drive de verdade, transcrição completa a partir da pasta, um
+  iPhone de verdade.
+- Resumos com a Apple Intelligence e a qualidade com um modelo real.
+- Tarefas: com a Apple Intelligence e com uma reunião longa de verdade. A tela foi
+  testada no Chromium, com dados de exemplo.
+- Perguntas: com a Apple Intelligence e com conversas de verdade. A tela foi
+  testada no Chromium, com dados de exemplo.
+- Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
+  ícone.
+- Identidade: o ícone na barra de menus e no Dock, o nome nos pedidos de permissão, e
+  se Microfone e Acessibilidade continuam liberados depois da atualização que troca o
+  nome (o identificador e o certificado são os mesmos). As telas em `docs/fork/*.png`
+  e a prévia ainda são do visual antigo.
+- Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que
+  demoram a chegar ou só existem na nuvem). Foi testado com dois Handys no Linux
+  e uma pasta comum.
+- Textos longos no pós-processamento: testado com um servidor de mentira. Falta
+  ver com a Apple Intelligence o tempo, o corte em partes, o cancelar e o aviso.
+- Barra de gravação: na 0.10.3007 a animação parou num Mac, e isso não se
+  repetiu no Linux nem num Mac do GitHub. **Ainda não corrigido.** As seis
+  animações novas não mexem nisso.

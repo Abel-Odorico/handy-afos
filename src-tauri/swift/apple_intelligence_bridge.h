@@ -19,6 +19,9 @@ int is_apple_intelligence_available(void);
 // Process text using Apple's on-device LLM with separate system prompt and user content
 AppleLLMResponse* process_text_with_system_prompt_apple(const char* system_prompt, const char* user_content, int max_tokens);
 
+// Fork: clean a dictation, asking for plain text
+AppleLLMResponse* fork_clean_dictation_apple(const char* system_prompt, const char* dictation);
+
 // Free memory allocated by the Apple LLM response
 void free_apple_llm_response(AppleLLMResponse* response);
 

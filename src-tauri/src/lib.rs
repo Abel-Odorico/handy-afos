@@ -10,6 +10,8 @@ pub mod cli;
 mod clipboard;
 mod commands;
 pub mod engine_supervisor;
+mod fork; // Fork-only features (see FORK.md)
+pub use fork::voice_worker::run_if_worker as run_voice_worker; // Fork
 mod helpers;
 mod input;
 mod language_detection;
@@ -221,6 +223,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
+    fork::dashboard::init(app_handle); // Fork: Dashboard usage log
+    fork::calls::init(app_handle); // Fork: call detection
+    fork::live::init(app_handle); // Fork: transcription while recording
+    fork::iphone::init(app_handle); // Fork: iPhone folders
+    fork::summaries::init(app_handle); // Fork: automatic summaries
+    fork::sync::init(app_handle); // Fork: backup and sync between computers
 
     // Note: Shortcuts are NOT initialized here.
     // The frontend is responsible for calling the `initialize_shortcuts` command
@@ -360,6 +368,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
                 log::info!("Language switched to {} via tray.", language);
                 tray::rebuild_tray_menu(app);
             }
+            // Fork: post-processing prompt submenu
+            id if id.starts_with(fork::prompts::MENU_ID) => fork::prompts::picked(app, id),
             _ => {}
         })
         .build(app_handle)
@@ -811,6 +821,69 @@ pub fn run(cli_args: CliArgs) {
             commands::transcription::get_model_load_status,
             commands::transcription::get_language_status,
             commands::transcription::unload_model_manually,
+            fork::dashboard::get_dashboard_events, // Fork: Dashboard
+            fork::backup::fork_export_data,        // Fork: data export
+            fork::backup::fork_import_data,        // Fork: data import
+            fork::files::fork_write_text_file,     // Fork: transcription export
+            fork::files::fork_recording_path,      // Fork: transcription player
+            fork::speakers::fork_speakers_available, // Fork: participants
+            fork::speakers::fork_separate_speakers, // Fork: participants
+            fork::speakers::fork_get_speakers,     // Fork: participants
+            fork::speakers::fork_speakers_progress, // Fork: participants
+            fork::speakers::fork_cancel_speakers,  // Fork: participants
+            fork::speakers::fork_rename_speaker,   // Fork: participants
+            fork::calls::fork_call_state,          // Fork: calls
+            fork::calls::fork_call_start,          // Fork: calls
+            fork::calls::fork_call_stop,           // Fork: calls
+            fork::calls::fork_call_set_voice,      // Fork: calls
+            fork::calls::fork_call_dismiss,        // Fork: calls
+            fork::calls::fork_call_open,           // Fork: calls
+            fork::calls::fork_call_example,        // Fork: calls
+            fork::calls::fork_call_set_sound,      // Fork: calls
+            fork::calls::fork_call_set_enabled,    // Fork: calls
+            fork::calls::fork_call_set_ignored,    // Fork: calls
+            fork::live::fork_live_state,           // Fork: live transcription
+            fork::live::fork_live_show,            // Fork: live transcription
+            fork::live::fork_live_stop,            // Fork: live transcription
+            fork::live::fork_live_copy,            // Fork: live transcription
+            fork::live::fork_live_open_entry,      // Fork: live transcription
+            fork::live::fork_live_set_enabled,     // Fork: live transcription
+            fork::voices::fork_people_overview,    // Fork: voice memory
+            fork::voices::fork_forget_voice,       // Fork: voice memory
+            fork::iphone::fork_iphone_status,      // Fork: iPhone folders
+            fork::iphone::fork_iphone_configure,   // Fork: iPhone folders
+            fork::iphone::fork_iphone_retry,       // Fork: iPhone folders
+            fork::overlay_drag::fork_overlay_edge, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_drag_start, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_drag_move, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_drag_end, // Fork: overlay drag
+            fork::overlay_drag::fork_overlay_reset, // Fork: overlay drag
+            fork::overlay_stop::fork_overlay_stop, // Fork: overlay stop button
+            fork::ai::fork_ai_status,              // Fork: summaries
+            fork::ai::fork_ai_set_provider,        // Fork: summaries
+            fork::ai::fork_ai_allow_host,          // Fork: summaries
+            fork::ai::fork_ai_set_auto,            // Fork: summaries
+            fork::summaries::fork_get_summary,     // Fork: summaries
+            fork::summaries::fork_list_summaries,  // Fork: summaries
+            fork::summaries::fork_summarize,       // Fork: summaries
+            fork::summaries::fork_delete_summary,  // Fork: summaries
+            fork::summaries::fork_get_week,        // Fork: summaries
+            fork::summaries::fork_summarize_week,  // Fork: summaries
+            fork::prompts::fork_prompts_changed,   // Fork: prompts
+            fork::prompts::fork_try_prompt,        // Fork: prompts
+            fork::tags::fork_tags,                 // Fork: tags
+            fork::tags::fork_tag_entry,            // Fork: tags
+            fork::tags::fork_untag_entry,          // Fork: tags
+            fork::tags::fork_rename_tag,           // Fork: tags
+            fork::tags::fork_delete_tag,           // Fork: tags
+            fork::tasks::fork_tasks,               // Fork: task list
+            fork::tasks::fork_save_task,           // Fork: task list
+            fork::ask::fork_ask_find,              // Fork: questions
+            fork::ask::fork_ask,                   // Fork: questions
+            fork::dashboard::fork_delete_entry,    // Fork: transcriptions
+            fork::sync::fork_sync_status,          // Fork: backup and sync
+            fork::sync::fork_sync_configure,       // Fork: backup and sync
+            fork::sync::fork_sync_now,             // Fork: backup and sync
             commands::history::get_history_entries,
             commands::history::toggle_history_entry_saved,
             commands::history::get_audio_file_path,
@@ -1020,7 +1093,7 @@ pub fn run(cli_args: CliArgs) {
             // for portable mode (redirects WebView2 cache to portable Data dir)
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Handy")
+                    .title(fork::brand::APP_NAME) // Fork
                     .inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .min_inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .resizable(true)

@@ -1,8 +1,16 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
+import { FileText, LayoutDashboard, ListChecks, Users } from "lucide-react"; // Fork
+import { MessageCircleQuestion, SlidersHorizontal } from "lucide-react"; // Fork
+import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
+import { TranscriptionsSection } from "../fork/transcriptions/TranscriptionsSection"; // Fork
+import { ParticipantsSection } from "../fork/participants/ParticipantsSection"; // Fork
+import { TasksSection } from "../fork/tasks/TasksSection"; // Fork
+import { AskSection } from "../fork/ask/AskSection"; // Fork
+import { NAVIGATE_EVENT } from "../fork/shared/navigation"; // Fork
+import { UpdatePrompt } from "../fork/update/UpdatePrompt"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
-import HandyHand from "./icons/HandyHand";
 import { useSettings } from "../hooks/useSettings";
 import {
   GeneralSettings,
@@ -34,7 +42,7 @@ interface SectionConfig {
 export const SECTIONS_CONFIG = {
   general: {
     labelKey: "sidebar.general",
-    icon: HandyHand,
+    icon: SlidersHorizontal, // Fork: the logo above is this app's mark
     component: GeneralSettings,
     enabled: () => true,
   },
@@ -42,6 +50,37 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.history",
     icon: History,
     component: HistorySettings,
+    enabled: () => true,
+  },
+  // Fork: Dashboard tab (src/fork/dashboard)
+  dashboard: {
+    labelKey: "sidebar.dashboard",
+    icon: LayoutDashboard,
+    component: DashboardSection,
+    enabled: () => true,
+  },
+  transcriptions: {
+    labelKey: "sidebar.transcriptions",
+    icon: FileText,
+    component: TranscriptionsSection,
+    enabled: () => true,
+  },
+  participants: {
+    labelKey: "sidebar.participants",
+    icon: Users,
+    component: ParticipantsSection,
+    enabled: () => true,
+  },
+  tasks: {
+    labelKey: "sidebar.tasks",
+    icon: ListChecks,
+    component: TasksSection,
+    enabled: () => true,
+  },
+  ask: {
+    labelKey: "sidebar.ask",
+    icon: MessageCircleQuestion,
+    component: AskSection,
     enabled: () => true,
   },
   models: {
@@ -88,6 +127,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { t } = useTranslation();
   const { settings } = useSettings();
 
+  // Fork: the fork's tabs open each other (src/fork/shared/navigation.ts).
+  React.useEffect(() => {
+    const go = (e: Event) =>
+      onSectionChange((e as CustomEvent<SidebarSection>).detail);
+    window.addEventListener(NAVIGATE_EVENT, go);
+    return () => window.removeEventListener(NAVIGATE_EVENT, go);
+  }, [onSectionChange]);
+
   const availableSections = Object.entries(SECTIONS_CONFIG)
     .filter(([_, config]) => config.enabled(settings))
     .map(([id, config]) => ({ id: id as SidebarSection, ...config }));
@@ -95,6 +142,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <div className="flex flex-col w-40 h-full border-e border-line items-center px-2">
       <HandyTextLogo width={120} className="m-4" />
+      {/* Fork: offers new versions of this fork */}
+      <UpdatePrompt />
       <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line">
         {availableSections.map((section) => {
           const Icon = section.icon;
@@ -105,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={section.id}
               className={`flex gap-2 items-center p-2 w-full rounded-lg cursor-pointer transition-colors ${
                 isActive
-                  ? "bg-logo-primary/80"
+                  ? "bg-background-ui text-white" // Fork: readable on the brand blue
                   : "hover:bg-line hover:opacity-100 opacity-85"
               }`}
               onClick={() => onSectionChange(section.id)}

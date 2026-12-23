@@ -1,0 +1,138 @@
+# Fork-only: checks the parts of the fork that exist only on macOS (calls,
+# voice separation), which upstream's Linux tests never compile. macOS minutes
+# are expensive in a private repository, so it runs only by hand: Actions >
+# Fork Mac Check > Run workflow.
+name: "Fork Mac Check"
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fork-mac-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The call card is a native macOS panel, so look at a real one. The
+      # picture goes to the log, in base64, as well as to the artifacts.
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Show the call card
+        timeout-minutes: 10
+        run: |
+          bun install --frozen-lockfile
+          mkdir -p dist
+          (cd src-tauri && cargo build)
+          # Outside an app bundle nothing puts the resources where Tauri looks:
+          # beside the binary, or in ../Resources.
+          ls src-tauri/target/debug
+          mkdir -p src-tauri/target/debug/resources
+          cp -R src-tauri/resources/ src-tauri/target/debug/resources/
+          ln -s debug src-tauri/target/Resources
+          bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &
+          sleep 5
+          RUST_LOG=info,handy_app_lib::fork=debug HANDY_FORK_FAKE_CALL=zoom HANDY_FORK_SHOW_LIVE=1 ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
+          APP=$!
+          sleep 25
+          screencapture -x "$RUNNER_TEMP/card.png" || true
+          # screencapture leaves out other apps' windows without a permission
+          # the runner lacks; the window list tells whether the card is up.
+          cat > "$RUNNER_TEMP/windows.swift" <<'SWIFT'
+          import CoreGraphics
+          func list(_ label: String, _ option: CGWindowListOption) {
+            for w in CGWindowListCopyWindowInfo(option, kCGNullWindowID) as! [[String: Any]] {
+              let b = w["kCGWindowBounds"] as! [String: Any]
+              print(label, w["kCGWindowOwnerName"] ?? "?", w["kCGWindowOwnerPID"]!, w["kCGWindowLayer"]!, b["X"]!, b["Y"]!, b["Width"]!, b["Height"]!)
+            }
+          }
+          list("ONSCREEN", .optionOnScreenOnly)
+          list("ALL", .optionAll)
+          print("SCREEN", CGDisplayBounds(CGMainDisplayID()))
+          SWIFT
+          echo "HANDY PID $APP"
+          swift "$RUNNER_TEMP/windows.swift" | tee "$RUNNER_TEMP/windows.txt"
+          head -c 6000 "$RUNNER_TEMP/handy.log"
+          kill -0 $APP
+          # The live text window is a panel of its own.
+          grep "^ONSCREEN .* 420 480$" "$RUNNER_TEMP/windows.txt"
+          kill $APP
+          sips -s format jpeg -s formatOptions 50 -Z 1200 "$RUNNER_TEMP/card.png" --out "$RUNNER_TEMP/card.jpg" >/dev/null
+          echo "CARD-BEGIN"; base64 -i "$RUNNER_TEMP/card.jpg" | fold -w 200; echo "CARD-END"
+
+      # The real thing, without a fake call: Chrome on a page that sounds like
+      # a call. First joined muted (only the window's title tells), then with
+      # the microphone open on a page with any other title.
+      - name: Notice calls in Chrome
+        timeout-minutes: 5
+        run: |
+          pgrep -f vite >/dev/null || (bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &)
+          sleep 3
+          LOG="$RUNNER_TEMP/calls.log"
+          RUST_LOG=info,handy_app_lib::fork=debug ./src-tauri/target/debug/handy > "$LOG" 2>&1 &
+          APP=$!
+          trap 'grep -a "Using audio\|Call: \|Call card\|Noticing\|panic" "$LOG"; kill $APP $CHROME 2>/dev/null || true' EXIT
+          sleep 12
+          join() {
+            echo "Joining: $1"
+            # Not `open`, which hangs here.
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+              --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --use-mock-keychain \
+              --user-data-dir="$RUNNER_TEMP/chrome-$1" "file://$PWD/scripts/fork-fake-meet.html#$1" >/dev/null 2>&1 &
+            CHROME=$!
+            sleep 35
+            kill $CHROME || true
+            sleep 22
+          }
+          join sound-meet
+          join sound-mic
+          test "$(grep -ac "Call: Started" "$LOG")" = 2
+          test "$(grep -ac "Call: Ended" "$LOG")" = 2
+
+      # After the card: these leave macOS' permission question on screen.
+      - name: Run the fork's tests
+        if: always()
+        working-directory: src-tauri
+        run: |
+          cargo test --lib fork:: -- --nocapture
+
+      # Reads the mute button of a real page in Chrome, as in a Meet call.
+      - name: Follow the mute in Chrome
+        if: always()
+        timeout-minutes: 4
+        run: |
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check \
+            --use-mock-keychain --user-data-dir="$RUNNER_TEMP/chrome" "file://$PWD/scripts/fork-fake-meet.html" >/dev/null 2>&1 &
+          sleep 10
+          cd src-tauri
+          cargo test --lib follows_the_mute -- --ignored --nocapture
+          kill %1 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: call-card
+          path: ${{ runner.temp }}/card.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Virtual machines may lack a sound output or the permission, so this one
+      # only informs.
+      - name: Try recording the computer's sound
+        working-directory: src-tauri
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          (while true; do afplay /System/Library/Sounds/Submarine.aiff; done) &
+          PLAYER=$!
+          cargo test --lib the_tap_hears -- --ignored --nocapture
+          kill $PLAYER

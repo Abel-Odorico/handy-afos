@@ -35,6 +35,11 @@ fn main() {
         std::process::exit(handy_app_lib::engine_supervisor::run_worker());
     }
 
+    // Fork: voice separation worker (see fork/voice_worker.rs)
+    if let Some(code) = handy_app_lib::run_voice_worker() {
+        std::process::exit(code);
+    }
+
     let cli_args = CliArgs::parse();
     handy_app_lib::run(cli_args)
 }

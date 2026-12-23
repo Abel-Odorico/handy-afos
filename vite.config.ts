@@ -23,6 +23,8 @@ export default defineConfig(async () => ({
       input: {
         main: resolve(__dirname, "index.html"),
         overlay: resolve(__dirname, "src/overlay/index.html"),
+        forkCall: resolve(__dirname, "src/fork/calls/index.html"), // Fork
+        forkLive: resolve(__dirname, "src/fork/live/index.html"), // Fork
       },
     },
   },

@@ -95,7 +95,8 @@ mod macos {
         let Ok(home) = app.path().home_dir() else {
             return;
         };
-        remove_launch_agent_file(&plugin_launch_agent_path(&home, &app.package_info().name));
+        // Fork: written while the app was still called Handy.
+        remove_launch_agent_file(&plugin_launch_agent_path(&home, "Handy"));
     }
 
     /// Path of the plist the auto-launch crate writes:

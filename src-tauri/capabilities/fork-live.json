@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "fork-live-window",
+  "description": "Fork: the live text window (src/fork/live) listens to events and can be dragged",
+  "windows": ["fork_live"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+}

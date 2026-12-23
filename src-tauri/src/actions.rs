@@ -103,7 +103,7 @@ const CANCELLATION_POLL_INTERVAL: Duration = Duration::from_millis(25);
 /// Deadline for the whole post-processing step, retries included. The HTTP
 /// client only bounds connecting, so an endpoint that accepts the request and
 /// never answers would otherwise hold the dictation until a proxy gives up.
-const POST_PROCESS_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const POST_PROCESS_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Bumped per recording session, so a late paste from an earlier session
 /// doesn't reset the tray or hide the overlay of a newer one.
@@ -114,6 +114,7 @@ static RECORDING_SESSION: AtomicU64 = AtomicU64::new(0);
 struct FinishGuard(AppHandle, Arc<TranscriptionManager>);
 impl Drop for FinishGuard {
     fn drop(&mut self) {
+        crate::fork::live::dictation_over(&self.0, false); // Fork
         self.1.maybe_unload_immediately("transcription session");
         if let Some(c) = self.0.try_state::<TranscriptionCoordinator>() {
             c.notify_processing_finished();
@@ -209,7 +210,7 @@ fn should_use_streaming_overlay(style: OverlayStyle, is_streaming: bool) -> bool
 
 /// What became of a transcription's post-processing.
 #[derive(Debug, PartialEq, Eq)]
-enum PostProcessOutcome {
+pub(crate) enum PostProcessOutcome {
     /// There was no speech to process.
     Skipped,
     Done(String),
@@ -218,7 +219,8 @@ enum PostProcessOutcome {
     Failed,
 }
 
-async fn post_process_transcription(
+// Fork: also runs from the settings, to try a prompt (fork/prompts.rs).
+pub(crate) async fn post_process_transcription(
     settings: &AppSettings,
     transcription: &str,
 ) -> PostProcessOutcome {
@@ -310,12 +312,15 @@ async fn post_process_transcription(
                     return PostProcessOutcome::Failed;
                 }
 
-                let token_limit = model.trim().parse::<i32>().unwrap_or(0);
-                return match apple_intelligence::process_text_with_system_prompt(
-                    &system_prompt,
-                    &user_content,
-                    token_limit,
-                ) {
+                // Fork: asks for plain text, which follows the prompt better.
+                // It blocks until the model answers, so it runs on a thread of
+                // its own and the time limit and a cancel still work.
+                let reply = tauri::async_runtime::spawn_blocking(move || {
+                    apple_intelligence::clean_dictation(&system_prompt, &user_content)
+                })
+                .await
+                .unwrap_or_else(|e| Err(e.to_string()));
+                return match reply {
                     Ok(result) => {
                         if result.trim().is_empty() {
                             debug!("Apple Intelligence returned an empty response");
@@ -453,6 +458,8 @@ pub(crate) struct ProcessedTranscription {
     pub post_process_prompt: Option<String>,
     /// `final_text` is the bare transcript because post-processing failed.
     pub post_process_failed: bool,
+    /// Fork: it failed because the text is too long for the model.
+    pub post_process_too_long: bool,
 }
 
 pub(crate) async fn process_transcription_output(
@@ -465,23 +472,21 @@ pub(crate) async fn process_transcription_output(
     let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
+    let mut post_process_too_long = false; // Fork
 
     if post_process {
+        // Fork: long texts have their own time limit and rules.
+        use crate::fork::long_text::{self, LongOutcome};
         // A reply that's blank once cleaned is no better than none.
-        let outcome = match tokio::time::timeout(
-            POST_PROCESS_TIMEOUT,
-            post_process_transcription(&settings, &final_text),
-        )
-        .await
-        {
-            Ok(PostProcessOutcome::Done(text)) => non_blank_post_processed_text(text)
-                .map_or(PostProcessOutcome::Failed, PostProcessOutcome::Done),
-            Ok(outcome) => outcome,
-            Err(_) => {
-                warn!(
-                    "Post-processing timed out after {:?}; pasting the original transcription",
-                    POST_PROCESS_TIMEOUT
-                );
+        let outcome = match long_text::post_process(&settings, &final_text).await {
+            LongOutcome::Processed(PostProcessOutcome::Done(text)) => {
+                non_blank_post_processed_text(text)
+                    .map_or(PostProcessOutcome::Failed, PostProcessOutcome::Done)
+            }
+            LongOutcome::Processed(outcome) => outcome,
+            LongOutcome::TimedOut => PostProcessOutcome::Failed,
+            LongOutcome::TooLong => {
+                post_process_too_long = true;
                 PostProcessOutcome::Failed
             }
         };
@@ -510,6 +515,7 @@ pub(crate) async fn process_transcription_output(
         post_processed_text,
         post_process_prompt,
         post_process_failed,
+        post_process_too_long, // Fork
     }
 }
 
@@ -591,7 +597,11 @@ impl ShortcutAction for TranscribeAction {
             streaming: model_supports_streaming,
             long_form: false,
         };
-        if live_decode(expected_model, settings.long_form_chunking) != LiveDecode::None {
+        crate::fork::live::dictation_started(app); // Fork
+        if live_decode(expected_model, settings.long_form_chunking) != LiveDecode::None
+            || crate::fork::live::enabled()
+        // Fork
+        {
             tm.start_stream();
         }
         let plan_elapsed = plan_started.elapsed();
@@ -681,6 +691,7 @@ impl ShortcutAction for TranscribeAction {
             // Starting failed (for example due to blocked microphone permissions).
             // Revert UI state so we don't stay stuck in the recording overlay.
             tm.cancel_stream();
+            crate::fork::live::dictation_over(app, true); // Fork
             set_tray_state(app, TrayIconState::Idle);
             if let Some(err) = recording_error {
                 notices::raise(
@@ -714,6 +725,7 @@ impl ShortcutAction for TranscribeAction {
         let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
         let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
 
+        crate::fork::live::dictation_stopping(app); // Fork
         set_tray_state(app, TrayIconState::Transcribing);
         // Stop should give immediate visual feedback. Live streaming can keep
         // the larger panel, but it still switches from listening to a working
@@ -859,7 +871,7 @@ impl ShortcutAction for TranscribeAction {
 
                             // Save to history if WAV was saved
                             if wav_saved {
-                                if let Err(err) = hm.save_entry(
+                                match hm.save_entry(
                                     file_name,
                                     transcription,
                                     post_process,
@@ -867,7 +879,11 @@ impl ShortcutAction for TranscribeAction {
                                     processed.post_process_prompt.clone(),
                                     language,
                                 ) {
-                                    error!("Failed to save history entry: {}", err);
+                                    Ok(entry) => crate::fork::live::dictation_saved(
+                                        entry.id,
+                                        &entry.file_name,
+                                    ), // Fork
+                                    Err(err) => error!("Failed to save history entry: {}", err),
                                 }
                             }
 
@@ -891,6 +907,7 @@ impl ShortcutAction for TranscribeAction {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
                                 let post_process_failed = processed.post_process_failed;
+                                let too_long = processed.post_process_too_long; // Fork
                                 let rm_for_paste = Arc::clone(&rm);
                                 // Taken before the paste thread exists, and so
                                 // before the next session can start.
@@ -931,6 +948,12 @@ impl ShortcutAction for TranscribeAction {
                                                         Notice::new(
                                                             NoticeCode::PostProcessFailed,
                                                             NoticeSource::Dictation,
+                                                        )
+                                                        // Fork
+                                                        .with_detail(
+                                                            crate::fork::long_text::notice_detail(
+                                                                too_long,
+                                                            ),
                                                         )
                                                     });
                                                     (TranscriptionOutcome::Typed, notice)
@@ -1010,7 +1033,7 @@ impl ShortcutAction for TranscribeAction {
                             );
                             // Save entry with empty text so user can retry
                             if wav_saved {
-                                if let Err(save_err) = hm.save_entry(
+                                match hm.save_entry(
                                     file_name,
                                     String::new(),
                                     post_process,
@@ -1018,7 +1041,13 @@ impl ShortcutAction for TranscribeAction {
                                     None,
                                     None,
                                 ) {
-                                    error!("Failed to save failed history entry: {}", save_err);
+                                    Ok(entry) => crate::fork::live::dictation_saved(
+                                        entry.id,
+                                        &entry.file_name,
+                                    ), // Fork
+                                    Err(save_err) => {
+                                        error!("Failed to save failed history entry: {}", save_err)
+                                    }
                                 }
                             }
                             set_tray_state(&ah, TrayIconState::Idle);

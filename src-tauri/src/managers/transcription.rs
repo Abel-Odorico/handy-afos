@@ -23,7 +23,7 @@ use anyhow::Result;
 use chunked::{ChunkSetup, ChunkedDecode};
 use live::LiveSession;
 use log::{debug, error, info, warn};
-use policy::{batch_decode, live_decode, BatchDecode, ModelTraits};
+use policy::{batch_decode, live_decode, BatchDecode, LiveDecode, ModelTraits};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -36,6 +36,10 @@ use tauri_specta::Event;
 use transcribe_cpp::{Backend, RunOptions, Task, Transcript};
 
 mod chunked;
+#[path = "../fork/live/decode.rs"]
+mod fork_live; // Fork: transcription while recording
+#[path = "../fork/timed.rs"]
+mod fork_timed; // Fork: transcription by voice
 mod job;
 mod live;
 pub mod policy;
@@ -890,6 +894,11 @@ impl TranscriptionManager {
             ModelTraits::of(&info),
             get_settings(&self.app_handle).long_form_chunking,
         );
+        // Fork: Whisper too, so a long recording is nearly done when it ends.
+        let mode = match mode {
+            LiveDecode::None if crate::fork::live::enabled() => LiveDecode::Chunked,
+            mode => mode,
+        };
         let Some(mut session) = LiveSession::begin(self, mode, &info, &model_id) else {
             // Nothing to decode live: the recording is transcribed in batch.
             self.router.clear();
@@ -898,7 +907,8 @@ impl TranscriptionManager {
         };
         self.touch_activity();
 
-        while let Ok(cmd) = rx.recv() {
+        // Fork: between frames, preview the words not decoded yet.
+        while let Some(cmd) = next_command(&rx, || session.preview()) {
             match cmd {
                 StreamCmd::Feed(pcm) => {
                     // Audio queued ahead of a cancel is dropped, not decoded.
@@ -1430,7 +1440,25 @@ fn agreed_language(transcripts: &[Transcript]) -> Option<String> {
         .filter(|first| detected.all(|language| language.as_ref() == Some(first)))
 }
 
+/// Fork: the next command, running `idle` whenever none is waiting. `None` once
+/// the channel closes.
+fn next_command(rx: &mpsc::Receiver<StreamCmd>, mut idle: impl FnMut()) -> Option<StreamCmd> {
+    loop {
+        match rx.try_recv() {
+            Ok(cmd) => return Some(cmd),
+            Err(mpsc::TryRecvError::Disconnected) => return None,
+            Err(mpsc::TryRecvError::Empty) => idle(),
+        }
+        match rx.recv_timeout(fork_live::IDLE) {
+            Ok(cmd) => return Some(cmd),
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+    }
+}
+
 fn emit_stream_text(app_handle: &AppHandle, committed: &str, tentative: &str) {
+    crate::fork::live::dictation_streamed(app_handle, committed, tentative); // Fork
     let _ = StreamTextEvent {
         committed: committed.to_string(),
         tentative: tentative.to_string(),

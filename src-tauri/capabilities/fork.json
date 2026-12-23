@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "fork-call-card",
+  "description": "Fork: the call card (src/fork/calls) only listens to events",
+  "windows": ["fork_call"],
+  "permissions": ["core:event:default"]
+}

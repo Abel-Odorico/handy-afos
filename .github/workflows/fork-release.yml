@@ -1,0 +1,243 @@
+# Fork-only: builds the installers of this fork and publishes them on the
+# Releases page. Kept apart from upstream's release.yml/build.yml, which need
+# upstream's signing secrets. See FORK.md.
+#
+# Run it from Actions > "Fork Release" > Run workflow, or push to the
+# "fork-release" branch.
+name: "Fork Release"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["fork-release"]
+
+permissions:
+  contents: write
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release-id: ${{ steps.release.outputs.result }}
+      version: ${{ steps.version.outputs.version }}
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Upstream's version with this run's number folded into the patch
+      # (0.10.3, run 7 -> 0.10.3007), so every fork build is newer than the
+      # last and still a plain numeric version, which the Windows bundlers need.
+      - name: Compute version
+        id: version
+        shell: bash
+        run: |
+          BASE=$(jq -r .version src-tauri/tauri.conf.json)
+          IFS=. read -r MAJOR MINOR PATCH <<< "$BASE"
+          VERSION="$MAJOR.$MINOR.$((PATCH * 1000 + GITHUB_RUN_NUMBER % 1000))"
+          echo "Upstream $BASE -> fork $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # What changed since the last fork release, shown in the app's update
+      # prompt (the updater reads the release text).
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          git fetch --tags --quiet || true
+          PREV=$(git tag --list 'abel-v*' --sort=-creatordate | head -n1)
+          RANGE=${PREV:+$PREV..}HEAD
+          {
+            echo "notes<<EOF_NOTES"
+            # Only features and fixes; chores, docs and work in progress stay out.
+            git log $RANGE --no-merges --format='%s' -- src src-tauri \
+              | grep -E '^(feat|fix)(\(.*\))?: ' | sed -E 's/^[a-z]+(\(.*\))?: /- /' | head -n 15 || true
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        id: release
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const version = "${{ steps.version.outputs.version }}";
+            const { data } = await github.rest.repos.createRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag_name: `abel-v${version}`,
+              target_commitish: context.sha,
+              name: `Vozerio ${version}`,
+              body: [
+                "Novidades:",
+                ${{ toJSON(steps.notes.outputs.notes) }},
+                "",
+                "Vozerio is based on Handy by CJ Pais (MIT) and is not affiliated with it.",
+                "Build with the Painel, Transcrições and Participantes tabs.",
+                "Voice separation (Participantes) downloads its model (~109 MB) the first time. Recognizing a voice you named works on macOS only.",
+                "",
+                "- macOS with Apple chip (M1 or newer): `aarch64.dmg`",
+                "- macOS with Intel chip: `x64.dmg`",
+                "- Windows: `-setup.exe`",
+                "",
+                "The macOS build is not notarized: the first time, right-click the app > Open, or allow it in System Settings > Privacy & Security.",
+              ].join("\n"),
+              draft: true,
+            });
+            return data.id;
+
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-26 # Apple Silicon; macOS 26 SDK for Apple Intelligence
+            target: aarch64-apple-darwin
+            args: "--target aarch64-apple-darwin --bundles app,dmg"
+          - platform: macos-latest # Intel Macs, cross-compiled like upstream
+            target: x86_64-apple-darwin
+            args: "--target x86_64-apple-darwin --bundles app,dmg"
+          - platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: "--bundles nsis"
+    runs-on: ${{ matrix.platform }}
+    env:
+      # One secret, FORK_KEYS, made by the "Fork Keys" workflow (see FORK.md):
+      # the updater's key pair and the macOS signing certificate.
+      HAS_KEYS: ${{ secrets.FORK_KEYS != '' }}
+    steps:
+      - name: Enable long paths (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+            -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+          git config --system core.longpaths true
+
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Read FORK_KEYS
+        if: env.HAS_KEYS == 'true'
+        shell: bash
+        env:
+          FORK_KEYS: ${{ secrets.FORK_KEYS }}
+        run: |
+          get() { printf '%s\n' "$FORK_KEYS" | tr -d '\r' | sed -n "s/^$1=//p" | head -n1; }
+          PRIV=$(get UPDATER_PRIVATE_KEY); PUB=$(get UPDATER_PUBKEY); CERT=$(get MAC_CERT)
+          test -n "$PRIV" && test -n "$PUB" && test -n "$CERT"
+          echo "::add-mask::$PRIV"
+          echo "::add-mask::$CERT"
+          {
+            echo "TAURI_SIGNING_PRIVATE_KEY=$PRIV"
+            echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD="
+            echo "FORK_UPDATER_PUBKEY=$PUB"
+            echo "FORK_MAC_CERT=$CERT"
+          } >> "$GITHUB_ENV"
+
+      - name: Fork config with this build's version
+        shell: bash
+        run: |
+          # Updater files (and the in-app update prompt) need the key pair.
+          jq --arg v "${{ needs.create-release.outputs.version }}" \
+            --argjson updater "$HAS_KEYS" \
+            --arg pub "${FORK_UPDATER_PUBKEY:-}" \
+            '. + {version: $v} | .bundle.createUpdaterArtifacts = $updater
+             | if $pub != "" then .plugins.updater.pubkey = $pub else . end' \
+            src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/tauri.fork.conf.json"
+          cat "$RUNNER_TEMP/tauri.fork.conf.json"
+
+      # The Windows steps below mirror upstream's build.yml.
+      - name: Install Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
+      - name: Locate VC++ runtime redist (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsRoot = & $vswhere -latest -products * -property installationPath
+          $versionFile = Join-Path $vsRoot "VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt"
+          $redistVersion = (Get-Content $versionFile).Trim()
+          $archDir = Join-Path $vsRoot "VC\Redist\MSVC\$redistVersion\x64"
+          $crt = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.CRT" | Sort-Object Name | Select-Object -Last 1
+          $omp = Get-ChildItem $archDir -Directory -Filter "Microsoft.VC*.OpenMP" | Sort-Object Name | Select-Object -Last 1
+          $dirs = "$($crt.FullName);$($omp.FullName)"
+          Write-Host "HANDY_VC_REDIST_DIRS=$dirs"
+          Add-Content -Path $env:GITHUB_ENV -Value "HANDY_VC_REDIST_DIRS=$dirs"
+
+      - name: Install SPIRV-Headers (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install spirv-headers:x64-windows
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install spirv-headers failed" }
+          $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
+          $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
+          Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
+
+      # A self-signed certificate (not Apple's): the app keeps the same
+      # identity from one version to the next, so macOS keeps its Microphone
+      # and Accessibility permissions across updates. Without it the app is
+      # ad-hoc signed and macOS asks for them again after every update.
+      - name: Import signing certificate (macOS)
+        if: runner.os == 'macOS' && env.HAS_KEYS == 'true'
+        run: |
+          KC=fork-build.keychain
+          KC_PASS=$(openssl rand -hex 16)
+          echo "$FORK_MAC_CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PASS" $KC
+          security default-keychain -s $KC
+          security unlock-keychain -p "$KC_PASS" $KC
+          security set-keychain-settings -t 7200 -u $KC
+          security import "$RUNNER_TEMP/cert.p12" -k $KC -P handy-fork -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" $KC
+          rm "$RUNNER_TEMP/cert.p12"
+          ID=$(security find-identity -p codesigning $KC | awk '/"Handy Abel"/ {print $2; exit}')
+          test -n "$ID"
+          echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
+
+      - run: bun install
+
+      # Recognizing people by voice (Participants tab) runs on macOS only; its
+      # model is bundled as an app resource.
+      - name: Download the voice recognition model (macOS)
+        if: runner.os == 'macOS'
+        run: scripts/fork-fetch-diarization-models.sh
+
+      - name: Build and upload to the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.create-release.outputs.release-id }}
+          args: ${{ matrix.args }} --config ${{ runner.temp }}/tauri.fork.conf.json
+          # Becomes the "notes" of latest.json, shown in the app's update prompt.
+          releaseBody: ${{ needs.create-release.outputs.notes }}
+
+  publish:
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            // Published last, so the app only sees a version once every
+            // installer (and latest.json) is there.
+            await github.rest.repos.updateRelease({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              release_id: ${{ needs.create-release.outputs.release-id }},
+              draft: false,
+            });

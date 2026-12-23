@@ -197,7 +197,8 @@ fn force_overlay_topmost(overlay_window: &tauri::webview::WebviewWindow) {
     });
 }
 
-fn get_monitor_with_cursor(app_handle: &AppHandle) -> Option<tauri::Monitor> {
+// Fork: pub(crate), for the call card.
+pub(crate) fn get_monitor_with_cursor(app_handle: &AppHandle) -> Option<tauri::Monitor> {
     if let Some(mouse_location) = input::get_cursor_position(app_handle) {
         if let Ok(monitors) = app_handle.available_monitors() {
             for monitor in monitors {
@@ -296,6 +297,30 @@ fn calculate_overlay_position(
         }
     };
 
+    // Fork: the user may have dragged the overlay elsewhere. On macOS the menu
+    // bar isn't part of the screen it can go to.
+    #[cfg(target_os = "macos")]
+    let screen_top = monitor.work_area().position.y as f64 / scale;
+    #[cfg(not(target_os = "macos"))]
+    let screen_top = monitor_y;
+    let (x, y) = crate::fork::overlay_drag::adjust(
+        app_handle,
+        crate::fork::overlay_drag::Rect {
+            x: monitor_x,
+            y: screen_top,
+            width: monitor_width,
+            height: monitor_y + monitor.size().height as f64 / scale - screen_top,
+        },
+        crate::fork::overlay_drag::Rect {
+            x,
+            y,
+            width,
+            height,
+        },
+        1.0,
+        settings.overlay_position,
+    );
+
     Some((x, y))
 }
 
@@ -378,6 +403,25 @@ fn place_windows_overlay(
         logical_height,
         settings::get_settings(app_handle).overlay_position,
     );
+    // Fork: the user may have dragged the overlay elsewhere.
+    let (x, y) = crate::fork::overlay_drag::adjust(
+        app_handle,
+        crate::fork::overlay_drag::Rect {
+            x: monitor.position().x as f64,
+            y: monitor.position().y as f64,
+            width: monitor.size().width as f64,
+            height: monitor.size().height as f64,
+        },
+        crate::fork::overlay_drag::Rect {
+            x: x as f64,
+            y: y as f64,
+            width: width as f64,
+            height: height as f64,
+        },
+        monitor.scale_factor() * text_scale,
+        settings::get_settings(app_handle).overlay_position,
+    );
+    let (x, y) = (x.round() as i32, y.round() as i32);
     let hwnd = overlay_window
         .hwnd()
         .map_err(|error| format!("failed to get overlay window handle: {error}"))?;

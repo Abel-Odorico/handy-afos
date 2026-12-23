@@ -257,6 +257,17 @@ fn serve_stream(
     Ok(())
 }
 
+/// Fork: makes this process a worker of the app, as `run` does, and returns the
+/// stream to answer on.
+pub(crate) fn claim_worker_process() -> io::Result<File> {
+    crate::memory::init_allocator();
+    #[cfg(unix)]
+    ignore_app_signals();
+    #[cfg(target_os = "linux")]
+    set_process_name();
+    take_stdout_for_protocol()
+}
+
 fn not_loaded() -> Response {
     Response::Error("no model loaded".to_string())
 }

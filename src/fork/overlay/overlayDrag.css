@@ -1,0 +1,9 @@
+[data-overlay-drag] {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-overlay-drag]:active {
+  cursor: grabbing;
+}

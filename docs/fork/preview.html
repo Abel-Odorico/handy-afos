@@ -1,0 +1,1845 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia das novas telas do Handy</title>
+    <meta
+      name="claude:search"
+      content="Protótipo clicável das novas telas de um app de ditado por voz: um painel de estatísticas de transcrição, uma visão por participante com tempo de fala de cada pessoa e uma tela de detalhe com busca e exportação. Usa dados fictícios e imita uma janela de app de desktop, com barra lateral e abas, em rosa claro. Parecido com um painel de analytics ou com o histórico de um app de transcrição de reuniões."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fbfbfb, #1f1e1d);
+        --panel: light-dark(#ffffff, #2a2928);
+        --side: light-dark(#f3f1ef, #252423);
+        --line: light-dark(#e7e4e1, #3a3836);
+        --ink: light-dark(#141414, #f2f0ee);
+        --ink2: light-dark(#4f4c49, #c9c5c1);
+        --ink3: light-dark(#86827e, #928e89);
+        --pink: #faa2ca;
+        --pinks: light-dark(#fde3ef, #4a2c3a);
+        --pinkt: light-dark(#b8306f, #ffb8d8);
+        --s1: #e8669f;
+        --s2: #3b8fd9;
+        --s3: #d9952b;
+        --s4: #3aa68a;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--side);
+        color: var(--ink);
+        font:
+          15px/1.5 Inter,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        overflow-x: clip;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 2px solid var(--pinkt);
+        outline-offset: 2px;
+      }
+      .note {
+        padding: 10px 16px;
+        font-size: 13px;
+        color: var(--ink2);
+        background: var(--pinks);
+        text-align: center;
+      }
+      .note b {
+        color: var(--ink);
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        max-width: 1240px;
+        margin: 0 auto;
+        min-height: calc(100vh - 40px);
+      }
+      aside {
+        padding: 18px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px 16px;
+        font-weight: 700;
+        font-size: 22px;
+        letter-spacing: -0.02em;
+      }
+      .logo svg {
+        width: 28px;
+        height: 28px;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 0;
+        background: none;
+        text-align: start;
+        font-size: 14px;
+        color: var(--ink2);
+        min-height: 40px;
+      }
+      .nav svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+      }
+      .nav.on {
+        background: var(--pink);
+        color: #141414;
+        font-weight: 600;
+      }
+      .nav.off {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .nav .tag {
+        margin-inline-start: auto;
+        white-space: nowrap;
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 99px;
+        background: var(--pinks);
+        color: var(--pinkt);
+        font-weight: 600;
+      }
+      .nav.on .tag {
+        background: #ffffff99;
+        color: #7a1d48;
+      }
+      main {
+        background: var(--bg);
+        border-inline-start: 1px solid var(--line);
+        padding: 24px 20px 60px;
+      }
+      .wrap {
+        max-width: 780px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0;
+        line-height: 1.2;
+      }
+      h2 {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink3);
+        margin: 0 0 6px 4px;
+      }
+      .seg {
+        display: flex;
+        gap: 2px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 2px;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        padding: 6px 11px;
+        border-radius: 7px;
+        font-size: 13px;
+        color: var(--ink2);
+        min-height: 36px;
+      }
+      .seg button.on {
+        background: var(--pink);
+        color: #141414;
+        font-weight: 600;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tile {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .tile p {
+        margin: 0;
+        font-size: 12px;
+        color: var(--ink3);
+      }
+      .tile b {
+        display: block;
+        font-size: 21px;
+        margin-top: 2px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .box {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .chart {
+        padding: 12px 16px;
+      }
+      .readout {
+        font-size: 12px;
+        color: var(--ink3);
+        height: 18px;
+        margin: 0 0 8px;
+        font-variant-numeric: tabular-nums;
+      }
+      .bars {
+        display: flex;
+        align-items: flex-end;
+        height: 128px;
+        gap: 2px;
+        border-bottom: 1px solid var(--line);
+        touch-action: pan-y;
+      }
+      .bars div {
+        flex: 1;
+        height: 100%;
+        display: flex;
+        align-items: flex-end;
+      }
+      .bars i {
+        display: block;
+        width: 100%;
+        background: var(--pink);
+        border-radius: 3px 3px 0 0;
+        transition: opacity 0.15s;
+      }
+      .bars.hov i {
+        opacity: 0.45;
+      }
+      .bars.hov div.act i {
+        opacity: 1;
+      }
+      .labels {
+        display: flex;
+        gap: 2px;
+        margin-top: 4px;
+      }
+      .labels span {
+        flex: 1;
+        font-size: 10px;
+        color: var(--ink3);
+        text-align: center;
+        white-space: nowrap;
+        overflow: visible;
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        padding: 14px 16px;
+        font-size: 14px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 3px 0;
+      }
+      .row span:last-child {
+        font-variant-numeric: tabular-nums;
+      }
+      .meter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        margin: 2px 0 8px;
+        overflow: hidden;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        background: var(--pink);
+      }
+      .small {
+        font-size: 12px;
+        color: var(--ink3);
+        margin: 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      th {
+        font-size: 12px;
+        color: var(--ink3);
+        font-weight: 500;
+        text-align: start;
+        padding: 8px 10px;
+      }
+      td {
+        padding: 8px 10px;
+        border-top: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .num {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      tbody tr {
+        cursor: pointer;
+      }
+      tbody tr:hover {
+        background: var(--pinks);
+      }
+      .when {
+        white-space: nowrap;
+        color: var(--ink2);
+      }
+      .txt {
+        color: var(--ink2);
+      }
+      .kind {
+        font-size: 11px;
+        color: var(--ink3);
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 99px;
+        background: var(--pinks);
+        color: var(--pinkt);
+        font-weight: 600;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex: none;
+        display: inline-block;
+      }
+      /* participantes */
+      .recs {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+      .rec {
+        flex: none;
+        text-align: start;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        min-width: 190px;
+      }
+      .rec.on {
+        border-color: var(--pinkt);
+        box-shadow: 0 0 0 1px var(--pinkt);
+      }
+      .rec b {
+        display: block;
+        font-size: 14px;
+      }
+      .rec span {
+        font-size: 12px;
+        color: var(--ink3);
+      }
+      .timeline {
+        display: flex;
+        height: 34px;
+        border-radius: 7px;
+        overflow: hidden;
+        margin: 6px 16px 4px;
+        background: var(--line);
+      }
+      .timeline i {
+        display: block;
+        height: 100%;
+        cursor: pointer;
+      }
+      .tlax {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: var(--ink3);
+        margin: 0 16px 12px;
+      }
+      .people {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 8px;
+      }
+      .person {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        text-align: start;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .person.on {
+        border-color: currentColor;
+      }
+      .pname {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pname input {
+        border: 1px solid transparent;
+        background: none;
+        border-radius: 6px;
+        padding: 4px 6px;
+        font-weight: 600;
+        font-size: 16px;
+        width: 100%;
+        color: var(--ink);
+      }
+      .pname input:hover,
+      .pname input:focus {
+        border-color: var(--line);
+        background: var(--bg);
+      }
+      .pbig {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .pstats {
+        display: flex;
+        gap: 14px;
+        font-size: 12px;
+        color: var(--ink3);
+      }
+      .pbar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .pbar i {
+        display: block;
+        height: 100%;
+      }
+      .lines {
+        display: flex;
+        flex-direction: column;
+      }
+      .line {
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px 16px;
+        border-top: 1px solid var(--line);
+        cursor: pointer;
+        background: none;
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 0;
+        text-align: start;
+        width: 100%;
+      }
+      .line:first-child {
+        border-top: 0;
+      }
+      .line:hover {
+        background: var(--pinks);
+      }
+      .line.cur {
+        background: var(--pinks);
+      }
+      .ts {
+        font-size: 12px;
+        color: var(--ink3);
+        font-variant-numeric: tabular-nums;
+        padding-top: 2px;
+      }
+      .who {
+        font-size: 12px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 2px;
+      }
+      .line p {
+        margin: 0;
+        color: var(--ink);
+      }
+      mark {
+        background: var(--pink);
+        color: #141414;
+        border-radius: 3px;
+        padding: 0 1px;
+      }
+      /* transcrições */
+      .tools {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .search {
+        flex: 1 1 240px;
+        position: relative;
+      }
+      .search input {
+        width: 100%;
+        padding: 10px 12px 10px 36px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--panel);
+        font-size: 16px;
+        min-height: 44px;
+      }
+      .search svg {
+        position: absolute;
+        left: 11px;
+        top: 13px;
+        width: 18px;
+        height: 18px;
+        stroke: var(--ink3);
+        fill: none;
+        stroke-width: 2;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .list {
+        max-height: 640px;
+        overflow-y: auto;
+      }
+      .item {
+        display: block;
+        width: 100%;
+        text-align: start;
+        padding: 10px 12px;
+        border: 0;
+        border-top: 1px solid var(--line);
+        background: none;
+      }
+      .item:first-child {
+        border-top: 0;
+      }
+      .item.on {
+        background: var(--pinks);
+      }
+      .item small {
+        display: block;
+        font-size: 11px;
+        color: var(--ink3);
+      }
+      .item span {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-size: 13px;
+        color: var(--ink2);
+      }
+      .dhead {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .dhead h3 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.25;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 12px;
+        color: var(--ink3);
+      }
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .btn.pri {
+        background: var(--pink);
+        border-color: var(--pink);
+        color: #141414;
+        font-weight: 600;
+      }
+      .player {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .play {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 0;
+        background: var(--pink);
+        color: #141414;
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .play svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+      }
+      .prog {
+        flex: 1;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        position: relative;
+        cursor: pointer;
+      }
+      .prog i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--pinkt);
+        border-radius: 3px;
+      }
+      .find {
+        font-size: 12px;
+        color: var(--ink3);
+      }
+      .empty {
+        padding: 24px 16px;
+        color: var(--ink3);
+        font-size: 14px;
+      }
+      /* modal */
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: #0007;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 9;
+      }
+      .modal.open {
+        display: flex;
+      }
+      .sheet {
+        background: var(--panel);
+        border-radius: 14px;
+        width: min(640px, 100%);
+        max-height: 90vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--line);
+      }
+      .sheet header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .sheet pre {
+        margin: 0;
+        padding: 14px 16px;
+        overflow: auto;
+        font-size: 12.5px;
+        line-height: 1.5;
+        background: var(--bg);
+        flex: 1;
+        white-space: pre-wrap;
+      }
+      .sheet footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+        flex-wrap: wrap;
+      }
+      pre,
+      .scroll {
+        overflow-x: auto;
+      }
+      @media (max-width: 860px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        aside {
+          flex-direction: row;
+          overflow-x: auto;
+          padding: 10px 10px 8px;
+          gap: 4px;
+          position: sticky;
+          top: 0;
+          z-index: 5;
+          background: var(--side);
+          border-bottom: 1px solid var(--line);
+        }
+        .app {
+          min-height: 0;
+          grid-template-rows: auto 1fr;
+        }
+        aside {
+          align-self: start;
+        }
+        .logo {
+          padding: 4px 8px 4px 2px;
+          font-size: 18px;
+          flex: none;
+        }
+        .nav {
+          flex: none;
+          white-space: nowrap;
+        }
+        .nav.off {
+          display: none;
+        }
+        main {
+          border: 0;
+          padding: 18px 12px 60px;
+        }
+        .tiles {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .list {
+          max-height: 260px;
+        }
+      }
+      @media (max-width: 600px) {
+        .split {
+          grid-template-columns: 1fr;
+        }
+        table {
+          font-size: 13px;
+        }
+        .hide-s {
+          display: none;
+        }
+        td,
+        th {
+          padding: 8px 6px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="note">
+      <b>Prévia com dados fictícios.</b> Painel é a fase 1 (já no código).
+      Participantes (fase 2) e Transcrições (fase 3) são propostas.
+    </div>
+    <div class="app">
+      <aside id="side">
+        <div class="logo">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="15" fill="#faa2ca" />
+            <path
+              d="M11 22v-9a1.6 1.6 0 0 1 3.2 0v5m0-7.5a1.6 1.6 0 0 1 3.2 0V18m0-6.5a1.6 1.6 0 0 1 3.2 0V18m0-4a1.6 1.6 0 0 1 3.2 0v4c0 4-2.5 6.5-6.5 6.5-2.5 0-4-1-5.5-3"
+              fill="none"
+              stroke="#382731"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            /></svg
+          >handy
+        </div>
+        <button class="nav off" tabindex="-1">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+            /></svg
+          >Geral
+        </button>
+        <button class="nav off" tabindex="-1">
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="5" width="14" height="14" rx="2" />
+            <path
+              d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"
+            /></svg
+          >Modelos
+        </button>
+        <button class="nav off" tabindex="-1">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" /></svg
+          >Pós-processamento
+        </button>
+        <button class="nav off" tabindex="-1">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5M12 7v5l4 2" /></svg
+          >Histórico
+        </button>
+        <button class="nav" data-v="painel">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="9" rx="1" />
+            <rect x="14" y="3" width="7" height="5" rx="1" />
+            <rect x="14" y="12" width="7" height="9" rx="1" />
+            <rect x="3" y="16" width="7" height="5" rx="1" /></svg
+          >Painel
+        </button>
+        <button class="nav" data-v="participantes">
+          <svg viewBox="0 0 24 24">
+            <circle cx="9" cy="8" r="4" />
+            <path
+              d="M2 21v-1a6 6 0 0 1 12 0v1M16 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"
+            /></svg
+          >Participantes<span class="tag">fase 2</span>
+        </button>
+        <button class="nav" data-v="transcricoes">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"
+            />
+            <path d="M14 3v6h6M8 13h8M8 17h5" /></svg
+          >Transcrições<span class="tag">fase 3</span>
+        </button>
+        <button class="nav off" tabindex="-1">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 16v-4M12 8h.01" /></svg
+          >Sobre
+        </button>
+      </aside>
+      <main>
+        <section class="wrap" id="v-painel"></section>
+        <section class="wrap" id="v-participantes" hidden></section>
+        <section class="wrap" id="v-transcricoes" hidden></section>
+      </main>
+    </div>
+    <div
+      class="modal"
+      id="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mtitle"
+    >
+      <div class="sheet">
+        <header>
+          <b id="mtitle">Exportar transcrição</b>
+          <div class="seg" id="mfmt"></div>
+        </header>
+        <pre id="mpre"></pre>
+        <footer>
+          <span class="small" id="mhint"
+            >No app, isto salva um arquivo. Aqui você pode copiar o
+            conteúdo.</span
+          ><span style="display: flex; gap: 8px"
+            ><button class="btn" id="mclose">Fechar</button
+            ><button class="btn pri" id="mcopy">Copiar</button></span
+          >
+        </footer>
+      </div>
+    </div>
+    <script>
+      {
+        const $ = (s) => document.querySelector(s);
+        const esc = (s) =>
+          String(s).replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;",
+              })[c],
+          );
+        const nf = (n, d = 0) =>
+          new Intl.NumberFormat("pt-BR", { maximumFractionDigits: d }).format(
+            n,
+          );
+        const dayF = new Intl.DateTimeFormat("pt-BR", {
+          day: "numeric",
+          month: "short",
+        });
+        const dtF = new Intl.DateTimeFormat("pt-BR", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const fullF = new Intl.DateTimeFormat("pt-BR", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const TYPING_WPM = 40;
+        const dur = (ms) => {
+          const t = Math.round(ms / 1000),
+            h = Math.floor(t / 3600),
+            m = Math.floor((t % 3600) / 60),
+            s = t % 60;
+          return h
+            ? `${h}h ${String(m).padStart(2, "0")}m`
+            : m
+              ? `${m}m ${String(s).padStart(2, "0")}s`
+              : `${s}s`;
+        };
+        const clock = (s) => {
+          s = Math.round(s);
+          const h = Math.floor(s / 3600),
+            m = Math.floor((s % 3600) / 60),
+            x = s % 60;
+          return (
+            (h ? h + ":" + String(m).padStart(2, "0") : m) +
+            ":" +
+            String(x).padStart(2, "0")
+          );
+        };
+        const wc = (t) => t.trim().split(/\s+/).filter(Boolean).length;
+
+        /* ---------- dados fictícios ---------- */
+        let seed = 20261218;
+        const rnd = () => {
+          seed |= 0;
+          seed = (seed + 0x6d2b79f5) | 0;
+          let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const pick = (a) => a[Math.floor(rnd() * a.length)];
+        const PT = [
+          "Oi Marina, consegue me mandar a planilha atualizada até amanhã cedo? Preciso fechar os números antes da reunião.",
+          "Lembrar de pagar o boleto da internet e ligar para o condomínio sobre a vaga da garagem.",
+          "A função de exportação precisa tratar o caso em que o arquivo já existe. Hoje ela sobrescreve sem avisar.",
+          "Obrigado pelo retorno rápido. Vou revisar a proposta com a equipe e te respondo na sexta.",
+          "Ideia para o artigo: comparar o tempo de digitação com o tempo de ditado ao longo de um mês.",
+          "Pessoal, a reunião de quinta foi remarcada para as dez. Quem não puder, me avisa por aqui.",
+          "Corrigir o bug do atalho que não dispara quando o app está em segundo plano no macOS.",
+          "Comprar café, pão integral, ovos e detergente. Ver se tem promoção de azeite.",
+          "Resumo do dia: terminei a tela do painel, faltam os testes e a tradução para o inglês.",
+          "Bom dia, tudo bem? Queria confirmar o horário da consulta de terça às quatro.",
+          "O cliente pediu para incluir o relatório mensal em PDF além da planilha.",
+          "Anotar: o modelo Parakeet ficou mais rápido que o Whisper médio nos meus testes.",
+          "Preciso revisar o contrato antes de assinar. A cláusula de rescisão está confusa.",
+          "Vamos marcar um café na semana que vem para falar do projeto novo?",
+          "Escrever o e-mail de boas-vindas para os dois novos integrantes do time.",
+          "Hoje o treino foi de quarenta minutos, cinco quilômetros em ritmo leve.",
+          "Revisar o pull request do Diego e deixar comentários sobre a parte de banco de dados.",
+          "Mensagem para a família: chego no sábado por volta do meio-dia, não precisa me buscar.",
+          "Adicionar ao backlog: filtro por idioma no painel e gráfico de palavras por semana.",
+          "A apresentação ficou boa, mas o slide sete tem dados demais. Dá para dividir em dois.",
+        ];
+        const EN = [
+          "Quick update: the build is green again and the release notes are in the shared folder.",
+          "Thanks for the intro. Happy to set up a call next week, Tuesday or Wednesday works.",
+          "Note to self: check the microphone gain before the podcast recording.",
+          "Can you share the latest numbers for the quarterly review deck?",
+        ];
+        const ES = [
+          "Hola Lucía, te mando el documento revisado esta tarde.",
+          "Recordar comprar los billetes para el viaje de marzo.",
+        ];
+        const HOURS = [
+          0, 0, 0, 0, 0, 0, 1, 3, 7, 10, 11, 9, 4, 6, 9, 10, 9, 7, 4, 3, 4, 5,
+          3, 1,
+        ];
+        const hourPick = () => {
+          const tot = HOURS.reduce((a, b) => a + b);
+          let r = rnd() * tot;
+          for (let h = 0; h < 24; h++) {
+            r -= HOURS[h];
+            if (r <= 0) return h;
+          }
+          return 10;
+        };
+
+        const MEET = [
+          {
+            title: "Reunião semanal do produto.m4a",
+            days: 2,
+            hour: 10,
+            dur: 32 * 60,
+            lang: "pt",
+            names: ["Pessoa 1", "Pessoa 2", "Pessoa 3"],
+            lines: [
+              [
+                0,
+                "Bom dia, gente. Vamos começar pelo status do painel, que era a prioridade da semana.",
+              ],
+              [
+                1,
+                "O painel está pronto no branch. Já mostra transcrições, palavras, tempo de áudio e o ritmo de fala.",
+              ],
+              [0, "E o tempo economizado, como vocês calcularam?"],
+              [
+                1,
+                "A gente compara com digitar a quarenta palavras por minuto e desconta o tempo que você passou falando.",
+              ],
+              [
+                2,
+                "Eu testei ontem com uma semana de uso e deu umas duas horas economizadas. Faz sentido para mim.",
+              ],
+              [
+                0,
+                "Ótimo. E a parte de separar quem falou em reunião, a fase dois?",
+              ],
+              [
+                2,
+                "A proposta é usar o sherpa onnx, que roda local e não precisa de Python. O pyannote é mais preciso, mas pesa mais.",
+              ],
+              [
+                1,
+                "Eu prefiro começar com o sherpa e medir. Se errar muito em reunião com quatro pessoas, a gente reavalia.",
+              ],
+              [0, "Concordo. Qual o risco maior?"],
+              [
+                2,
+                "Gente falando ao mesmo tempo. Nesses trechos ele tende a juntar duas pessoas numa só.",
+              ],
+              [
+                0,
+                "Tudo bem, desde que dê para renomear e corrigir à mão depois.",
+              ],
+              [
+                1,
+                "Dá sim. Na tela de participantes você clica no nome e troca Pessoa 1 por Marina, por exemplo.",
+              ],
+              [
+                0,
+                "Perfeito. Então fechado: sherpa primeiro, revisão em duas semanas. Obrigada a todos.",
+              ],
+            ],
+          },
+          {
+            title: "Entrevista com cliente.mp3",
+            days: 6,
+            hour: 15,
+            dur: 24 * 60,
+            lang: "pt",
+            names: ["Pessoa 1", "Pessoa 2"],
+            lines: [
+              [
+                0,
+                "Obrigado por topar a conversa. Pode contar como você usa o ditado hoje?",
+              ],
+              [
+                1,
+                "Uso o dia inteiro para responder mensagem e escrever e-mail. Digito muito menos do que antes.",
+              ],
+              [0, "E o que mais te incomoda no fluxo atual?"],
+              [
+                1,
+                "Não consigo achar o que eu ditei semana passada. O histórico some depois de um tempo.",
+              ],
+              [
+                0,
+                "Se tivesse uma busca em tudo que você já ditou, você usaria?",
+              ],
+              [
+                1,
+                "Com certeza. E exportar em texto para colar no Notion também ajudaria muito.",
+              ],
+              [0, "E transcrever arquivos de áudio, tipo reunião gravada?"],
+              [
+                1,
+                "Seria ótimo, desde que separe quem falou. Senão vira um bloco de texto difícil de ler.",
+              ],
+              [
+                0,
+                "Faz sentido. Última pergunta: tempo economizado é um número que te interessa?",
+              ],
+              [
+                1,
+                "Interessa sim, é o tipo de coisa que eu mostraria para o meu chefe.",
+              ],
+            ],
+          },
+          {
+            title: "Podcast episódio 14.wav",
+            days: 13,
+            hour: 20,
+            dur: 48 * 60,
+            lang: "pt",
+            names: ["Pessoa 1", "Pessoa 2"],
+            lines: [
+              [
+                0,
+                "Bem-vindos a mais um episódio. Hoje o assunto é produtividade com voz.",
+              ],
+              [
+                1,
+                "E eu confesso que no começo tinha vergonha de ditar com gente por perto.",
+              ],
+              [
+                0,
+                "Todo mundo tem. Mas depois de uma semana vira hábito, igual áudio no WhatsApp.",
+              ],
+              [
+                1,
+                "O que mudou para mim foi rodar tudo local. Nada sai do computador.",
+              ],
+              [
+                0,
+                "Isso é importante. Privacidade é o argumento que mais convence as pessoas.",
+              ],
+              [
+                1,
+                "E o modelo pequeno já é rápido o bastante para o dia a dia.",
+              ],
+              [
+                0,
+                "Bom, por hoje é isso. Obrigado por ouvir e até o próximo episódio.",
+              ],
+            ],
+          },
+        ];
+
+        const now = new Date();
+        const events = [];
+        let id = 1;
+        for (let d = 119; d >= 0; d--) {
+          const day = new Date(now);
+          day.setHours(0, 0, 0, 0);
+          day.setDate(day.getDate() - d);
+          const wk = day.getDay();
+          const ramp = d > 100 ? 0.4 : d > 60 ? 0.75 : 1;
+          let n = Math.round(
+            (wk === 0 || wk === 6 ? rnd() * 4 : 4 + rnd() * 9) * ramp,
+          );
+          if (rnd() < 0.06) n = 0;
+          for (let k = 0; k < n; k++) {
+            const h = hourPick(),
+              t = new Date(day);
+            t.setHours(h, Math.floor(rnd() * 60), Math.floor(rnd() * 60));
+            if (t > now) continue;
+            const r = rnd(),
+              lang = r < 0.8 ? "pt" : r < 0.93 ? "en" : r < 0.98 ? "es" : null;
+            const pool = lang === "en" ? EN : lang === "es" ? ES : PT,
+              np = 1 + Math.floor(rnd() * rnd() * 4),
+              seen = new Set();
+            for (let z = 0; z < np; z++) seen.add(pick(pool));
+            const text = [...seen].join(" ");
+            const words = wc(text);
+            const ppm = 120 + rnd() * 45;
+            events.push({
+              id: id++,
+              ts: t.getTime() / 1000,
+              kind: "dictation",
+              lang,
+              pp: rnd() < 0.3,
+              words,
+              ms: Math.round((words / ppm) * 60000),
+              text,
+              title: null,
+            });
+          }
+        }
+        MEET.forEach((m, i) => {
+          const t = new Date(now);
+          t.setHours(m.hour, 4, 0, 0);
+          t.setDate(t.getDate() - m.days);
+          let at = 8;
+          const step = (m.dur - 60) / m.lines.length;
+          m.segs = m.lines.map(([s, x], j) => {
+            const st = at;
+            at += step * (0.7 + rnd() * 0.6);
+            return { s, t: Math.min(st, m.dur - 30), x };
+          });
+          m.segs.forEach(
+            (g, j) => (g.end = j < m.segs.length - 1 ? m.segs[j + 1].t : m.dur),
+          );
+          m.id = id++;
+          events.push({
+            id: m.id,
+            ts: t.getTime() / 1000,
+            kind: "file",
+            lang: m.lang,
+            pp: false,
+            words: Math.round((m.dur / 60) * 128),
+            ms: m.dur * 1000,
+            text: m.segs.map((g) => g.x).join(" "),
+            title: m.title,
+            meet: m,
+          });
+        });
+        events.sort((a, b) => a.ts - b.ts);
+        const byId = new Map(events.map((e) => [e.id, e]));
+
+        /* ---------- painel (fase 1) ---------- */
+        const RANGES = [
+          ["7d", "7 dias", 7],
+          ["30d", "30 dias", 30],
+          ["90d", "90 dias", 90],
+          ["all", "Tudo", null],
+        ];
+        let range = "30d";
+        const dayKey = (ts) => {
+          const d = new Date(ts * 1000);
+          d.setHours(0, 0, 0, 0);
+          return d.getTime();
+        };
+        function rangeStart(r) {
+          const days = RANGES.find((x) => x[0] === r)[2];
+          if (days === null) return null;
+          const s = new Date(now);
+          s.setHours(0, 0, 0, 0);
+          s.setDate(s.getDate() - (days - 1));
+          return s.getTime() / 1000;
+        }
+        function summarize(ev, start) {
+          let words = 0,
+            audio = 0,
+            tw = 0,
+            tm = 0,
+            dic = 0,
+            fil = 0,
+            pp = 0;
+          const days = new Map(),
+            langs = new Map();
+          const hours = Array.from({ length: 24 }, (_, hour) => ({
+            hour,
+            words: 0,
+            count: 0,
+          }));
+          for (const e of ev) {
+            words += e.words;
+            if (e.ms > 0) {
+              audio += e.ms;
+              tw += e.words;
+              tm += e.ms;
+            }
+            e.kind === "file" ? fil++ : dic++;
+            if (e.pp) pp++;
+            const k = dayKey(e.ts),
+              b = days.get(k) || { date: k, words: 0, count: 0 };
+            b.words += e.words;
+            b.count++;
+            days.set(k, b);
+            const hb = hours[new Date(e.ts * 1000).getHours()];
+            hb.words += e.words;
+            hb.count++;
+            langs.set(e.lang, (langs.get(e.lang) || 0) + 1);
+          }
+          const perDay = [];
+          const first =
+            start !== null
+              ? dayKey(start)
+              : ev.length
+                ? dayKey(ev[0].ts)
+                : null;
+          if (first !== null) {
+            const c = new Date(first),
+              last = dayKey(now.getTime() / 1000);
+            while (c.getTime() <= last) {
+              perDay.push(
+                days.get(c.getTime()) || {
+                  date: c.getTime(),
+                  words: 0,
+                  count: 0,
+                },
+              );
+              c.setDate(c.getDate() + 1);
+            }
+          }
+          return {
+            count: ev.length,
+            words,
+            audio,
+            pace: tm ? tw / (tm / 60000) : null,
+            saved: Math.max(0, (words / TYPING_WPM) * 60000 - audio),
+            active: days.size,
+            avg: ev.length ? words / ev.length : 0,
+            dic,
+            fil,
+            pp,
+            langs: [...langs]
+              .map(([l, c]) => ({ l, c }))
+              .sort((a, b) => b.c - a.c),
+            perDay,
+            hours,
+          };
+        }
+        const LANG = { pt: "Português", en: "Inglês", es: "Espanhol" };
+        function bars(id, list, every) {
+          const max = Math.max(1, ...list.map((b) => b.v));
+          return `<div class="bars" id="${id}">${list.map((b, i) => `<div data-i="${i}"><i style="height:${b.v ? Math.max(2, (b.v / max) * 128) : 0}px"></i></div>`).join("")}</div>
+  <div class="labels">${list.map((b, i) => `<span>${i % every === 0 ? esc(b.l) : ""}</span>`).join("")}</div>`;
+        }
+        function bindBars(id, list, idle) {
+          const el = document.getElementById(id),
+            ro = el.previousElementSibling;
+          ro.textContent = idle;
+          const act = (t) => {
+            const c = t && t.closest("[data-i]");
+            el.querySelectorAll(".act").forEach((x) =>
+              x.classList.remove("act"),
+            );
+            if (!c) {
+              el.classList.remove("hov");
+              ro.textContent = idle;
+              return;
+            }
+            c.classList.add("act");
+            el.classList.add("hov");
+            ro.textContent = list[c.dataset.i].tip;
+          };
+          el.addEventListener("pointermove", (e) =>
+            act(document.elementFromPoint(e.clientX, e.clientY)),
+          );
+          el.addEventListener("pointerdown", (e) => act(e.target));
+          el.addEventListener("pointerleave", (e) => {
+            if (e.pointerType === "mouse") act(null);
+          });
+        }
+        function renderPainel() {
+          const start = rangeStart(range),
+            ev = events.filter((e) => start === null || e.ts >= start),
+            s = summarize(ev, start);
+          const days = s.perDay.map((d) => ({
+            v: d.words,
+            l: dayF.format(d.date),
+            tip: `${dayF.format(d.date)}: ${nf(d.words)} palavras em ${d.count} transcrições`,
+          }));
+          const hrs = s.hours.map((h) => ({
+            v: h.count,
+            l: String(h.hour),
+            tip: `${h.hour}h: ${h.count} transcrições, ${nf(h.words)} palavras`,
+          }));
+          const recent = [...ev].reverse().slice(0, 15);
+          const tiles = [
+            ["Transcrições", nf(s.count)],
+            ["Palavras", nf(s.words)],
+            ["Tempo de áudio", dur(s.audio)],
+            [
+              "Tempo economizado",
+              dur(s.saved),
+              "Comparado a digitar 40 palavras por minuto",
+            ],
+            ["Ritmo de fala", s.pace ? nf(s.pace) + " ppm" : "–"],
+            ["Tamanho médio", nf(s.avg) + " palavras"],
+            ["Dias ativos", nf(s.active)],
+            ["Pós-processadas", nf(s.pp)],
+          ];
+          $("#v-painel").innerHTML = `
+  <div class="head"><h1>Painel</h1><div class="seg" role="group" aria-label="Período">${RANGES.map((r) => `<button data-r="${r[0]}" class="${r[0] === range ? "on" : ""}">${r[1]}</button>`).join("")}</div></div>
+  <div class="tiles">${tiles.map((t) => `<div class="tile" ${t[2] ? `title="${t[2]}"` : ""}><p>${t[0]}</p><b>${t[1]}</b></div>`).join("")}</div>
+  <div><h2>Palavras por dia</h2><div class="box chart"><p class="readout"></p>${bars("bd", days, Math.max(1, Math.ceil(days.length / 7)))}</div></div>
+  <div><h2>Por horário do dia</h2><div class="box chart"><p class="readout"></p>${bars("bh", hrs, 3)}</div></div>
+  <div><h2>Detalhamento</h2><div class="box split">
+    <div><div class="row"><span>Ditado</span><span>${nf(s.dic)}</span></div><div class="meter"><i style="width:${s.count ? (s.dic / s.count) * 100 : 0}%"></i></div>
+    <div class="row"><span>Arquivos</span><span>${nf(s.fil)}</span></div><div class="meter"><i style="width:${s.count ? (s.fil / s.count) * 100 : 0}%"></i></div></div>
+    <div><p class="small">Idiomas</p>${s.langs
+      .slice(0, 5)
+      .map(
+        (l) =>
+          `<div class="row"><span>${l.l ? LANG[l.l] : "Desconhecido"}</span><span>${nf(l.c)}</span></div>`,
+      )
+      .join("")}</div>
+  </div></div>
+  <div><h2>Transcrições recentes <span class="small" style="font-weight:400">· toque numa linha para abrir o detalhe (fase 3)</span></h2><div class="box scroll"><table>
+    <thead><tr><th>Quando</th><th class="num hide-s">Duração</th><th class="num">Palavras</th><th class="num hide-s">ppm</th><th>Texto</th></tr></thead>
+    <tbody>${recent
+      .map(
+        (
+          e,
+        ) => `<tr data-id="${e.id}"><td class="when">${dtF.format(e.ts * 1000)}${e.kind === "file" ? `<div class="kind">Arquivo</div>` : ""}</td>
+      <td class="num hide-s">${dur(e.ms)}</td><td class="num">${nf(e.words)}</td><td class="num hide-s">${nf(e.words / (e.ms / 60000))}</td><td class="txt">${esc(e.title || e.text)}</td></tr>`,
+      )
+      .join("")}</tbody></table></div></div>
+  <p class="small">O painel guarda um registro próprio, então continua contando ditados que a aba Histórico já apagou.</p>`;
+          bindBars("bd", days, "Palavras: " + nf(s.words));
+          bindBars("bh", hrs, "Transcrições: " + nf(s.count));
+        }
+        $("#v-painel").addEventListener("click", (e) => {
+          const r = e.target.closest("[data-r]");
+          if (r) {
+            range = r.dataset.r;
+            renderPainel();
+            return;
+          }
+          const tr = e.target.closest("tr[data-id]");
+          if (tr) {
+            openDetail(+tr.dataset.id);
+          }
+        });
+
+        /* ---------- participantes (fase 2) ---------- */
+        const COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+        let mi = 0,
+          focus = null;
+        const spk = (m, s) => m.names[s];
+        function renderPart() {
+          const m = MEET[mi],
+            e = byId.get(m.id);
+          const stats = m.names.map((_, s) => {
+            const g = m.segs.filter((x) => x.s === s);
+            return {
+              time: g.reduce((a, x) => a + x.end - x.t, 0),
+              words: g.reduce((a, x) => a + wc(x.x), 0),
+              turns: g.length,
+            };
+          });
+          const total = m.dur;
+          const marks = [0, 0.25, 0.5, 0.75, 1].map((f) => clock(total * f));
+          const segs = m.segs.filter((g) => focus === null || g.s === focus);
+          $("#v-participantes").innerHTML = `
+  <div class="head"><h1>Participantes</h1><span class="pill">Fase 2 · proposta</span></div>
+  <p class="small" style="margin-top:-12px">Ao transcrever um arquivo, o Handy separa as vozes e mostra quem falou quanto. Os nomes começam como Pessoa 1, 2… e você pode renomear.</p>
+  <div><h2>Gravações</h2><div class="recs">${MEET.map((r, i) => `<button class="rec ${i === mi ? "on" : ""}" data-m="${i}"><b>${esc(r.title)}</b><span>${dayF.format(byId.get(r.id).ts * 1000)} · ${dur(r.dur * 1000)} · ${r.names.length} vozes</span></button>`).join("")}</div></div>
+  <div><h2>Linha do tempo</h2><div class="box" style="padding-top:10px">
+    <div class="timeline">${m.segs.map((g, j) => `<i data-j="${j}" title="${esc(spk(m, g.s))} · ${clock(g.t)}" style="width:${((g.end - g.t) / total) * 100}%;background:${COLORS[g.s]};opacity:${focus === null || focus === g.s ? 1 : 0.25}"></i>`).join("")}</div>
+    <div class="tlax">${marks.map((x) => `<span>${x}</span>`).join("")}</div></div></div>
+  <div><h2>Quem falou</h2><div class="people">${stats
+    .map(
+      (st, s) => `
+    <div class="person ${focus === s ? "on" : ""}" style="color:${COLORS[s]}">
+      <div class="pname"><span class="dot" style="background:${COLORS[s]}"></span><input id="nm-${mi}-${s}" data-s="${s}" value="${esc(m.names[s])}" aria-label="Nome da voz ${s + 1}"></div>
+      <div class="pbig">${dur(st.time * 1000)} <span class="small">${nf((st.time / total) * 100)}% do tempo</span></div>
+      <div class="pbar"><i style="width:${(st.time / total) * 100}%;background:${COLORS[s]}"></i></div>
+      <div class="pstats"><span>${st.turns} falas</span><span>${nf((st.turns / m.segs.length) * 100)}% das falas</span></div>
+      <button class="btn" data-f="${s}">${focus === s ? "Mostrar todos" : "Só os trechos desta voz"}</button>
+    </div>`,
+    )
+    .join("")}</div></div>
+  <div><h2>Trechos${focus !== null ? " de " + esc(m.names[focus]) : ""}</h2><div class="box lines">${segs
+    .map(
+      (g) => `
+    <button class="line" data-open="${m.id}" data-t="${g.t}"><span class="ts">${clock(g.t)}</span><span><span class="who" style="color:${COLORS[g.s]}"><span class="dot" style="background:${COLORS[g.s]}"></span>${esc(spk(m, g.s))}</span><p>${esc(g.x)}</p></span></button>`,
+    )
+    .join("")}</div>
+    <p class="small" style="margin:8px 4px">Toque num trecho para abri-lo no detalhe da transcrição (fase 3).</p></div>`;
+        }
+        $("#v-participantes").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-m]");
+          if (b) {
+            mi = +b.dataset.m;
+            focus = null;
+            renderPart();
+            return;
+          }
+          const f = e.target.closest("[data-f]");
+          if (f) {
+            const s = +f.dataset.f;
+            focus = focus === s ? null : s;
+            renderPart();
+            return;
+          }
+          const o = e.target.closest("[data-open]");
+          if (o) {
+            openDetail(+o.dataset.open, +o.dataset.t);
+            return;
+          }
+          const j = e.target.closest(".timeline i");
+          if (j) {
+            const g = MEET[mi].segs[+j.dataset.j];
+            openDetail(MEET[mi].id, g.t);
+          }
+        });
+        $("#v-participantes").addEventListener("change", (e) => {
+          const i = e.target.closest("input[data-s]");
+          if (!i) return;
+          const v = i.value.trim();
+          MEET[mi].names[+i.dataset.s] = v || `Pessoa ${+i.dataset.s + 1}`;
+          renderPart();
+        });
+
+        /* ---------- transcrições (fase 3) ---------- */
+        let sel = null,
+          q = "",
+          kind = "all",
+          playing = null,
+          pos = 0;
+        function segsOf(e) {
+          if (e.meet) return e.meet.segs;
+          const parts = e.text.match(/[^.!?]+[.!?]*/g) || [e.text];
+          let t = 0;
+          const tot = e.ms / 1000,
+            w = e.words;
+          return parts.map((p) => {
+            const d = (wc(p) / w) * tot,
+              g = { s: null, t, end: t + d, x: p.trim() };
+            t += d;
+            return g;
+          });
+        }
+        const titleOf = (e) =>
+          e.title ||
+          (e.kind === "file"
+            ? "Arquivo"
+            : "Ditado de " + dtF.format(e.ts * 1000));
+        const hl = (t, qq) => {
+          const s = esc(t);
+          if (!qq) return s;
+          const r = new RegExp(
+            esc(qq).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+            "gi",
+          );
+          return s.replace(r, (m) => `<mark>${m}</mark>`);
+        };
+        const norm = (s) =>
+          s
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase();
+        function results() {
+          const nq = norm(q.trim());
+          return [...events]
+            .reverse()
+            .filter(
+              (e) =>
+                (kind === "all" || e.kind === kind) &&
+                (!nq || norm(e.text + " " + (e.title || "")).includes(nq)),
+            );
+        }
+        function renderTrans() {
+          const list = results();
+          if (sel === null || !byId.has(sel))
+            sel = list[0]?.id ?? events[events.length - 1].id;
+          $("#v-transcricoes").innerHTML = `
+  <div class="head"><h1>Transcrições</h1><span class="pill">Fase 3 · proposta</span></div>
+  <div class="tools"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" type="search" placeholder="Buscar em tudo que você já ditou" value="${esc(q)}" aria-label="Buscar"></label>
+    <div class="seg" role="group" aria-label="Tipo">${[
+      ["all", "Tudo"],
+      ["dictation", "Ditado"],
+      ["file", "Arquivos"],
+    ]
+      .map(
+        (k) =>
+          `<button data-k="${k[0]}" class="${kind === k[0] ? "on" : ""}">${k[1]}</button>`,
+      )
+      .join("")}</div></div>
+  <div class="two"><div><h2 id="cnt"></h2><div class="box list" id="list"></div></div><div id="detail"></div></div>`;
+          drawList();
+          drawDetail();
+        }
+        function drawList() {
+          const list = results();
+          $("#cnt").textContent =
+            `${nf(list.length)} ${list.length === 1 ? "resultado" : "resultados"}`;
+          const nq = norm(q.trim());
+          $("#list").innerHTML = list.length
+            ? list
+                .slice(0, 80)
+                .map((e) => {
+                  let snip = e.text;
+                  if (nq) {
+                    const i = norm(e.text).indexOf(nq);
+                    if (i > 40) snip = "…" + e.text.slice(i - 30);
+                  }
+                  return `<button class="item ${e.id === sel ? "on" : ""}" data-id="${e.id}"><small>${dtF.format(e.ts * 1000)} · ${e.kind === "file" ? "Arquivo" : "Ditado"} · ${nf(e.words)} palavras</small>${e.title ? `<b style="font-size:13px">${hl(e.title, q.trim())}</b>` : ""}<span>${hl(snip, q.trim())}</span></button>`;
+                })
+                .join("")
+            : `<p class="empty">Nada encontrado para “${esc(q)}”.</p>`;
+        }
+        function drawDetail() {
+          const e = byId.get(sel);
+          if (!e) {
+            $("#detail").innerHTML = "";
+            return;
+          }
+          const segs = segsOf(e),
+            m = e.meet,
+            tot = e.ms / 1000,
+            qq = q.trim(),
+            nq = norm(qq);
+          const hits = nq
+            ? segs.filter((g) => norm(g.x).includes(nq)).length
+            : 0;
+          $("#detail").innerHTML = `<div class="box">
+   <div class="dhead"><h3>${esc(titleOf(e))}</h3>
+    <div class="meta"><span>${fullF.format(e.ts * 1000)}</span><span>${dur(e.ms)}</span><span>${nf(e.words)} palavras</span><span>${nf(e.words / (e.ms / 60000))} ppm</span><span>${e.lang ? LANG[e.lang] : "Idioma desconhecido"}</span>${e.pp ? "<span>Pós-processada</span>" : ""}${m ? `<span>${m.names.length} vozes</span>` : ""}</div>
+    <div class="player"><button class="play" id="play" aria-label="${playing ? "Pausar" : "Tocar"}">${playing ? '<svg viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>'}</button>
+      <div class="prog" id="prog"><i style="width:${(pos / tot) * 100}%"></i></div><span class="find" id="clk">${clock(pos)} / ${clock(tot)}</span></div>
+    <div class="tools"><button class="btn" id="copy">Copiar texto</button><button class="btn pri" id="exp">Exportar…</button>${qq ? `<span class="find">${hits} ${hits === 1 ? "trecho" : "trechos"} com “${esc(qq)}”</span>` : ""}</div>
+   </div>
+   ${m ? `<p class="small" style="padding:10px 16px 0">Mostrando uma amostra dos trechos desta gravação.</p>` : ""}
+   <div class="lines" id="segs">${segs.map((g, j) => `<button class="line ${pos >= g.t && pos < g.end ? "cur" : ""}" data-t="${g.t}"><span class="ts">${clock(g.t)}</span><span>${g.s !== null ? `<span class="who" style="color:${COLORS[g.s]}"><span class="dot" style="background:${COLORS[g.s]}"></span>${esc(m.names[g.s])}</span>` : ""}<p>${hl(g.x, qq)}</p></span></button>`).join("")}</div>
+  </div>`;
+        }
+        function tick() {
+          const e = byId.get(sel);
+          pos += 1;
+          if (pos >= e.ms / 1000) {
+            pos = 0;
+            stop();
+          }
+          drawDetail();
+        }
+        function stop() {
+          clearInterval(playing);
+          playing = null;
+        }
+        function openDetail(eid, t = 0) {
+          sel = eid;
+          pos = t;
+          stop();
+          if (location.hash !== "#transcricoes") location.hash = "transcricoes";
+          else renderTrans();
+          setTimeout(() => {
+            const c = document.querySelector("#segs .cur") || $("#detail");
+            c && c.scrollIntoView({ block: "center", behavior: "smooth" });
+          }, 60);
+        }
+        const V = $("#v-transcricoes");
+        V.addEventListener("input", (e) => {
+          if (e.target.id === "q") {
+            q = e.target.value;
+            const l = results();
+            if (l.length && !l.some((x) => x.id === sel)) {
+              sel = l[0].id;
+              pos = 0;
+              stop();
+            }
+            drawList();
+            drawDetail();
+          }
+        });
+        V.addEventListener("click", (e) => {
+          const k = e.target.closest("[data-k]");
+          if (k) {
+            kind = k.dataset.k;
+            const l = results();
+            if (l.length && !l.some((x) => x.id === sel)) {
+              sel = l[0].id;
+              pos = 0;
+            }
+            renderTrans();
+            return;
+          }
+          const it = e.target.closest(".item");
+          if (it) {
+            sel = +it.dataset.id;
+            pos = 0;
+            stop();
+            drawList();
+            drawDetail();
+            if (innerWidth < 860)
+              $("#detail").scrollIntoView({ behavior: "smooth" });
+            return;
+          }
+          if (e.target.closest("#play")) {
+            if (playing) stop();
+            else playing = setInterval(tick, 1000);
+            drawDetail();
+            return;
+          }
+          const p = e.target.closest("#prog");
+          if (p) {
+            const r = p.getBoundingClientRect();
+            pos = Math.floor(
+              (((e.clientX - r.left) / r.width) * byId.get(sel).ms) / 1000,
+            );
+            drawDetail();
+            return;
+          }
+          const ln = e.target.closest("#segs .line");
+          if (ln) {
+            pos = +ln.dataset.t + 0.01;
+            drawDetail();
+            return;
+          }
+          if (e.target.closest("#copy")) {
+            const b = e.target.closest("#copy");
+            copy(fmt("txt"), b);
+            return;
+          }
+          if (e.target.closest("#exp")) openModal();
+        });
+
+        /* exportação */
+        const FMTS = [
+          ["txt", "Texto"],
+          ["md", "Markdown"],
+          ["srt", "Legenda SRT"],
+          ["json", "JSON"],
+        ];
+        let mf = "txt";
+        const srtT = (s) => {
+          const ms = Math.round(s * 1000),
+            h = Math.floor(ms / 3600000),
+            m = Math.floor((ms % 3600000) / 60000),
+            x = Math.floor((ms % 60000) / 1000);
+          return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`;
+        };
+        function fmt(f) {
+          const e = byId.get(sel),
+            segs = segsOf(e),
+            m = e.meet,
+            who = (g) => (g.s !== null ? m.names[g.s] : null);
+          if (f === "txt")
+            return m
+              ? segs.map((g) => `${who(g)}: ${g.x}`).join("\n\n")
+              : e.text;
+          if (f === "md")
+            return (
+              `# ${titleOf(e)}\n\n- Data: ${fullF.format(e.ts * 1000)}\n- Duração: ${dur(e.ms)}\n- Palavras: ${nf(e.words)}\n- Idioma: ${e.lang ? LANG[e.lang] : "desconhecido"}\n\n` +
+              segs
+                .map((g) => (m ? `**${who(g)}** (${clock(g.t)}): ${g.x}` : g.x))
+                .join("\n\n")
+            );
+          if (f === "srt")
+            return segs
+              .map(
+                (g, i) =>
+                  `${i + 1}\n${srtT(g.t)} --> ${srtT(g.end)}\n${m ? who(g) + ": " : ""}${g.x}`,
+              )
+              .join("\n\n");
+          return JSON.stringify(
+            {
+              titulo: titleOf(e),
+              data: new Date(e.ts * 1000).toISOString(),
+              duracao_ms: e.ms,
+              palavras: e.words,
+              idioma: e.lang,
+              trechos: segs.map((g) => ({
+                inicio: +g.t.toFixed(1),
+                fim: +g.end.toFixed(1),
+                voz: who(g),
+                texto: g.x,
+              })),
+            },
+            null,
+            2,
+          );
+        }
+        function openModal() {
+          $("#modal").classList.add("open");
+          drawModal();
+          $("#mclose").focus();
+        }
+        function drawModal() {
+          $("#mfmt").innerHTML = FMTS.map(
+            (f) =>
+              `<button data-f="${f[0]}" class="${f[0] === mf ? "on" : ""}">${f[1]}</button>`,
+          ).join("");
+          $("#mpre").textContent = fmt(mf);
+          $("#mcopy").textContent = "Copiar";
+        }
+        $("#mfmt").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-f]");
+          if (b) {
+            mf = b.dataset.f;
+            drawModal();
+          }
+        });
+        $("#mclose").addEventListener("click", () =>
+          $("#modal").classList.remove("open"),
+        );
+        $("#modal").addEventListener("click", (e) => {
+          if (e.target.id === "modal") $("#modal").classList.remove("open");
+        });
+        addEventListener("keydown", (e) => {
+          if (e.key === "Escape") $("#modal").classList.remove("open");
+        });
+        async function copy(text, btn) {
+          const old = btn.textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+            btn.textContent = "Copiado";
+          } catch (_) {
+            btn.textContent = "Não deu para copiar";
+          }
+          setTimeout(() => (btn.textContent = old), 1500);
+        }
+        $("#mcopy").addEventListener("click", (e) => copy(fmt(mf), e.target));
+
+        /* navegação */
+        const VIEWS = {
+          painel: renderPainel,
+          participantes: renderPart,
+          transcricoes: renderTrans,
+        };
+        function route() {
+          const v = VIEWS[location.hash.slice(1)]
+            ? location.hash.slice(1)
+            : "painel";
+          if (v !== "transcricoes") stop();
+          for (const k in VIEWS)
+            document.getElementById("v-" + k).hidden = k !== v;
+          document.querySelectorAll(".nav[data-v]").forEach((n) => {
+            n.classList.toggle("on", n.dataset.v === v);
+            n.setAttribute(
+              "aria-current",
+              n.dataset.v === v ? "page" : "false",
+            );
+          });
+          VIEWS[v]();
+        }
+        document.querySelectorAll(".nav[data-v]").forEach((n) =>
+          n.addEventListener("click", () => {
+            if (location.hash === "#" + n.dataset.v) route();
+            else location.hash = n.dataset.v;
+            scrollTo({ top: 0 });
+          }),
+        );
+        addEventListener("hashchange", route);
+        route();
+      }
+    </script>
+  </body>
+</html>

@@ -953,6 +953,599 @@ async unloadModelManually() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Every transcription in the log made at or after `since` (Unix seconds),
+ * oldest first. `None` returns the whole log.
+ */
+async getDashboardEvents(since: number | null) : Promise<Result<DashboardEvent[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_dashboard_events", { since }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Export the app's data into a new folder inside `destination`.
+ */
+async forkExportData(destination: string) : Promise<Result<ExportResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_export_data", { destination }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replace the app's data with an export, then restart the app.
+ */
+async forkImportData(source: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_import_data", { source }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Write `contents` to `path` (a file the user picked in a save dialog).
+ */
+async forkWriteTextFile(path: string, contents: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_write_text_file", { path, contents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The full path of a recording in Handy's recordings folder, or `None` once
+ * Handy has deleted it.
+ */
+async forkRecordingPath(fileName: string) : Promise<string | null> {
+    return await TAURI_INVOKE("fork_recording_path", { fileName });
+},
+/**
+ * Whether this build can separate voices.
+ */
+async forkSpeakersAvailable() : Promise<boolean> {
+    return await TAURI_INVOKE("fork_speakers_available");
+},
+/**
+ * Separate a transcription's recording by voice and transcribe it. `max_voices`
+ * joins the most alike voices when more are found. It waits for a separation
+ * under way. Progress arrives as `fork-speakers-progress` events, and the
+ * conversation as it takes shape as `fork-speakers-live`.
+ */
+async forkSeparateSpeakers(entryId: number, maxVoices: number | null) : Promise<Result<SpeakerResult, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_separate_speakers", { entryId, maxVoices }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A transcription's separated voices, if it has been separated.
+ */
+async forkGetSpeakers(entryId: number) : Promise<Result<SpeakerResult | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_get_speakers", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The separation under way, whoever asked for it (the user, a call or the
+ * iPhone folder).
+ */
+async forkSpeakersProgress() : Promise<SpeakerProgress | null> {
+    return await TAURI_INVOKE("fork_speakers_progress");
+},
+/**
+ * Stop separating `entry_id`; what it had before stays as it was.
+ */
+async forkCancelSpeakers(entryId: number) : Promise<void> {
+    await TAURI_INVOKE("fork_cancel_speakers", { entryId });
+},
+/**
+ * Name a voice (or confirm a recognized name) and remember its voice print
+ * under that name; an empty name goes back to "Pessoa N".
+ */
+async forkRenameSpeaker(entryId: number, speaker: number, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_rename_speaker", { entryId, speaker, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkCallState() : Promise<CallState> {
+    return await TAURI_INVOKE("fork_call_state");
+},
+/**
+ * Start recording: the call on offer or going on, or whatever is playing.
+ * `title` names it in the history, in the user's language.
+ */
+async forkCallStart(title: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_start", { title }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop recording and transcribe.
+ */
+async forkCallStop() : Promise<void> {
+    await TAURI_INVOKE("fork_call_stop");
+},
+/**
+ * Record the user's own voice, or not, for the rest of this recording. Even
+ * when on, a call known to be muted isn't recorded.
+ */
+async forkCallSetVoice(on: boolean) : Promise<void> {
+    await TAURI_INVOKE("fork_call_set_voice", { on });
+},
+/**
+ * Close the card. An offer is declined for this call; a recording's card
+ * stays, so recording is always visible.
+ */
+async forkCallDismiss() : Promise<void> {
+    await TAURI_INVOKE("fork_call_dismiss");
+},
+/**
+ * Show the finished call in the main window.
+ */
+async forkCallOpen() : Promise<void> {
+    await TAURI_INVOKE("fork_call_open");
+},
+/**
+ * Show what an offer looks like, where it would show up.
+ */
+async forkCallExample() : Promise<void> {
+    await TAURI_INVOKE("fork_call_example");
+},
+/**
+ * Whether the offer plays a sound.
+ */
+async forkCallSetSound(on: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_sound", { on }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether to offer when a call starts.
+ */
+async forkCallSetEnabled(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_enabled", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop asking about an app, or ask again.
+ */
+async forkCallSetIgnored(appId: string, ignored: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_call_set_ignored", { appId, ignored }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkLiveState() : Promise<LiveState> {
+    return await TAURI_INVOKE("fork_live_state");
+},
+/**
+ * Show the text of what's being recorded, or hide it.
+ */
+async forkLiveShow(open: boolean) : Promise<void> {
+    await TAURI_INVOKE("fork_live_show", { open });
+},
+/**
+ * Stop recording and finish the transcription.
+ */
+async forkLiveStop() : Promise<void> {
+    await TAURI_INVOKE("fork_live_stop");
+},
+/**
+ * Copy the text so far. Done here because the window never has the focus,
+ * which a page needs to write to the clipboard.
+ */
+async forkLiveCopy() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_live_copy") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Show the finished recording in the main window.
+ */
+async forkLiveOpenEntry() : Promise<void> {
+    await TAURI_INVOKE("fork_live_open_entry");
+},
+/**
+ * Whether to transcribe recordings while they're made.
+ */
+async forkLiveSetEnabled(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_live_set_enabled", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every named person across separated recordings, and the remembered voices.
+ */
+async forkPeopleOverview() : Promise<Result<PeopleOverview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_people_overview") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stops recognizing `name` in new recordings. Names already given stay.
+ */
+async forkForgetVoice(name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_forget_voice", { name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkIphoneStatus() : Promise<Result<IphoneStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_iphone_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save the folders and switches. A direction turned on without a folder gets
+ * one in iCloud Drive; `"no_icloud"` is returned when that isn't possible.
+ */
+async forkIphoneConfigure(config: IphoneConfig) : Promise<Result<IphoneStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_iphone_configure", { config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Try a failed or cancelled file again.
+ */
+async forkIphoneRetry(id: number) : Promise<Result<IphoneStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_iphone_retry", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The window edge the card is drawn against, for the overlay's layout.
+ */
+async forkOverlayEdge() : Promise<OverlayPosition> {
+    return await TAURI_INVOKE("fork_overlay_edge");
+},
+/**
+ * The overlay was pressed. It may be a click: only a move starts a drag, but
+ * by then the cursor is no longer where it took hold of the pill.
+ */
+async forkOverlayDragStart() : Promise<void> {
+    await TAURI_INVOKE("fork_overlay_drag_start");
+},
+/**
+ * Follows the cursor. The page only says that it moved: its own coordinates
+ * are relative to the window being moved.
+ */
+async forkOverlayDragMove() : Promise<void> {
+    await TAURI_INVOKE("fork_overlay_drag_move");
+},
+/**
+ * Drops the overlay and remembers the spot. Returns the edge to draw against.
+ */
+async forkOverlayDragEnd() : Promise<OverlayPosition> {
+    return await TAURI_INVOKE("fork_overlay_drag_end");
+},
+/**
+ * Puts the overlay back where the Handy settings say.
+ */
+async forkOverlayReset() : Promise<OverlayPosition> {
+    return await TAURI_INVOKE("fork_overlay_reset");
+},
+/**
+ * Ends the current recording, as its shortcut would. Does nothing if there is
+ * none.
+ */
+async forkOverlayStop() : Promise<void> {
+    await TAURI_INVOKE("fork_overlay_stop");
+},
+/**
+ * How summaries are set up, and what's missing for them to run.
+ */
+async forkAiStatus() : Promise<Result<AiStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Choose the provider for summaries; `None` turns them off.
+ */
+async forkAiSetProvider(providerId: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_set_provider", { providerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Allow sending conversations to `host`, or withdraw that with `None`.
+ */
+async forkAiAllowHost(host: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_allow_host", { host }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Summarize new long conversations without asking.
+ */
+async forkAiSetAuto(enabled: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ai_set_auto", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A conversation's summary, if it has one.
+ */
+async forkGetSummary(entryId: number) : Promise<Result<Summary | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_get_summary", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every conversation's report, for search and export.
+ */
+async forkListSummaries() : Promise<Result<EntryReport[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_list_summaries") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Write a conversation's summary, replacing the one it had. Fails with a
+ * code from `AiStatus::problem`, `no_text`, `busy`, `timeout`, `too_long` or
+ * `empty_answer`, or with the provider's own message.
+ */
+async forkSummarize(entryId: number) : Promise<Result<Summary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_summarize", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkDeleteSummary(entryId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_summary", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A week's summary and what a new one would read. `week` is the date of its
+ * first day; `start` and `end` are Unix seconds.
+ */
+async forkGetWeek(week: string, start: number, end: number) : Promise<Result<WeekOverview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_get_week", { week, start, end }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Write a week's summary. Fails like `fork_summarize`.
+ */
+async forkSummarizeWeek(week: string, start: number, end: number) : Promise<Result<Summary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_summarize_week", { week, start, end }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The prompts or the choice changed in the settings: refresh the tray.
+ */
+async forkPromptsChanged() : Promise<void> {
+    await TAURI_INVOKE("fork_prompts_changed");
+},
+/**
+ * Run the selected prompt on `text`, exactly as a dictation would.
+ */
+async forkTryPrompt(text: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_try_prompt", { text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Every tag, and which conversations carry them.
+ */
+async forkTags() : Promise<Result<TagsOverview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_tags") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Tag a conversation, creating the tag if there's none with that name.
+ */
+async forkTagEntry(entryId: number, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_tag_entry", { entryId, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Take a tag off a conversation. The tag itself stays.
+ */
+async forkUntagEntry(entryId: number, tagId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_untag_entry", { entryId, tagId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Rename a tag; fails with `name_taken` if another one has that name.
+ */
+async forkRenameTag(tagId: number, name: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_rename_tag", { tagId, name }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Delete a tag from every conversation. The conversations stay.
+ */
+async forkDeleteTag(tagId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_tag", { tagId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The tasks and decisions of every conversation, newest conversation first.
+ */
+async forkTasks() : Promise<Result<MeetingItem[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_tasks") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save an item as the user left it. Fails with `item_gone` if the summary it
+ * came from has changed since the list was read.
+ */
+async forkSaveTask(entryId: number, key: string, edit: ItemEdit) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_save_task", { entryId, key, edit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The passages a question is about. Reads only this computer, with or
+ * without a model.
+ */
+async forkAskFind(question: string) : Promise<Result<AskFound, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ask_find", { question }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Answer a question from past conversations. Fails with a code from
+ * `AiStatus::problem`, `no_question`, `timeout` or `empty_answer`, or with
+ * the provider's own message.
+ */
+async forkAsk(question: string) : Promise<Result<AskAnswer, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_ask", { question }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Delete a transcription and everything said in it, also one that Handy's
+ * history no longer has. Its numbers stay.
+ */
+async forkDeleteEntry(entryId: number) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_delete_entry", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async forkSyncStatus() : Promise<Result<SyncStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_sync_status") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save the switches and folders. One turned on without a folder gets one in
+ * iCloud Drive; `"no_icloud"` is returned when that isn't possible, and
+ * `"bad_folder"` for a folder inside Handy's own data.
+ */
+async forkSyncConfigure(config: SyncConfig) : Promise<Result<SyncStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_sync_configure", { config }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sync and back up now.
+ */
+async forkSyncNow() : Promise<void> {
+    await TAURI_INVOKE("fork_sync_now");
+},
 async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<Result<PaginatedHistory, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_history_entries", { cursor, limit }) };
@@ -1029,10 +1622,8 @@ async updateRecordingRetentionPeriod(period: string) : Promise<Result<null, stri
 }
 },
 /**
- * Checks if the Mac is a laptop by detecting battery presence
- * 
- * This uses pmset to check for battery information.
- * Returns true if a battery is detected (laptop), false otherwise (desktop)
+ * Stub implementation for non-macOS platforms
+ * Always returns false since laptop detection is macOS-specific
  */
 async isLaptop() : Promise<Result<boolean, string>> {
     try {
@@ -1087,6 +1678,32 @@ transcriptionJob: "transcription-job"
 
 /** user-defined types **/
 
+/**
+ * A provider the user can choose for summaries.
+ */
+export type AiProviderOption = { id: string; label: string; model: string; 
+/**
+ * Where the text would be sent; `None` when it stays on this computer.
+ */
+external_host: string | null; has_key: boolean }
+export type AiStatus = { 
+/**
+ * The chosen provider; `None` while summaries are off.
+ */
+provider: AiProviderOption | null; options: AiProviderOption[]; 
+/**
+ * Why summaries can't run yet: `not_configured`, `no_model`, `no_key`,
+ * `needs_consent` or `apple_unavailable`. `None` when they can.
+ */
+problem: string | null; 
+/**
+ * Summarize new long conversations without asking.
+ */
+auto: boolean; 
+/**
+ * What went wrong the last time that happened, if it did.
+ */
+auto_error: string | null }
 /**
  * The container-level `serde(default)` (backed by the `Default` impl below)
  * guarantees every field — including ones added in the future — falls back to
@@ -1177,6 +1794,74 @@ language_detection_window_secs?: number;
  * `overlay_position` (position `none` → style `None`).
  */
 overlay_style?: OverlayStyle }
+export type AskAnswer = { 
+/**
+ * The answer, with `[1]` after what came from passage 1. `None` when the
+ * passages don't have it.
+ */
+text: string | null; 
+/**
+ * The lines the answer relies on, as they were said.
+ */
+quotes: AskQuote[]; 
+/**
+ * What was read for it, or would have been.
+ */
+found: AskFound; 
+/**
+ * Provider and model that wrote it; `None` when nothing was asked.
+ */
+author: string | null; 
+/**
+ * The service the question and passages went to; `None` if they stayed
+ * here.
+ */
+sent_to: string | null }
+/**
+ * What a question found, before any model reads it.
+ */
+export type AskFound = { passages: AskPassage[]; 
+/**
+ * First and last day looked at, `YYYY-MM-DD`, when the question named them.
+ */
+days: [string, string] | null; 
+/**
+ * Only the last meeting was looked at.
+ */
+last: boolean; 
+/**
+ * Words of the question that nobody said in these passages: the answer
+ * may be about something else.
+ */
+missing: string[] }
+/**
+ * Part of a conversation that may answer the question.
+ */
+export type AskPassage = { 
+/**
+ * Its number in the answer, from 1.
+ */
+number: number; entry_id: number; 
+/**
+ * When the conversation was, in Unix seconds.
+ */
+timestamp: number; 
+/**
+ * The file it was transcribed from; `None` for a dictation.
+ */
+source_name: string | null; 
+/**
+ * Where it is in the conversation; `None` for the conversation's summary.
+ */
+start_ms: number | null; text: string }
+/**
+ * A line of a passage.
+ */
+export type AskQuote = { 
+/**
+ * The passage it is in.
+ */
+number: number; text: string }
 export type AudioDevice = { index: string; name: string; is_default: boolean }
 export type AutoSubmitKey = "enter" | "ctrl_enter" | "cmd_enter"
 export type AutoUnavailableReason = 
@@ -1194,6 +1879,105 @@ export type AutoUnavailableReason =
 { kind: "no_match" }
 export type AvailableAccelerators = { transcribe: string[]; gpu_devices: GpuDeviceOption[] }
 export type BindingResponse = { success: boolean; binding: ShortcutBinding | null; error: string | null }
+export type CallAppInfo = { id: string; name: string }
+/**
+ * One line of "latest calls", so the user can tell a call Handy missed from
+ * an offer they didn't see.
+ */
+export type CallNotice = { 
+/**
+ * Unix milliseconds.
+ */
+at: number; app: string; outcome: CallOutcome }
+/**
+ * What became of a call Handy noticed.
+ */
+export type CallOutcome = 
+/**
+ * The offer is on the screen.
+ */
+"waiting" | "accepted" | "declined" | 
+/**
+ * The call ended without an answer.
+ */
+"unanswered" | 
+/**
+ * Offers are off, or off for this app.
+ */
+"not_asked" | 
+/**
+ * Not an app Handy knows makes calls, so it didn't offer.
+ */
+"unknown_app"
+export type CallPhase = "idle" | 
+/**
+ * A call started and the user hasn't answered.
+ */
+"offer" | "recording" | 
+/**
+ * Separating voices and transcribing.
+ */
+"processing" | "done" | "failed"
+/**
+ * What the card and the Participants tab show.
+ */
+export type CallState = { 
+/**
+ * Whether this computer can detect calls and record its own sound.
+ */
+supported: boolean; 
+/**
+ * Whether to offer when a call starts.
+ */
+enabled: boolean; 
+/**
+ * Whether the offer plays a sound.
+ */
+sound: boolean; 
+/**
+ * Apps never to ask about.
+ */
+ignored: CallAppInfo[]; 
+/**
+ * The latest calls noticed, newest first.
+ */
+notices: CallNotice[]; phase: CallPhase; 
+/**
+ * The offer went unanswered for a while and is now a small reminder.
+ */
+reminder: boolean; 
+/**
+ * The offer only shows what one looks like.
+ */
+example: boolean; 
+/**
+ * The call `phase` is about; `None` when started by hand.
+ */
+app: CallAppInfo | null; 
+/**
+ * The call going on now, answered or not.
+ */
+current: CallAppInfo | null; 
+/**
+ * Unix milliseconds, while recording.
+ */
+started_at: number | null; 
+/**
+ * The user's own voice, while recording.
+ */
+voice: VoiceState | null; 
+/**
+ * The call's history entry, once recorded.
+ */
+entry_id: number | null; 
+/**
+ * Done, with who said what; otherwise only the text.
+ */
+separated: boolean; 
+/**
+ * Done, but only the microphone was heard.
+ */
+mic_only: boolean; error: string | null }
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
@@ -1213,6 +1997,60 @@ export type ChineseScript =
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+/**
+ * One transcription, as the dashboard sees it.
+ */
+export type DashboardEvent = { 
+/**
+ * The history entry's id.
+ */
+entry_id: number; 
+/**
+ * Unix seconds, when the transcription was made.
+ */
+timestamp: number; 
+/**
+ * `"dictation"` or `"file"`.
+ */
+kind: string; 
+/**
+ * Length of the audio, when its recording could be read.
+ */
+duration_ms: number | null; words: number; chars: number; language: string | null; post_processed: boolean; 
+/**
+ * The start of the text; `None` once the entry is deleted from history.
+ */
+preview: string | null; 
+/**
+ * The whole text; `None` once the entry is deleted from history, and for
+ * entries logged before the fork kept it.
+ */
+text: string | null; 
+/**
+ * The recording's file name in Handy's recordings folder.
+ */
+file_name: string | null; 
+/**
+ * The name of the file it was transcribed from; `None` for a dictation.
+ */
+source_name: string | null; 
+/**
+ * Whether its voices have been separated (see the Participants tab).
+ */
+has_speakers: boolean }
+export type EntryReport = { entry_id: number; report: Report }
+/**
+ * One tag on one conversation.
+ */
+export type EntryTag = { entry_id: number; tag_id: number }
+/**
+ * What an export wrote, for the UI to show.
+ */
+export type ExportResult = { 
+/**
+ * The folder that was created.
+ */
+path: string; files: number; bytes: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; post_processed_text: string | null; post_process_prompt: string | null; post_process_requested: boolean; 
 /**
@@ -1237,6 +2075,53 @@ export type ImplementationChangeResult = { success: boolean;
  * List of binding IDs that were reset to defaults due to incompatibility
  */
 reset_bindings: string[] }
+export type IphoneConfig = { watch_enabled: boolean; watch_folder: string | null; export_enabled: boolean; export_folder: string | null; 
+/**
+ * Also save dictations, one file per day.
+ */
+export_dictations: boolean }
+/**
+ * An audio file found in the watched folder.
+ */
+export type IphoneFile = { id: number; name: string; 
+/**
+ * `"reading"`, `"transcribing"`, `"separating"`, `"done"`, `"failed"` or
+ * `"cancelled"`.
+ */
+status: string; 
+/**
+ * Why it failed; on a `"done"` file, why its voices weren't separated.
+ */
+error: string | null; entry_id: number | null }
+export type IphoneStatus = { config: IphoneConfig; 
+/**
+ * Whether iCloud Drive is on, so folders can be suggested in it.
+ */
+icloud_available: boolean; 
+/**
+ * The latest files, newest first.
+ */
+files: IphoneFile[]; 
+/**
+ * Files still arriving from iCloud.
+ */
+waiting: number; 
+/**
+ * `"folder_missing"`, `"no_model"` or a system error.
+ */
+watch_problem: string | null; export_problem: string | null; 
+/**
+ * Text files kept in the export folder.
+ */
+exported: number }
+/**
+ * An item as the user left it.
+ */
+export type ItemEdit = { text: string; owner: string | null; due: string | null; done: boolean; 
+/**
+ * Taken off the list.
+ */
+hidden: boolean }
 export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_pid: number | null; culprit_name: string | null; 
 /**
  * Counts only — key identity is deliberately never captured.
@@ -1307,7 +2192,60 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
+export type LiveLine = { start_ms: number; text: string }
+export type LivePhase = "idle" | "recording" | 
+/**
+ * Stopped; the last pieces are being transcribed.
+ */
+"finishing" | "done"
+export type LiveSource = "dictation" | "call"
+/**
+ * What the window shows.
+ */
+export type LiveState = { 
+/**
+ * Whether recordings are transcribed while they're made.
+ */
+enabled: boolean; phase: LivePhase; source: LiveSource; 
+/**
+ * Unix milliseconds.
+ */
+started_at: number | null; lines: LiveLine[]; 
+/**
+ * Words not in `lines` yet, which may still change.
+ */
+preview: string; 
+/**
+ * Audio recorded so far and how much of it is in `lines`. A dictation's
+ * silences are left out of both.
+ */
+recorded_ms: number; done_ms: number; entry_id: number | null }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+export type MeetingItem = { entry_id: number; 
+/**
+ * Its name within the conversation.
+ */
+key: string; 
+/**
+ * `"task"` or `"decision"`.
+ */
+kind: string; text: string; owner: string | null; 
+/**
+ * `YYYY-MM-DD`.
+ */
+due: string | null; 
+/**
+ * Unix seconds.
+ */
+done_at: number | null; 
+/**
+ * When the conversation was, in Unix seconds.
+ */
+timestamp: number; 
+/**
+ * The file it was transcribed from; `None` for a dictation.
+ */
+source_name: string | null }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**
@@ -1378,7 +2316,24 @@ export type OverlayPosition = "top" | "bottom"
 export type OverlayStyle = "none" | "minimal" | "live"
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
+export type PeopleOverview = { appearances: PersonAppearance[]; 
+/**
+ * Names the fork can recognize in new recordings.
+ */
+remembered: string[] }
 export type PermissionAccess = "allowed" | "denied" | "unknown"
+/**
+ * One named person in one separated recording.
+ */
+export type PersonAppearance = { name: string; entry_id: number; 
+/**
+ * Unix seconds of the transcription.
+ */
+timestamp: number; talk_ms: number; turns: number; words: number; 
+/**
+ * Named by voice memory and not yet confirmed by the user.
+ */
+recognized: boolean }
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
  * fixed format; only the custom provider lets the user change it.
@@ -1416,6 +2371,10 @@ export type RecordingPhase =
 "cancelled"
 export type RecordingRetentionPeriod = "never" | "preserve_limit" | "days_3" | "weeks_2" | "months_3"
 export type RecordingStateEvent = { phase: RecordingPhase }
+/**
+ * What the model wrote.
+ */
+export type Report = { summary: string; topics: string[]; decisions: string[]; tasks: string[] }
 /**
  * A retired ONNX model found on disk.
  */
@@ -1473,6 +2432,49 @@ export type ShortcutActivation =
 "hold_or_toggle"
 export type ShortcutBinding = { id: string; name: string; description: string; default_binding: string; current_binding: string }
 export type SoundTheme = "marimba" | "pop" | "custom"
+export type SpeakerName = { speaker: number; name: string; 
+/**
+ * Named by voice memory, not yet confirmed by the user.
+ */
+recognized: boolean }
+/**
+ * Where a separation is.
+ */
+export type SpeakerProgress = { entry_id: number; stage: SpeakerStage; 
+/**
+ * Of this stage.
+ */
+percent: number; 
+/**
+ * Seconds left in this stage, once there's enough to tell.
+ */
+seconds_left: number | null }
+/**
+ * A separated recording.
+ */
+export type SpeakerResult = { entry_id: number; 
+/**
+ * Unix seconds, when the separation ran.
+ */
+created_at: number; num_speakers: number; duration_ms: number; segments: SpeakerSegment[]; 
+/**
+ * Names the user gave; voices without one show as "Pessoa N".
+ */
+names: SpeakerName[] }
+export type SpeakerSegment = { start_ms: number; end_ms: number; 
+/**
+ * 0-based voice number, in order of first appearance.
+ */
+speaker: number; text: string }
+export type SpeakerStage = "starting" | 
+/**
+ * Fetching the voice model, the first time.
+ */
+"downloading" | "separating" | "transcribing" | 
+/**
+ * Over, whether it worked or not.
+ */
+"finished"
 /**
  * Phase of the streaming overlay card, emitted to drive its UI state.
  */
@@ -1505,6 +2507,84 @@ export type StreamTextEvent = { committed: string; tentative: string }
  * Semantic kind of "working" phase, used to localize the spinner label.
  */
 export type StreamWorkKind = "transcribing" | "polishing"
+/**
+ * A saved report, with where it came from.
+ */
+export type Summary = { report: Report; 
+/**
+ * Unix seconds.
+ */
+created_at: number; 
+/**
+ * Provider and model that wrote it.
+ */
+author: string; 
+/**
+ * The service the text was sent to; `None` if it stayed on this computer.
+ */
+sent_to: string | null; 
+/**
+ * The conversation, or the week, has changed since.
+ */
+outdated: boolean }
+export type SyncComputer = { name: string; this_one: boolean; 
+/**
+ * Unix seconds of the last change it sent.
+ */
+last_change: number }
+export type SyncConfig = { sync_enabled: boolean; sync_folder: string | null; 
+/**
+ * Receive the other computers' conversations but don't send this one's.
+ */
+receive_only: boolean; 
+/**
+ * Also sync the recordings of files and calls.
+ */
+audio_enabled: boolean; backup_enabled: boolean; backup_folder: string | null; 
+/**
+ * This computer's subfolder.
+ */
+computer: string | null; 
+/**
+ * Data was imported, which turned sync off.
+ */
+paused_by_import: boolean }
+export type SyncStatus = { config: SyncConfig; 
+/**
+ * Whether iCloud Drive is on, so folders can be suggested in it.
+ */
+icloud_available: boolean; 
+/**
+ * `"folder_missing"`, `"newer_version"`, `"unreadable_file"` or a system
+ * error.
+ */
+sync_problem: string | null; 
+/**
+ * `"folder_missing"`, `"damaged_copy"` or a system error.
+ */
+backup_problem: string | null; 
+/**
+ * Files still arriving from the cloud.
+ */
+waiting: number; 
+/**
+ * Unix seconds.
+ */
+last_sync: number | null; last_backup: number | null; computers: SyncComputer[]; 
+/**
+ * Conversations here that came from another computer.
+ */
+received: number; 
+/**
+ * Size of the recordings that would be sent.
+ */
+audio_bytes: number }
+export type Tag = { id: number; name: string; 
+/**
+ * Index in the fork's color palette.
+ */
+color: number }
+export type TagsOverview = { tags: Tag[]; entries: EntryTag[] }
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.
@@ -1554,6 +2634,39 @@ export type TranscriptionOutcome =
 "failed"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type VadBackend = "silero" | "earshot"
+/**
+ * Whether the user's own voice is being recorded, and why.
+ */
+export type VoiceState = 
+/**
+ * Recorded: the call isn't muted.
+ */
+"recording" | 
+/**
+ * Recorded because the user said so; the call's mute can't be read.
+ */
+"recording_unchecked" | 
+/**
+ * Not recorded: muted in the call.
+ */
+"muted" | 
+/**
+ * Not recorded: the call's mute can't be read.
+ */
+"unknown" | 
+/**
+ * Not recorded: the user turned it off.
+ */
+"off"
+export type WeekOverview = { summary: Summary | null; 
+/**
+ * Conversations a summary of this week would read.
+ */
+conversations: number; 
+/**
+ * Characters it would read, to estimate the cost.
+ */
+chars: number }
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
 
 /** tauri-specta globals **/
