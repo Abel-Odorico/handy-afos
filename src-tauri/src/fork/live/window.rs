@@ -2,12 +2,34 @@
 //! card, it never takes the focus from the app in use, so a dictation is still
 //! pasted where the user was typing.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::{AppHandle, LogicalPosition, Manager};
 
 const LABEL: &str = "fork_live";
 const WIDTH: f64 = 420.0;
 const HEIGHT: f64 = 480.0;
 const MARGIN: f64 = 16.0;
+
+/// Whether it has been given its first spot.
+static PLACED: AtomicBool = AtomicBool::new(false);
+
+/// Creates the window, hidden. While a panel is created, `no_activate` turns
+/// the app into one without windows, and macOS hides all it has on screen,
+/// the recording overlay included. So it's done at startup, not at the first
+/// click.
+#[cfg(target_os = "macos")]
+pub fn prepare(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if handle.get_webview_window(LABEL).is_none() {
+            create(&handle);
+            if let Some(window) = handle.get_webview_window(LABEL) {
+                let _ = window.hide();
+            }
+        }
+    });
+}
 
 pub fn set_open(app: &AppHandle, open: bool) {
     let handle = app.clone();
@@ -19,9 +41,11 @@ pub fn set_open(app: &AppHandle, open: bool) {
             }
             return;
         }
-        // Only placed when created: after that it stays where the user left it.
         if handle.get_webview_window(LABEL).is_none() {
             create(&handle);
+        }
+        // Only placed once: after that it stays where the user left it.
+        if !PLACED.swap(true, Ordering::Relaxed) {
             if let (Some(window), Some((x, y))) =
                 (handle.get_webview_window(LABEL), right_side(&handle))
             {

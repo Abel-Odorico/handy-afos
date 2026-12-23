@@ -184,6 +184,12 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   Transcrições mostrava o detalhe abaixo da lista, fora da vista, e parecia que
   clicar não fazia nada.
 - O app inteiro tem `select-none`. Texto para ler precisa de `select-text`.
+- No Mac, crie os painéis (`PanelBuilder` com `no_activate`) na abertura do app. Ao
+  criar um, a biblioteca põe o app em `Prohibited` por um instante, e o macOS esconde
+  tudo o que ele tem na tela. No primeiro clique na barra, ela e a janela principal
+  sumiam, e o texto ao vivo não aparecia.
+- `web content process terminated` no log não é queda: o `tauri-runtime-wry` 2.11
+  escreve isso sempre que cria uma janela.
 
 ## Ainda não conferido num Mac de verdade
 
