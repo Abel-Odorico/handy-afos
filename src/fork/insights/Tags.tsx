@@ -5,6 +5,7 @@ import { commands, type DashboardEvent, type Tag } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
+import { Fold } from "../shared/Fold";
 import { formatDuration, SPEAKER_COLORS } from "../shared/format";
 import { openTag } from "../shared/navigation";
 import "./i18n";
@@ -196,11 +197,12 @@ export const TagBreakdown: React.FC<{ events: DashboardEvent[] }> = ({
   const max = Math.max(1, ...rows.map((r) => r.ms));
 
   return (
-    <SettingsGroup
+    <Fold
+      id="tags"
       title={t("fork.insights.tags.breakdown")}
       description={t("fork.insights.tags.breakdownHint")}
     >
-      <div className="px-4 py-3 space-y-2">
+      <div className="space-y-2">
         {rows.map(({ tag, count, ms }) => (
           <button
             key={tag.id}
@@ -225,6 +227,6 @@ export const TagBreakdown: React.FC<{ events: DashboardEvent[] }> = ({
           </button>
         ))}
       </div>
-    </SettingsGroup>
+    </Fold>
   );
 };

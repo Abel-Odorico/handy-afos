@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { commands } from "@/bindings";
-import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { Button } from "@/components/ui/Button";
+import { Fold } from "../shared/Fold";
 
 type Status =
   | { kind: "idle" }
@@ -64,11 +64,12 @@ export const DataTransfer: React.FC = () => {
   };
 
   return (
-    <SettingsGroup
+    <Fold
+      id="data"
       title={t("fork.data.title")}
       description={t("fork.data.description")}
     >
-      <div className="px-4 py-3 space-y-3">
+      <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <Button onClick={exportData} disabled={busy} variant="secondary">
             {t("fork.data.export")}
@@ -88,6 +89,6 @@ export const DataTransfer: React.FC = () => {
         )}
         <p className="text-xs text-ink-3">{t("fork.data.howTo")}</p>
       </div>
-    </SettingsGroup>
+    </Fold>
   );
 };

@@ -18,6 +18,8 @@ interface PlayerProps {
   /** A seek request; changes of `nonce` repeat the same position. */
   seek: { ms: number; nonce: number } | null;
   onTime: (ms: number) => void;
+  /** Shows only while playing, so that it can still be paused. */
+  quiet?: boolean;
 }
 
 /** Plays a transcription's recording, while Handy still has it. */
@@ -26,6 +28,7 @@ export const Player: React.FC<PlayerProps> = ({
   durationMs,
   seek,
   onTime,
+  quiet = false,
 }) => {
   const { t } = useTranslation();
   const osType = useOsType();
@@ -71,7 +74,7 @@ export const Player: React.FC<PlayerProps> = ({
   }, [seek, src]);
 
   if (src === null) {
-    return (
+    return quiet ? null : (
       <p className="text-xs text-ink-3 italic">
         {t("fork.transcriptions.reader.noAudio")}
       </p>
@@ -106,7 +109,9 @@ export const Player: React.FC<PlayerProps> = ({
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div
+      className={`items-center gap-2 ${quiet && !playing ? "hidden" : "flex"}`}
+    >
       {src && (
         <audio
           ref={audio}

@@ -200,6 +200,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - iPhone: iCloud Drive de verdade, transcrição completa a partir da pasta, um
   iPhone de verdade.
 - Resumos com a Apple Intelligence e a qualidade com um modelo real.
+- Compartilhar o resumo: colar no WhatsApp, no Mail e no Notas, e o rascunho aberto no app
+  de e-mail. Foi testado no Chromium, olhando o que foi para a área de transferência.
 - Tarefas: com a Apple Intelligence e com uma reunião longa de verdade. A tela foi
   testada no Chromium, com dados de exemplo.
 - Perguntas: com a Apple Intelligence e com conversas de verdade. A tela foi

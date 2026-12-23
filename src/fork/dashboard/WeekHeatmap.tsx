@@ -26,7 +26,7 @@ export const WeekHeatmap: React.FC<Props> = ({
   const order = [1, 2, 3, 4, 5, 6, 0];
 
   return (
-    <div className="px-4 py-3">
+    <div>
       <p className="text-xs text-ink-3 h-4 mb-2 tabular-nums">
         {hovered
           ? tooltip(
