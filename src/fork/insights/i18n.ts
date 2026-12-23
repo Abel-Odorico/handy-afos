@@ -27,7 +27,7 @@ const en = {
   long: {
     part: "Reading part {{part}} of {{parts}}…",
     advice:
-      "This is a long conversation. Apple Intelligence reads it in parts and tends to leave decisions and tasks out. A bigger model gives a more complete summary.",
+      "This is a long conversation. Apple Intelligence finds the essentials, but may list things that weren't decided and miss some that were. A bigger model, such as Gemma 4 in Ollama, gets more right and also runs on this Mac.",
     choose: "Choose another model",
     unread_one:
       "The model couldn't read {{count}} part of this conversation, so nothing here is from it.",
@@ -129,7 +129,7 @@ const pt: typeof en = {
   long: {
     part: "Lendo a parte {{part}} de {{parts}}…",
     advice:
-      "Esta conversa é longa. A Apple Intelligence lê em partes e costuma deixar decisões e tarefas de fora. Um modelo maior dá um resumo mais completo.",
+      "Esta conversa é longa. A Apple Intelligence acha o principal, mas pode listar o que não foi decidido e deixar passar o que foi. Um modelo maior, como o Gemma 4 no Ollama, acerta mais e também roda neste Mac.",
     choose: "Escolher outro modelo",
     unread_one:
       "O modelo não conseguiu ler {{count}} trecho desta conversa; nada aqui veio dele.",
