@@ -91,7 +91,8 @@ class Model:
 def parse(answer: str) -> dict:
     report = {"SUMMARY": [], "TOPIC": [], "DECISION": [], "TASK": []}
     section = "SUMMARY"
-    for line in re.sub(r"(SUMMARY|TOPIC|DECISION|TASK):", r"\n\1:", answer.replace("**", "")).splitlines():
+    answer = answer.replace("**", "").replace("DECISÃO:", "DECISION:").replace("TAREFA:", "TASK:")
+    for line in re.sub(r"(SUMMARY|TOPIC|DECISION|TASK):", r"\n\1:", answer).splitlines():
         line = line.strip(" -*•#")
         if m := re.match(r"(SUMMARY|TOPIC|DECISION|TASK)S?:\s*(.*)", line):
             section, line = m.groups()
