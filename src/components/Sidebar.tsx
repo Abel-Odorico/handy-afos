@@ -1,10 +1,11 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
-import { FileText, LayoutDashboard, Users } from "lucide-react"; // Fork
+import { FileText, LayoutDashboard, ListChecks, Users } from "lucide-react"; // Fork
 import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
 import { TranscriptionsSection } from "../fork/transcriptions/TranscriptionsSection"; // Fork
 import { ParticipantsSection } from "../fork/participants/ParticipantsSection"; // Fork
+import { TasksSection } from "../fork/tasks/TasksSection"; // Fork
 import { NAVIGATE_EVENT } from "../fork/shared/navigation"; // Fork
 import { UpdatePrompt } from "../fork/update/UpdatePrompt"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
@@ -67,6 +68,12 @@ export const SECTIONS_CONFIG = {
     labelKey: "sidebar.participants",
     icon: Users,
     component: ParticipantsSection,
+    enabled: () => true,
+  },
+  tasks: {
+    labelKey: "sidebar.tasks",
+    icon: ListChecks,
+    component: TasksSection,
     enabled: () => true,
   },
   models: {

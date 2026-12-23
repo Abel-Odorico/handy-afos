@@ -342,6 +342,7 @@ pub(super) fn forget_text(conn: &rusqlite::Connection, id: i64) -> anyhow::Resul
         "speaker_names",
         "speaker_embeddings",
         "speaker_runs",
+        "meeting_items",
     ] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE entry_id = ?1"),

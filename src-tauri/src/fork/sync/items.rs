@@ -399,6 +399,31 @@ fn gather(conn: &Connection, shared: &Shared) -> Result<BTreeMap<String, Local>>
         );
     }
 
+    let mut stmt = conn.prepare(
+        "SELECT s.uid, m.key, m.kind, m.source, m.text, m.owner, m.due, m.done_at, m.hidden,
+                m.updated_at
+         FROM meeting_items m JOIN sync_entries s ON s.entry_id = m.entry_id",
+    )?;
+    let mut rows = stmt.query([])?;
+    while let Some(r) = rows.next()? {
+        let updated_at: i64 = r.get(9)?;
+        add(
+            format!("task/{}/{}", r.get::<_, String>(0)?, r.get::<_, String>(1)?),
+            json!({
+                "kind": r.get::<_, String>(2)?,
+                "source": r.get::<_, String>(3)?,
+                "text": r.get::<_, String>(4)?,
+                "owner": r.get::<_, Option<String>>(5)?,
+                "due": r.get::<_, Option<String>>(6)?,
+                "done_at": r.get::<_, Option<i64>>(7)?,
+                "hidden": r.get::<_, bool>(8)?,
+                "updated_at": updated_at,
+            }),
+            updated_at,
+            true,
+        );
+    }
+
     for word in &shared.words {
         add(format!("word/{word}"), json!(true), 1, false);
     }
@@ -502,7 +527,7 @@ fn is_known_kind(key: &str) -> bool {
 
 /// In the order they are applied: each only needs the ones before it.
 const KINDS: &[&str] = &[
-    "entry", "run", "name", "tag", "tagged", "voice", "summary", "week", "word", "prompt",
+    "entry", "run", "name", "tag", "tagged", "voice", "summary", "task", "week", "word", "prompt",
 ];
 
 // ---- Taking in other computers' changes ---------------------------------
@@ -560,7 +585,7 @@ fn apply_entry(conn: &Connection, uid: &str, v: &Value, applied: &mut Applied) -
         summaries::forget(conn, id)?;
         dashboard::forget_text(conn, id)?;
         // Nor keep what was still waiting for something.
-        for kind in ["run", "name", "summary"] {
+        for kind in ["run", "name", "summary", "task"] {
             let start = format!("{kind}/{uid}");
             conn.execute(
                 "UPDATE sync_items SET pending = NULL WHERE substr(key, 1, ?2) = ?1",
@@ -651,6 +676,34 @@ fn apply_summary(conn: &Connection, key: &str, v: Option<&Value>) -> Result<()> 
     Ok(())
 }
 
+fn apply_task(conn: &Connection, id: i64, key: &str, v: Option<&Value>) -> Result<()> {
+    let Some(v) = v else {
+        conn.execute(
+            "DELETE FROM meeting_items WHERE entry_id = ?1 AND key = ?2",
+            params![id, key],
+        )?;
+        return Ok(());
+    };
+    conn.execute(
+        "INSERT OR REPLACE INTO meeting_items
+            (entry_id, key, kind, source, text, owner, due, done_at, hidden, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![
+            id,
+            key,
+            v["kind"].as_str().unwrap_or("task"),
+            v["source"].as_str().unwrap_or_default(),
+            v["text"].as_str().unwrap_or_default(),
+            v["owner"].as_str(),
+            v["due"].as_str(),
+            v["done_at"].as_i64(),
+            v["hidden"].as_bool().unwrap_or_default(),
+            v["updated_at"].as_i64().unwrap_or_default(),
+        ],
+    )?;
+    Ok(())
+}
+
 /// Writes one item that won into the database.
 fn apply_one(
     conn: &Connection,
@@ -669,7 +722,7 @@ fn apply_one(
                 apply_entry(conn, uid, v, applied)?;
             }
         }
-        "run" | "name" | "tagged" | "summary" => {
+        "run" | "name" | "tagged" | "summary" | "task" => {
             let Some(id) = entry_of(conn, uid)? else {
                 return Ok(Outcome::Wait);
             };
@@ -679,6 +732,10 @@ fn apply_one(
             match kind {
                 "run" => apply_run(conn, id, value)?,
                 "summary" => apply_summary(conn, &summaries::entry_key(id), value)?,
+                "task" => {
+                    let item = rest.split_once('/').map_or("", |(_, k)| k);
+                    apply_task(conn, id, item, value)?;
+                }
                 "name" => {
                     let mut parts = rest.split('/').skip(1);
                     let mut number = || parts.next().and_then(|p| p.parse::<i64>().ok());

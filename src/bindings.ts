@@ -1460,6 +1460,29 @@ async forkDeleteTag(tagId: number) : Promise<Result<null, string>> {
 }
 },
 /**
+ * The tasks and decisions of every conversation, newest conversation first.
+ */
+async forkTasks() : Promise<Result<MeetingItem[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_tasks") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Save an item as the user left it. Fails with `item_gone` if the summary it
+ * came from has changed since the list was read.
+ */
+async forkSaveTask(entryId: number, key: string, edit: ItemEdit) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_save_task", { entryId, key, edit }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Delete a transcription and everything said in it, also one that Handy's
  * history no longer has. Its numbers stay.
  */
@@ -1998,6 +2021,14 @@ watch_problem: string | null; export_problem: string | null;
  * Text files kept in the export folder.
  */
 exported: number }
+/**
+ * An item as the user left it.
+ */
+export type ItemEdit = { text: string; owner: string | null; due: string | null; done: boolean; 
+/**
+ * Taken off the list.
+ */
+hidden: boolean }
 export type KeyboardDiagnosticReport = { secure_input_enabled: boolean; culprit_pid: number | null; culprit_name: string | null; 
 /**
  * Counts only — key identity is deliberately never captured.
@@ -2097,6 +2128,31 @@ preview: string;
  */
 recorded_ms: number; done_ms: number; entry_id: number | null }
 export type LogLevel = "trace" | "debug" | "info" | "warn" | "error"
+export type MeetingItem = { entry_id: number; 
+/**
+ * Its name within the conversation.
+ */
+key: string; 
+/**
+ * `"task"` or `"decision"`.
+ */
+kind: string; text: string; owner: string | null; 
+/**
+ * `YYYY-MM-DD`.
+ */
+due: string | null; 
+/**
+ * Unix seconds.
+ */
+done_at: number | null; 
+/**
+ * When the conversation was, in Unix seconds.
+ */
+timestamp: number; 
+/**
+ * The file it was transcribed from; `None` for a dictation.
+ */
+source_name: string | null }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; source: ModelSource; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean; supports_streaming: boolean; supports_language_detection: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
 /**
