@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import time
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -22,8 +23,11 @@ import meeting
 
 RUST = Path(__file__).parent / "../../src-tauri/src/fork/summaries.rs"
 LANGUAGE = "pt-BR"
-SAME, SAME_LATER = 0.65, 0.85
-STEM = 5
+SAME_PART, OTHER_PART = 0.5, 0.92
+SMALL_WORDS = set(
+    "a o as os e de da do das dos em no na um uma uns para pelo pela por com que ao sera serao "
+    "foi the an to of in on for and is be will with by".split()
+)
 
 
 rust = RUST
@@ -36,7 +40,10 @@ def prompt(name: str) -> str:
 
 
 def in_language(text: str) -> str:
-    return f"{text}\nKeep the labels in English, but write the content in this language: {LANGUAGE}."
+    return (
+        f"{text}\nKeep the labels in English, but write everything after them in this language, "
+        f"even if the text is in another: {LANGUAGE}."
+    )
 
 
 class Model:
@@ -88,7 +95,12 @@ def parse(answer: str) -> dict:
         line = line.strip(" -*•#")
         if m := re.match(r"(SUMMARY|TOPIC|DECISION|TASK)S?:\s*(.*)", line):
             section, line = m.groups()
-        nothing = re.fullmatch(r"(none|n/a|nenhum[a]?|não há|nada)?", line.strip(" .").lower())
+        nothing = re.fullmatch(
+            r"(none|n/a|nenhuma?|não há|nada)?"
+            r"|(não (há|houve|foi|foram|ficou) |nenhum|no |none |there (are|were) no )"
+            r"(\S+ ){0,4}(decis|decisõ|taref|task).*",
+            line.strip(" .").lower(),
+        )
         if not nothing and line not in report[section]:
             report[section].append(line)
     return report
@@ -108,18 +120,28 @@ def split(text: str, limit: int) -> list[str]:
     return [*parts, part.strip()]
 
 
+def stems(text: str) -> set[str]:
+    folded = unicodedata.normalize("NFD", text.lower())
+    plain = "".join(c for c in folded if not unicodedata.combining(c))
+    return {w[:5] for w in re.findall(r"[^\W_]+", plain) if w not in SMALL_WORDS}
+
+
 def likeness(a: str, b: str) -> float:
-    a, b = ({w[:STEM] for w in re.findall(r"\w+", s.lower())} for s in (a, b))
+    a, b = stems(a), stems(b)
     return 2 * len(a & b) / max(1, len(a) + len(b))
 
 
-def add_missed(items: list[str], more: list[str], same: float = SAME) -> None:
-    for new in more:
-        twin = max(items, key=lambda i: likeness(i, new), default="")
-        if likeness(twin, new) < same:
+def add_missed(items: list[str], more: list[str], same: float = SAME_PART) -> None:
+    pairs = [(likeness(a, b), i, j) for i, a in enumerate(items) for j, b in enumerate(more)]
+    twins = {}
+    for score, i, j in sorted(pairs, key=lambda p: -p[0]):
+        if score >= same and j not in twins and i not in twins.values():
+            twins[j] = i
+    for j, new in enumerate(more):
+        if j not in twins:
             items.append(new)
-        elif len(new) > len(twin):
-            items[items.index(twin)] = new
+        elif len(new) > len(items[twins[j]]):
+            items[twins[j]] = new
 
 
 def old(model: Model, text: str, limit: int) -> dict:
@@ -148,7 +170,7 @@ def new(model: Model, text: str, limit: int) -> dict:
         report["SUMMARY"].append(" ".join(got["SUMMARY"]))
         for label in ("DECISION", "TASK"):
             add_missed(got[label], more[label])
-            add_missed(report[label], got[label], SAME_LATER)
+            add_missed(report[label], got[label], OTHER_PART)
         report["TOPIC"] += got["TOPIC"]
     notes = "\n".join(report["SUMMARY"] + report["DECISION"])
     while len(split(notes, limit)) > 1:

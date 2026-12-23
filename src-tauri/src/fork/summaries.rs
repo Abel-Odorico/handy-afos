@@ -14,7 +14,7 @@ use log::{error, info, warn};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -23,8 +23,8 @@ use tauri_specta::Event;
 
 use super::ai::{self, Target};
 use super::db::{self, open};
+use super::due;
 use super::tags;
-use super::tasks::{likeness, SAME};
 use crate::managers::history::HistoryUpdatePayload;
 use crate::settings::get_settings;
 
@@ -38,10 +38,18 @@ const AUTO_MIN_WORDS: i64 = 150;
 const WEEK_MIN_WORDS: usize = 5;
 /// How much of an unsummarized conversation goes into the week.
 const WEEK_EXCERPT_CHARS: usize = 1_500;
-/// How alike two items from different parts of a call must be to count as one.
-/// Stricter than within a part, where the model is known to have said the same
-/// thing twice: two contracts for two clients differ by a single word.
-const SAME_LATER: f64 = 0.85;
+/// How alike two items of the same part must be to count as one. The model has
+/// read the same text twice, so it says the same thing in other words.
+const SAME_PART: f64 = 0.5;
+/// The same for items of different parts. Two contracts for two clients differ
+/// by a single word, and losing one is worse than showing one twice.
+const OTHER_PART: f64 = 0.92;
+/// Words that say nothing about whether two items are the same.
+const SMALL_WORDS: &[&str] = &[
+    "a", "o", "as", "os", "e", "de", "da", "do", "das", "dos", "em", "no", "na", "um", "uma",
+    "uns", "para", "pelo", "pela", "por", "com", "que", "ao", "sera", "serao", "foi", "the", "an",
+    "to", "of", "in", "on", "for", "and", "is", "be", "will", "with", "by",
+];
 /// Rounds of shortening the notes on the parts before giving up on fitting
 /// them in one request.
 const MAX_ROUNDS: usize = 4;
@@ -171,19 +179,30 @@ fn is_nothing(text: &str) -> bool {
     let t = text
         .trim_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase();
-    // "Não foi mencionada nenhuma decisão", "There are no tasks".
-    let none = ["não ", "nenhum", "no ", "there are no ", "none "];
-    let of_what = ["decisão", "decisões", "tarefa", "decision", "task"];
-    if t.split_whitespace().count() <= 6
-        && none.iter().any(|n| t.starts_with(n))
-        && of_what.iter().any(|w| t.contains(w))
-    {
-        return true;
-    }
-    matches!(
+    if matches!(
         t.as_str(),
         "" | "none" | "n/a" | "nenhum" | "nenhuma" | "não há" | "nada"
-    )
+    ) {
+        return true;
+    }
+    // "Não foram atribuídas tarefas com prazo no trecho", "There are no tasks".
+    let none = [
+        "não há ",
+        "não houve ",
+        "não foi ",
+        "não foram ",
+        "não ficou ",
+        "nenhum",
+        "no ",
+        "none ",
+        "there are no ",
+        "there were no ",
+    ];
+    let of_what = ["decisão", "decisões", "tarefa", "decision", "task"];
+    none.iter().any(|n| t.starts_with(n))
+        && t.split_whitespace()
+            .take(6)
+            .any(|word| of_what.iter().any(|w| word.starts_with(w)))
 }
 
 pub fn parse(answer: &str) -> Report {
@@ -274,26 +293,47 @@ fn split(text: &str, limit: usize) -> Vec<String> {
         .collect()
 }
 
-/// Adds to `tasks`, or decisions, the ones in `more` that it doesn't have. Of
-/// two at least `same` alike, the longer one stays, since it's the one with the
-/// name or the date.
-fn add_missed(tasks: &mut Vec<String>, more: Vec<String>, same: f64) {
-    let first = tasks.len();
-    let mut matched = HashSet::new();
-    for task in more {
-        let twin = (0..first)
-            .filter(|i| !matched.contains(i))
-            .map(|i| (likeness(&tasks[i], &task), i))
-            .filter(|(score, _)| *score >= same)
-            .max_by(|a, b| a.0.total_cmp(&b.0));
-        match twin {
-            Some((_, i)) => {
-                matched.insert(i);
-                if task.chars().count() > tasks[i].chars().count() {
-                    tasks[i] = task;
-                }
+/// How much of what matters two items share, from 0 to 1.
+fn likeness(a: &str, b: &str) -> f64 {
+    let stems = |s: &str| -> HashSet<String> {
+        due::words(s)
+            .into_iter()
+            .filter(|w| !SMALL_WORDS.contains(&w.as_str()))
+            .map(|w| w.chars().take(5).collect())
+            .collect()
+    };
+    let (a, b) = (stems(a), stems(b));
+    2.0 * a.intersection(&b).count() as f64 / (a.len() + b.len()).max(1) as f64
+}
+
+/// Adds to `items` the ones in `more` that it doesn't have yet. Of two at
+/// least `same` alike, the longer one stays, since it's the one with the name
+/// or the date.
+fn add_missed(items: &mut Vec<String>, more: Vec<String>, same: f64) {
+    let mut pairs = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        for (j, new) in more.iter().enumerate() {
+            let score = likeness(item, new);
+            if score >= same {
+                pairs.push((score, i, j));
             }
-            None if !tasks.contains(&task) => tasks.push(task),
+        }
+    }
+    // The closest first, each used once, so that a task like another one
+    // doesn't take its place.
+    pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut twins: HashMap<usize, usize> = HashMap::new();
+    let mut taken = HashSet::new();
+    for (_, i, j) in pairs {
+        if !twins.contains_key(&j) && taken.insert(i) {
+            twins.insert(j, i);
+        }
+    }
+    for (j, new) in more.into_iter().enumerate() {
+        match twins.get(&j) {
+            Some(&i) if new.chars().count() > items[i].chars().count() => items[i] = new,
+            Some(_) => {}
+            None if !items.contains(&new) => items.push(new),
             None => {}
         }
     }
@@ -304,8 +344,8 @@ struct Job<'a> {
     target: &'a Target,
     what: &'a str,
     language: &'a str,
-    /// Read each part again for its decisions and tasks only. For models on this computer:
-    /// those are the ones that need it, and it costs nothing there.
+    /// Read each part again for its decisions and tasks only. For models on
+    /// this computer: those are the ones that need it, and it costs nothing.
     second_look: bool,
 }
 
@@ -315,7 +355,7 @@ type Progress<'a> = &'a (dyn Fn(i32, i32) + Send + Sync);
 impl Job<'_> {
     fn in_language(&self, instructions: &str) -> String {
         format!(
-            "{instructions}\nKeep the labels in English, but write the content in this language: {}.",
+            "{instructions}\nKeep the labels in English, but write everything after them in this language, even if the text is in another: {}.",
             self.language
         )
     }
@@ -331,8 +371,8 @@ impl Job<'_> {
             match ai::ask(self.target, &self.in_language(SECOND_LOOK), part).await {
                 Ok(answer) => {
                     let more = parse(&answer);
-                    add_missed(&mut report.decisions, more.decisions, SAME);
-                    add_missed(&mut report.tasks, more.tasks, SAME);
+                    add_missed(&mut report.decisions, more.decisions, SAME_PART);
+                    add_missed(&mut report.tasks, more.tasks, SAME_PART);
                 }
                 // The report is good without it.
                 Err(e) => warn!("Second look failed: {e}"),
@@ -443,8 +483,8 @@ impl Job<'_> {
         };
         for report in &reports {
             whole.unread_parts += report.unread_parts;
-            add_missed(&mut whole.decisions, report.decisions.clone(), SAME_LATER);
-            add_missed(&mut whole.tasks, report.tasks.clone(), SAME_LATER);
+            add_missed(&mut whole.decisions, report.decisions.clone(), OTHER_PART);
+            add_missed(&mut whole.tasks, report.tasks.clone(), OTHER_PART);
         }
         let opening = self.overview(&reports, &whole.decisions).await?;
         whole.summary = opening.summary;
@@ -989,15 +1029,32 @@ pub(super) mod tests {
             "Enviar proposta ao cliente B",
             "Ana manda a arte",
         ];
-        add_missed(&mut tasks, more.map(String::from).to_vec(), SAME);
+        add_missed(&mut tasks, more.map(String::from).to_vec(), SAME_PART);
         assert_eq!(tasks, more);
+    }
+
+    #[test]
+    fn the_same_thing_in_other_words_is_one_item_only_within_a_part() {
+        let known = || vec!["Paulo testa a correção do cartão ao subir".to_string()];
+        let again = || vec!["Paulo testa a tela do cartão depois da correção".to_string()];
+        let mut same_part = known();
+        add_missed(&mut same_part, again(), SAME_PART);
+        assert_eq!(same_part, again());
+
+        let mut contracts = vec!["Ana manda o contrato da Horizonte".to_string()];
+        let other = "Ana manda o contrato da Norte".to_string();
+        add_missed(&mut contracts, vec![other.clone()], OTHER_PART);
+        assert_eq!(contracts.len(), 2);
+        add_missed(&mut contracts, vec![other], OTHER_PART);
+        assert_eq!(contracts.len(), 2);
     }
 
     #[test]
     fn a_sentence_saying_there_is_none_is_no_item() {
         let r = parse(
             "DECISION: Não foi mencionada nenhuma decisão.\nTASK: Não há tarefas\n\
-             DECISION: Não há verba para contratar\nTASK: None",
+             DECISION: Não há verba para contratar\nTASK: None\n\
+             TASK: Não foram atribuídas tarefas com prazo claro no trecho",
         );
         assert_eq!(r.decisions, ["Não há verba para contratar"]);
         assert!(r.tasks.is_empty());
