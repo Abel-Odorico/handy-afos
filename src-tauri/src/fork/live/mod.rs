@@ -106,6 +106,8 @@ static STATE: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
 });
 static NEXT: AtomicU64 = AtomicU64::new(1);
 static WATCHED: AtomicBool = AtomicBool::new(false);
+/// Hidden by the user while something was being recorded.
+static MINIMIZED: AtomicBool = AtomicBool::new(false);
 static DICTATION: Mutex<Option<Dictation>> = Mutex::new(None);
 /// Lets the microphone's thread skip the lock when nothing is recorded.
 static DICTATING: AtomicBool = AtomicBool::new(false);
@@ -123,6 +125,21 @@ pub fn enabled() -> bool {
 /// Whether the window is open, so previews are worth their cost.
 pub fn is_watched() -> bool {
     WATCHED.load(Ordering::Acquire)
+}
+
+/// Whether the menu bar should offer the window back.
+pub fn is_minimized() -> bool {
+    MINIMIZED.load(Ordering::Acquire)
+}
+
+fn set_minimized(app: &AppHandle, minimized: bool) {
+    if MINIMIZED.swap(minimized, Ordering::AcqRel) != minimized {
+        super::minimized::refresh(app);
+    }
+}
+
+fn in_progress(phase: LivePhase) -> bool {
+    matches!(phase, LivePhase::Recording | LivePhase::Finishing)
 }
 
 fn publish(app: &AppHandle) {
@@ -161,8 +178,7 @@ impl Recording {
         };
         {
             let mut s = lock(&STATE);
-            let in_a_call = s.shown.source == LiveSource::Call
-                && matches!(s.shown.phase, LivePhase::Recording | LivePhase::Finishing);
+            let in_a_call = s.shown.source == LiveSource::Call && in_progress(s.shown.phase);
             if source == LiveSource::Call || !in_a_call {
                 s.recording = recording.id;
                 s.shown = LiveState {
@@ -230,6 +246,9 @@ impl Recording {
                 s.preview.clear();
             }
         });
+        if !in_progress(lock(&STATE).shown.phase) {
+            set_minimized(app, false);
+        }
     }
 }
 
@@ -533,6 +552,8 @@ pub fn is_settling(entry_id: i64) -> bool {
 /// Read the setting and recover what a sudden quit left behind. Call once,
 /// after the history manager is set up.
 pub fn init(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    window::prepare(app);
     // To look at the window without a recording: see `fork-mac-check.yml`.
     if cfg!(debug_assertions) && std::env::var_os("HANDY_FORK_SHOW_LIVE").is_some() {
         fork_live_show(app.clone(), true);
@@ -579,6 +600,8 @@ pub fn fork_live_show(app: AppHandle, open: bool) {
     WATCHED.store(open, Ordering::Release);
     window::set_open(&app, open);
     publish(&app);
+    let phase = lock(&STATE).shown.phase;
+    set_minimized(&app, !open && in_progress(phase));
 }
 
 /// Stop recording and finish the transcription.
