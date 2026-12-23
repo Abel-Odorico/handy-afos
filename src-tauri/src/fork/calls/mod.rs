@@ -17,8 +17,10 @@ use std::time::Duration;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 
+use super::minimized::{self, MinimizedCall};
 use super::{db, live, speakers};
 use crate::managers::history::HistoryManager;
+use crate::tray::tray_enabled_for;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -45,10 +47,14 @@ const OPEN_EVENT: &str = "fork-open-entry";
 const POLL: Duration = Duration::from_secs(2);
 /// How often the call's mute is read while recording.
 const MUTE_POLL: Duration = Duration::from_millis(250);
-/// An unanswered offer then shrinks to a reminder, up until the call ends.
-const OFFER_FOR: Duration = Duration::from_secs(60);
+/// An unanswered offer then leaves the screen for the menu bar, where it stays
+/// until the call ends.
+const OFFER_FOR: Duration = Duration::from_secs(30);
 /// How long the example offer stays up.
 const EXAMPLE_FOR: Duration = Duration::from_secs(15);
+/// How many declined meetings are remembered, so rejoining one doesn't ask
+/// again.
+const DECLINED: usize = 8;
 /// How many calls the "latest" list remembers.
 const NOTICES: usize = 8;
 /// How long "it's ready" stays up.
@@ -150,8 +156,10 @@ pub struct CallState {
     /// The latest calls noticed, newest first.
     pub notices: Vec<CallNotice>,
     pub phase: CallPhase,
-    /// The offer went unanswered for a while and is now a small reminder.
-    pub reminder: bool,
+    /// The card is away; the menu bar brings it back.
+    pub minimized: bool,
+    /// Whether there is a menu bar icon to minimize the card to.
+    pub can_minimize: bool,
     /// The offer only shows what one looks like.
     pub example: bool,
     /// The call `phase` is about; `None` when started by hand.
@@ -178,9 +186,14 @@ struct Inner {
     /// Newest first.
     notices: Vec<CallNotice>,
     phase: CallPhase,
-    reminder: bool,
+    minimized: bool,
     example: bool,
     app: Option<CallApp>,
+    /// The code of the meeting on offer.
+    meeting: Option<String>,
+    declined: Vec<String>,
+    /// A call that started while another was being recorded, with its code.
+    waiting: Option<(CallApp, Option<String>)>,
     /// Calls going on, oldest first.
     current: Vec<CallApp>,
     started_at: Option<i64>,
@@ -205,9 +218,12 @@ static STATE: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
         ignored: Vec::new(),
         notices: Vec::new(),
         phase: CallPhase::Idle,
-        reminder: false,
+        minimized: false,
         example: false,
         app: None,
+        meeting: None,
+        declined: Vec::new(),
+        waiting: None,
         current: Vec::new(),
         started_at: None,
         choice: Choice::Follow,
@@ -237,7 +253,8 @@ impl Inner {
     fn enter(&mut self, phase: CallPhase, app: Option<CallApp>) -> u64 {
         self.phase = phase;
         self.app = app;
-        self.reminder = false;
+        self.minimized = false;
+        self.meeting = None;
         self.example = false;
         self.started_at = None;
         self.choice = Choice::Follow;
@@ -272,13 +289,14 @@ impl Inner {
         }
     }
 
-    fn snapshot(&self) -> CallState {
+    fn snapshot(&self, can_minimize: bool) -> CallState {
         CallState {
             supported: supported(),
             enabled: self.enabled,
             sound: self.sound,
             notices: self.notices.clone(),
-            reminder: self.reminder,
+            minimized: self.minimized,
+            can_minimize,
             example: self.example,
             ignored: self.ignored.iter().map(|a| (*a).into()).collect(),
             phase: self.phase,
@@ -296,15 +314,14 @@ impl Inner {
 
     /// The card's height, or `None` to hide it. Matches `CallCard.tsx`.
     fn card_height(&self) -> Option<f64> {
-        if self.dismissed {
+        if self.dismissed || self.minimized {
             return None;
         }
         match self.phase {
             CallPhase::Idle => None,
-            CallPhase::Offer if self.reminder => Some(84.0),
-            CallPhase::Offer => Some(196.0),
+            CallPhase::Offer => Some(220.0),
             CallPhase::Processing => Some(64.0),
-            CallPhase::Recording => Some(116.0),
+            CallPhase::Recording => Some(148.0),
             CallPhase::Done | CallPhase::Failed => Some(120.0),
         }
     }
@@ -314,10 +331,11 @@ impl Inner {
 fn publish(app: &AppHandle) {
     let (snapshot, height) = {
         let s = state();
-        (s.snapshot(), s.card_height())
+        (s.snapshot(tray_enabled_for(app)), s.card_height())
     };
     let _ = app.emit(STATE_EVENT, snapshot);
     window::update(app, height);
+    minimized::refresh(app);
 }
 
 /// Keep the latest calls for the next time Handy opens.
@@ -331,9 +349,8 @@ fn save_notices(app: &AppHandle) {
     }
 }
 
-/// Shrink an unanswered offer to a reminder after a while.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn shrink(app: &AppHandle, generation: u64) {
+/// Send an unanswered offer to the menu bar after a while.
+fn put_away(app: &AppHandle, generation: u64) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(OFFER_FOR);
@@ -342,10 +359,42 @@ fn shrink(app: &AppHandle, generation: u64) {
             if s.generation != generation {
                 return;
             }
-            s.reminder = true;
+            s.minimized = true;
         }
         publish(&app);
     });
+}
+
+/// What the card would show, while it's minimized.
+pub fn minimized_card() -> Option<MinimizedCall> {
+    let s = state();
+    if !s.minimized {
+        return None;
+    }
+    let app = s.app.map(|a| a.name);
+    match s.phase {
+        CallPhase::Offer => Some(MinimizedCall::Offer(app)),
+        CallPhase::Recording => Some(MinimizedCall::Recording(app)),
+        _ => None,
+    }
+}
+
+/// Bring the card back, on the screen the user is on.
+pub fn restore(app: &AppHandle) {
+    let offer = {
+        let mut s = state();
+        s.minimized = false;
+        // Its old timer is not for this second look.
+        (s.phase == CallPhase::Offer).then(|| {
+            s.generation += 1;
+            s.generation
+        })
+    };
+    window::move_to_user();
+    publish(app);
+    if let Some(generation) = offer {
+        put_away(app, generation);
+    }
 }
 
 /// Go back to idle after `delay` if nothing else happened meanwhile.
@@ -419,7 +468,7 @@ pub fn init(app: &AppHandle) {
         let handle = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(5));
-            on_event(&handle, tracker::CallEvent::Started(call));
+            on_event(&handle, tracker::CallEvent::Started(call, None));
         });
     }
     #[cfg(target_os = "macos")]
@@ -453,23 +502,30 @@ fn watch(app: &AppHandle) {
                     return;
                 }
             };
-            let mut meetings: Vec<CallApp> = Vec::new();
+            let mut meetings: Vec<tracker::Meeting> = Vec::new();
+            let mut looked = Vec::new();
             for call in uses.iter().filter_map(|u| tracker::identify(&u.bundle_id)) {
-                if !meetings.contains(&call) && mute_macos::shows_meeting(call) {
-                    meetings.push(call);
+                if !looked.contains(&call) {
+                    looked.push(call);
+                    meetings.extend(mute_macos::meeting_window(call));
                 }
             }
             // For the log: what the decision was made from, when it changes.
             let now: Vec<String> = uses
                 .iter()
                 .map(|u| format!("{} mic={} sound={}", u.bundle_id, u.input, u.output))
-                .chain(meetings.iter().map(|m| format!("{} meeting window", m.id)))
+                .chain(
+                    meetings
+                        .iter()
+                        .map(|m| format!("{} meeting window", m.app.id)),
+                )
                 .collect();
             if now != seen {
                 debug!("Using audio: [{}]", now.join(", "));
                 seen = now;
             }
-            for event in tracker.tick(Instant::now(), &uses, &meetings) {
+            let recording = state().phase == CallPhase::Recording;
+            for event in tracker.tick(Instant::now(), &uses, &meetings, recording) {
                 on_event(app, event);
             }
             for bundle_id in unknown.tick(Instant::now(), &uses) {
@@ -484,38 +540,72 @@ fn watch(app: &AppHandle) {
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn on_event(app: &AppHandle, event: tracker::CallEvent) {
-    info!("Call: {event:?}");
+    // Without the meeting's code: the log may be shared.
+    match &event {
+        tracker::CallEvent::Started(call, _) => info!("Call: Started({})", call.id),
+        tracker::CallEvent::Ended(call) => info!("Call: Ended({})", call.id),
+    }
     let offer = apply_event(&mut state(), event);
     save_notices(app);
-    if offer.is_some() {
-        window::move_to_user();
+    match offer {
+        Some(generation) => show_offer(app, generation),
+        None => publish(app),
     }
+}
+
+fn show_offer(app: &AppHandle, generation: u64) {
+    window::move_to_user();
     publish(app);
-    if let Some(generation) = offer {
-        if state().sound {
-            window::chime(app);
-        }
-        shrink(app, generation);
+    if state().sound {
+        window::chime(app);
     }
+    put_away(app, generation);
+}
+
+/// Offer the call that started while another was being recorded.
+fn offer_waiting(app: &AppHandle) {
+    let offer = {
+        let mut s = state();
+        let waiting = s.waiting.take();
+        waiting
+            .filter(|(call, _)| s.current.contains(call))
+            .and_then(|(call, code)| offer(&mut s, call, code))
+    };
+    if let Some(generation) = offer {
+        save_notices(app);
+        show_offer(app, generation);
+    }
+}
+
+/// Ask about this call, if the user wants to be asked.
+fn offer(s: &mut Inner, call: CallApp, code: Option<String>) -> Option<u64> {
+    if !s.enabled || s.ignored.contains(&call) {
+        s.note(call.name, CallOutcome::NotAsked);
+        return None;
+    }
+    // Back in a meeting the user already said no to.
+    if code.as_ref().is_some_and(|c| s.declined.contains(c)) {
+        return None;
+    }
+    // A newer call takes the place of an offer nobody answered.
+    s.settle(CallOutcome::Unanswered);
+    s.note(call.name, CallOutcome::Waiting);
+    let generation = s.enter(CallPhase::Offer, Some(call));
+    s.meeting = code;
+    Some(generation)
 }
 
 /// Returns the offer's generation when the event calls for one.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn apply_event(s: &mut Inner, event: tracker::CallEvent) -> Option<u64> {
     match event {
-        tracker::CallEvent::Started(call) => {
+        tracker::CallEvent::Started(call, code) => {
             s.current.push(call);
             if s.phase == CallPhase::Recording {
+                s.waiting = Some((call, code));
                 return None;
             }
-            // A newer call takes the place of an offer nobody answered.
-            if !s.enabled || s.ignored.contains(&call) {
-                s.note(call.name, CallOutcome::NotAsked);
-                return None;
-            }
-            s.settle(CallOutcome::Unanswered);
-            s.note(call.name, CallOutcome::Waiting);
-            Some(s.enter(CallPhase::Offer, Some(call)))
+            offer(s, call, code)
         }
         tracker::CallEvent::Ended(call) => {
             s.current.retain(|c| *c != call);
@@ -622,12 +712,16 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
             {
                 let mut s = state();
                 let call = s.app;
+                let minimized = s.minimized;
                 s.stop = None;
                 s.enter(CallPhase::Processing, call);
+                // Out of the way until the text is ready.
+                s.minimized = minimized;
                 s.entry_id = Some(entry_id);
                 s.mic_only = mic_only;
             }
             publish(app);
+            offer_waiting(app);
             finish(app, entry_id, mic_only);
             live::call_over(app, following.as_ref(), Some(entry_id));
         }
@@ -642,6 +736,7 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
                 s.error = Some(e.to_string());
             }
             publish(app);
+            offer_waiting(app);
         }
     }
 }
@@ -776,8 +871,8 @@ fn recover(app: &AppHandle) -> Result<()> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn fork_call_state() -> CallState {
-    state().snapshot()
+pub fn fork_call_state(app: AppHandle) -> CallState {
+    state().snapshot(tray_enabled_for(&app))
 }
 
 /// Start recording: the call on offer or going on, or whatever is playing.
@@ -827,8 +922,16 @@ pub fn fork_call_set_voice(app: AppHandle, on: bool) {
     publish(&app);
 }
 
-/// Close the card. An offer is declined for this call; a recording's card
-/// stays, so recording is always visible.
+/// Put the card away; the menu bar brings it back.
+#[tauri::command]
+#[specta::specta]
+pub fn fork_call_minimize(app: AppHandle) {
+    state().minimized = true;
+    publish(&app);
+}
+
+/// Close the card. An offer is declined for this call; a recording's card can
+/// only be minimized, so recording is always visible.
 #[tauri::command]
 #[specta::specta]
 pub fn fork_call_dismiss(app: AppHandle) {
@@ -838,6 +941,10 @@ pub fn fork_call_dismiss(app: AppHandle) {
             CallPhase::Recording => return,
             CallPhase::Processing => s.dismissed = true,
             _ => {
+                if let Some(code) = s.meeting.take() {
+                    s.declined.insert(0, code);
+                    s.declined.truncate(DECLINED);
+                }
                 s.settle(CallOutcome::Declined);
                 s.enter(CallPhase::Idle, None);
             }
@@ -947,9 +1054,12 @@ mod tests {
             ignored: Vec::new(),
             notices: Vec::new(),
             phase: CallPhase::Idle,
-            reminder: false,
+            minimized: false,
             example: false,
             app: None,
+            meeting: None,
+            declined: Vec::new(),
+            waiting: None,
             current: Vec::new(),
             started_at: None,
             choice: Choice::Follow,
@@ -968,7 +1078,7 @@ mod tests {
     fn offers_only_when_on_and_not_ignored() {
         let zoom = by_id("zoom").unwrap();
         let mut s = idle();
-        assert!(apply_event(&mut s, CallEvent::Started(zoom)).is_some());
+        assert!(apply_event(&mut s, CallEvent::Started(zoom, None)).is_some());
         assert_eq!(s.phase, CallPhase::Offer);
         // Never records on its own.
         assert!(s.stop.is_none());
@@ -976,13 +1086,13 @@ mod tests {
         assert_eq!(s.phase, CallPhase::Idle);
 
         s.ignored.push(zoom);
-        assert!(apply_event(&mut s, CallEvent::Started(zoom)).is_none());
+        assert!(apply_event(&mut s, CallEvent::Started(zoom, None)).is_none());
         assert_eq!(s.phase, CallPhase::Idle);
         assert_eq!(s.current, vec![zoom]);
 
         let mut off = idle();
         off.enabled = false;
-        assert!(apply_event(&mut off, CallEvent::Started(zoom)).is_none());
+        assert!(apply_event(&mut off, CallEvent::Started(zoom, None)).is_none());
         assert_eq!(off.notices[0].outcome, CallOutcome::NotAsked);
     }
 
@@ -990,12 +1100,12 @@ mod tests {
     fn a_new_call_replaces_an_unanswered_offer_and_the_list_tells_both() {
         let (zoom, teams) = (by_id("zoom").unwrap(), by_id("teams").unwrap());
         let mut s = idle();
-        let first = apply_event(&mut s, CallEvent::Started(zoom));
-        s.reminder = true;
-        let second = apply_event(&mut s, CallEvent::Started(teams));
+        let first = apply_event(&mut s, CallEvent::Started(zoom, None));
+        s.minimized = true;
+        let second = apply_event(&mut s, CallEvent::Started(teams, None));
         assert!(second > first);
         assert_eq!(s.app, Some(teams));
-        assert!(!s.reminder);
+        assert!(!s.minimized);
         let outcomes = |s: &Inner| s.notices.iter().map(|n| n.outcome).collect::<Vec<_>>();
         assert_eq!(
             outcomes(&s),
@@ -1010,16 +1120,39 @@ mod tests {
     fn a_recording_stops_with_its_own_call_and_ignores_others() {
         let (zoom, teams) = (by_id("zoom").unwrap(), by_id("teams").unwrap());
         let mut s = idle();
-        apply_event(&mut s, CallEvent::Started(zoom));
+        apply_event(&mut s, CallEvent::Started(zoom, None));
         let stop = Arc::new(AtomicBool::new(false));
         s.enter(CallPhase::Recording, Some(zoom));
         s.stop = Some(Arc::clone(&stop));
 
-        assert!(apply_event(&mut s, CallEvent::Started(teams)).is_none());
+        assert!(apply_event(&mut s, CallEvent::Started(teams, None)).is_none());
         apply_event(&mut s, CallEvent::Ended(teams));
         assert!(!stop.load(Ordering::Acquire));
         assert_eq!(s.phase, CallPhase::Recording);
         apply_event(&mut s, CallEvent::Ended(zoom));
         assert!(stop.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn a_declined_meeting_is_not_offered_again_but_the_next_is() {
+        let chrome = by_id("chrome").unwrap();
+        let join = |code: &str| CallEvent::Started(chrome, Some(code.into()));
+        let mut s = idle();
+        s.declined.push("abc-defg-hij".into());
+        assert!(apply_event(&mut s, join("abc-defg-hij")).is_none());
+        assert_eq!(s.phase, CallPhase::Idle);
+        apply_event(&mut s, CallEvent::Ended(chrome));
+        assert!(apply_event(&mut s, join("klm-nopq-rst")).is_some());
+        assert_eq!(s.meeting.as_deref(), Some("klm-nopq-rst"));
+    }
+
+    #[test]
+    fn a_call_joined_while_another_is_recorded_waits_its_turn() {
+        let zoom = by_id("zoom").unwrap();
+        let mut s = idle();
+        s.enter(CallPhase::Recording, None);
+        assert!(apply_event(&mut s, CallEvent::Started(zoom, None)).is_none());
+        assert_eq!(s.phase, CallPhase::Recording);
+        assert_eq!(s.waiting, Some((zoom, None)));
     }
 }

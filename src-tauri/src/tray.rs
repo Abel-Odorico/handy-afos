@@ -74,6 +74,8 @@ struct MenuInputs {
     language: Option<LanguageMenu>,
     /// Fork: the post-processing prompt submenu.
     prompts: Option<crate::fork::prompts::PromptMenu>,
+    /// Fork: what was minimized to the menu bar.
+    minimized: crate::fork::minimized::Minimized,
 }
 
 /// What the language submenu shows: `(code, name)` entries, with codes as
@@ -251,6 +253,12 @@ pub fn dictation_in_progress(app: &AppHandle) -> bool {
         .is_some_and(|state| state.lock().icon_state.is_busy())
 }
 
+/// Fork: whether a dictation is still being said, so not using the model yet.
+pub fn dictation_recording(app: &AppHandle) -> bool {
+    app.try_state::<TrayState>()
+        .is_some_and(|state| state.lock().icon_state == TrayIconState::Recording)
+}
+
 /// Re-syncs the tray after something other than the recording state changed
 /// (theme, Secure Input warning, notices). The recording state itself is
 /// preserved.
@@ -387,6 +395,7 @@ fn compute_desired(app: &AppHandle, icon_state: TrayIconState) -> TrayDesired {
         icon_path: get_icon_path(theme, icon_state, badge),
         menu: MenuInputs {
             prompts: crate::fork::prompts::menu(&settings), // Fork
+            minimized: crate::fork::minimized::current(),   // Fork
             busy: icon_state.is_busy(),
             models_locked,
             secure_input,
@@ -797,6 +806,11 @@ fn build_menu(app: &AppHandle, inputs: &MenuInputs) -> tauri::Result<(Menu<tauri
         menu.insert(&notice_item, position)?;
         position += 1;
     }
+    // Fork: bring back what was minimized.
+    for item in crate::fork::minimized::items(app, &inputs.minimized, &inputs.locale)? {
+        menu.insert(&item, position)?;
+        position += 1;
+    }
     if position > 2 {
         menu.insert(&separator()?, position)?;
     }
@@ -1065,6 +1079,7 @@ mod tests {
 
     fn inputs(busy: bool) -> MenuInputs {
         MenuInputs {
+            minimized: Default::default(), // Fork
             busy,
             models_locked: false,
             secure_input: false,

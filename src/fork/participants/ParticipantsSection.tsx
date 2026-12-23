@@ -7,7 +7,7 @@ import "../i18n";
 import { useForkEvents } from "../shared/useForkEvents";
 import { openTranscription, useForkSelection } from "../shared/navigation";
 import { SeparationProgress } from "./SeparationProgress";
-import { useSeparations } from "./separations";
+import { LOST_TEXT, useSeparations } from "./separations";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { PeopleList } from "./PeopleList";
 import { CallsPanel } from "../calls/CallsPanel";
@@ -275,7 +275,11 @@ export const ParticipantsSection: React.FC = () => {
               </div>
             ))}
           </div>
-          {error && <p className="text-xs text-error break-words">{error}</p>}
+          {error && (
+            <p className="text-xs text-error break-words">
+              {error === LOST_TEXT ? t("fork.participants.lostText") : error}
+            </p>
+          )}
         </div>
       </SettingsGroup>
 

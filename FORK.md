@@ -255,7 +255,15 @@ falando.
 - Fluxo: separa as vozes, transcreve a gravação **uma vez só**, em pedaços de uns
   30 s, com o modelo escolhido no Vozerio, e dá cada pedaço de texto a quem falava
   naquele momento. Modelos que não informam tempos continuam fala por fala, o que
-  demora mais. Se você começar a ditar, a separação pausa.
+  demora mais.
+- **Uma voz só:** o texto que a gravação já tem é mantido palavra por palavra, sem
+  transcrever de novo. Os tempos das falas são estimados.
+- **O texto original não se perde:** se a separação de várias vozes sair com menos
+  da metade do texto (um quarto, quando o pós-processamento o reescreveu), ela não
+  é salva e a tela avisa. As que já estavam salvas assim deixam de contar como
+  separadas, e o texto original volta a aparecer. Nada é apagado.
+- **Ditado ao mesmo tempo:** com placa gráfica, separar as vozes continua enquanto
+  você dita, e só a transcrição espera. A tela diz quando está pausada por isso.
 - O Whisper informa o tempo por frase, não por palavra. Quando duas pessoas falam
   na mesma frase, a troca é estimada e puxada para a pontuação mais próxima, então
   uma palavra ou outra pode cair na pessoa errada.
@@ -292,16 +300,22 @@ falando.
   - A lista de apps e de títulos está em `calls/tracker.rs`. No navegador,
     qualquer página que use microfone e som conta como chamada.
 - **Aviso:** no canto superior direito da tela em que está o mouse, com um som
-  curto (dá para desligar). Depois de 1 minuto sem resposta encolhe para um
-  lembrete, que fica até você responder ou a chamada acabar. Nunca grava
-  sozinho.
+  curto (dá para desligar). Nunca grava sozinho.
+  - **X** ou **Agora não** recusa: não pergunta de novo nessa chamada.
+  - **–** minimiza para a barra de menus. Sem resposta em 30 segundos, o aviso
+    faz isso sozinho.
+  - Minimizado, aparece **Chamada** ao lado do ícone, e o menu tem **Transcrever
+    a chamada em …**, que traz o aviso de volta, até a chamada acabar.
+  - Outra reunião logo em seguida pergunta de novo: basta o app soltar o
+    microfone por uns 6 segundos, ou o código do Meet no título mudar.
 - **Conferir:** em Participantes > Chamadas, **Ver um exemplo** mostra o aviso, e
   **Últimas chamadas percebidas** diz o que houve com cada uma: sem resposta,
   recusada, ou feita num app que o Vozerio não conhece. O log (`handy.log`) tem as
   linhas `Using audio` e `Call:`, com o que o macOS informou.
 - **Gravar:** só depois de **Transcrever** (ou **Gravar agora**, em
   Participantes). Grava o microfone escolhido no Vozerio e tudo o que o Mac toca,
-  inclusive música e notificações. O aviso fica na tela enquanto grava.
+  inclusive música e notificações. O aviso fica na tela enquanto grava;
+  minimizado, a barra de menus mostra **Gravando**.
 - **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
   mudo. O Vozerio lê, pela permissão de Acessibilidade, o nome do botão de
   microfone do app (nunca aperta nada), 4 vezes por segundo, e só grava os
@@ -424,7 +438,9 @@ gravação. O botão fica cinza até o microfone começar a captar.
 
 - **Clique na barra** enquanto grava: abre uma janela com o texto da gravação.
   Em cinza, o que ainda pode mudar; em preto, o que já está pronto. Numa
-  chamada, use **Ver o texto** no aviso. Fechar a janela não para a gravação.
+  chamada, use **Ver o texto** no aviso. O **–** minimiza a janela sem
+  parar a gravação; **Mostrar o texto ao vivo**, no menu do ícone do Vozerio,
+  traz de volta.
 - **Final rápido:** a gravação é transcrita em pedaços de cerca de 30 segundos
   enquanto acontece. Ao parar, falta só o último pedaço, e não a reunião
   inteira. Se o computador não acompanhar, a janela mostra o atraso, e o resto
@@ -483,6 +499,12 @@ Telas: [prompts](docs/fork/prompts.png), [as duas etapas](docs/fork/etapas.png).
 o atalho de cada uma. Na barra de gravação, a segunda etapa aparece como
 "Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Vozerio
 não passam pelo pós-processamento.
+
+**Nomes** (`src-tauri/src/fork/names.rs`): quando a limpeza troca um nome por uma
+grafia parecida, o nome do texto original volta. Contam como nomes as palavras
+personalizadas e as palavras de 4 letras ou mais com maiúscula no meio da frase.
+Traduções ficam de fora. Um nome que já veio errado da transcrição só se corrige
+com as palavras personalizadas.
 
 **Textos longos** (`src-tauri/src/fork/long_text.rs`):
 

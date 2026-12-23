@@ -83,8 +83,12 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   pessoas diferentes ficaram em até 0,47.
 - Vozes sintéticas enganam: duas delas podem soar iguais para o modelo. Para medir
   a separação, use gravações reais (AMI e VoxConverse, no Hugging Face).
-- Falta conferir num Mac de verdade: a separação na placa gráfica (Metal) e o
-  tempo total de uma gravação longa. O teste com o modelo é
+- Transcrever de novo pode piorar: dois ditados de uma pessoa só perderam ou
+  trocaram o texto ao separar. Com uma voz, use o texto que já existe.
+- Num MacBook Air, na placa gráfica, separar 8 a 10 s levou cerca de 1 s. Os
+  4min35 de uma separação foram quase só espera por um ditado.
+- Falta conferir num Mac de verdade o tempo total de uma gravação longa. O teste
+  com o modelo é
   `finds_several_voices_in_a_real_recording`.
 - Memória de vozes: semelhança mínima 0,5. No mesmo teste, pessoas diferentes
   ficaram em até 0,24 e a mesma pessoa em 0,91 ou mais. Trechos com menos de 1 s
@@ -114,6 +118,15 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   1h20 (estimativa: 60 mil caracteres ou mais) não cabe no modelo da Apple. A
   chamada a ele também travava a tarefa, então nem o limite nem o cancelar
   funcionavam. Agora roda numa thread própria.
+- Num ditado de 5 minutos (716 palavras), o modelo da Apple levou 25 s e devolveu
+  o texto quase igual, com 4 palavras mudadas. Duas delas pioraram: ele espalhou
+  a grafia errada de um nome. Os testes de 60 ditados curtos não mostravam isso.
+- Limpar um ditado longo em partes não compensa na Apple Intelligence. Num texto
+  inventado de 589 palavras (`scripts/fork-prompt-bench/long.swift`, uma rodada):
+  17,7 s inteiro e 14,0 s na melhor divisão; três partes ao mesmo tempo ganharam
+  no máximo 1,3 s. Em partes, uma das saídas inventou uma lista. Das 5
+  autocorreções da fala, no máximo 1 foi resolvida, em qualquer tamanho. A
+  contagem do script subestima isso: é preciso ler as saídas.
 - Um modelo local maior acerta mais que o da Apple: o Gemma 4 E4B (5 GB) limpou
   de 88% a 95% dos ditados de teste, contra 68%. Tamanho não é tudo: ele foi
   melhor que o Qwen3.5 9B e que o GPT-OSS 20B. A tabela está no FORK.md.
@@ -196,6 +209,12 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   Transcrições mostrava o detalhe abaixo da lista, fora da vista, e parecia que
   clicar não fazia nada.
 - O app inteiro tem `select-none`. Texto para ler precisa de `select-text`.
+- No Mac, crie os painéis (`PanelBuilder` com `no_activate`) na abertura do app. Ao
+  criar um, a biblioteca põe o app em `Prohibited` por um instante, e o macOS esconde
+  tudo o que ele tem na tela. No primeiro clique na barra, ela e a janela principal
+  sumiam, e o texto ao vivo não aparecia.
+- `web content process terminated` no log não é queda: o `tauri-runtime-wry` 2.11
+  escreve isso sempre que cria uma janela.
 
 ## Ainda não conferido num Mac de verdade
 
