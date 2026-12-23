@@ -85,7 +85,7 @@ fn create(app: &AppHandle) {
     use tauri_nspanel::{CollectionBehavior, PanelBuilder, PanelLevel, StyleMask};
     let built = PanelBuilder::<_, panel::LivePanel>::new(app, LABEL)
         .url(tauri::WebviewUrl::App("src/fork/live/index.html".into()))
-        .title("Handy")
+        .title(crate::fork::brand::APP_NAME)
         .level(PanelLevel::Status)
         .size(tauri::Size::Logical(tauri::LogicalSize::new(WIDTH, HEIGHT)))
         .has_shadow(true)
@@ -117,7 +117,7 @@ fn create(app: &AppHandle) {
         LABEL,
         tauri::WebviewUrl::App("src/fork/live/index.html".into()),
     )
-    .title("Handy")
+    .title(crate::fork::brand::APP_NAME)
     .inner_size(WIDTH, HEIGHT)
     .decorations(false)
     .transparent(true)

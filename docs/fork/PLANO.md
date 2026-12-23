@@ -40,6 +40,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Prompts por finalidade, troca pelo ícone e campo de teste                                     | Pronto (0.10.3009); falta testar o Swift novo num Mac  |
 | Texto ao vivo: clicar na barra, final rápido, recuperar a gravação                            | Pronto; falta testar num Mac com o Whisper Large v3    |
 | Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                 |
+| Identidade própria: Vozerio (nome, ícones, cores, letras e README)                            | Pronto no código; falta conferir num Mac               |
 | App nativo para iPhone                                                                        | Por último, só com confirmação                         |
 
 ## Como o fork se mantém atualizado

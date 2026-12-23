@@ -123,7 +123,7 @@ export const QuestionCard: React.FC<{
                 onClick={() => openPassage(p)}
                 title={titleOf(p)}
                 aria-label={titleOf(p)}
-                className="ms-1 px-1.5 rounded-full bg-logo-primary/40 text-xs font-semibold align-text-top cursor-pointer hover:bg-logo-primary/80"
+                className="ms-1 px-1.5 rounded-full bg-logo-primary/20 text-xs font-semibold align-text-top cursor-pointer hover:bg-background-ui hover:text-white"
               >
                 {numberOf(p)}
               </button>

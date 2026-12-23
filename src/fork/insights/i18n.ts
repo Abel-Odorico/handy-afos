@@ -1,5 +1,6 @@
 // Texts of the summaries and tags, next to the ones in ../i18n.ts.
 import i18n from "@/i18n";
+import { withAppName } from "@/fork/brand/name";
 
 const en = {
   summary: {
@@ -191,7 +192,7 @@ for (const [lang, insights] of Object.entries({ en, pt })) {
   i18n.addResourceBundle(
     lang,
     "translation",
-    { fork: { insights } },
+    withAppName({ fork: { insights } }),
     true,
     false,
   );

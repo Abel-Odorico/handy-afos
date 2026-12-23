@@ -2,6 +2,7 @@
 // translation files (and their checks) stay untouched. Missing languages
 // fall back to English, like the rest of the app.
 import i18n from "@/i18n";
+import { withAppName } from "@/fork/brand/name";
 
 const bundles: Record<string, Record<string, unknown>> = {
   en: {
@@ -242,7 +243,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         colorsDescription:
           "The colors of the recording overlay. They adapt to the light and the dark theme.",
         colors: {
-          pink: "Pink",
+          brand: "Blue",
           ocean: "Ocean",
           sunset: "Sunset",
           aurora: "Aurora",
@@ -700,7 +701,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         colorsDescription:
           "As cores da barra de gravação. Elas se ajustam ao tema claro e ao escuro.",
         colors: {
-          pink: "Rosa",
+          brand: "Azul",
           ocean: "Oceano",
           sunset: "Pôr do sol",
           aurora: "Aurora",
@@ -924,5 +925,5 @@ const bundles: Record<string, Record<string, unknown>> = {
 };
 
 for (const [lang, bundle] of Object.entries(bundles)) {
-  i18n.addResourceBundle(lang, "translation", bundle, true, false);
+  i18n.addResourceBundle(lang, "translation", withAppName(bundle), true, false);
 }

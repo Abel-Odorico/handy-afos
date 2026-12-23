@@ -12,8 +12,9 @@ export const ANIMATIONS = [
 ] as const;
 export type OverlayAnimation = (typeof ANIMATIONS)[number];
 
-/** Color pairs, defined in colors.css. `pink` is Handy's own. */
-export const COLORS = ["pink", "ocean", "sunset", "aurora"] as const;
+/** Color pairs, defined in colors.css. `brand` is the app's own; it
+ * replaced `pink`, so a saved "pink" reads as the default below. */
+export const COLORS = ["brand", "ocean", "sunset", "aurora"] as const;
 export type OverlayColors = (typeof COLORS)[number];
 
 export interface OverlayLook {
@@ -36,7 +37,7 @@ export const readLook = (): OverlayLook => {
   const read = (key: keyof OverlayLook) => localStorage.getItem(KEYS[key]);
   return {
     animation: ANIMATIONS.find((a) => a === read("animation")) ?? "bars",
-    colors: COLORS.find((c) => c === read("colors")) ?? "pink",
+    colors: COLORS.find((c) => c === read("colors")) ?? "brand",
     listening: read("listening") ?? "",
     working: read("working") ?? "",
   };

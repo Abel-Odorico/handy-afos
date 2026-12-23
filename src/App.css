@@ -2,6 +2,7 @@
    output and made the first dev CSS compile take ~16s. */
 @import "tailwindcss" source(".");
 @import "./styles/theme.css";
+@import "./fork/brand/type.css"; /* Fork: this app's typefaces */
 
 /* Register the shared color tokens (src/styles/theme.css) as Tailwind
    utilities */
@@ -17,6 +18,8 @@
   --color-plum-pick: var(--color-plum-pick);
   --color-demo-window: var(--color-demo-window);
   --color-mascot-line: var(--color-mascot-line);
+  --color-wordmark: var(--color-wordmark); /* Fork */
+  --color-wordmark-stroke: var(--color-wordmark-stroke); /* Fork */
   --color-wash: var(--color-wash);
   --color-moss-wash: var(--color-moss-wash);
   --color-warning-wash: var(--color-warning-wash);
@@ -39,12 +42,13 @@
 /* Onboarding's scale in px (rem steps land on fractions at a 15px root).
    Names avoid Tailwind's defaults, which Settings still uses. */
 @theme {
+  /* Fork: the brand's faces come first */
   --font-display:
-    ui-rounded, "SF Pro Rounded", system-ui, -apple-system,
-    "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    "Plus Jakarta Sans Variable", ui-rounded, "SF Pro Rounded", system-ui,
+    -apple-system, "Segoe UI Variable Display", "Segoe UI", sans-serif;
   --font-ui:
-    system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto,
-    "Noto Sans", sans-serif;
+    "Inter Variable", system-ui, -apple-system, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-cjk-subset:
     "Handy CJK Subset", -apple-system, "Segoe UI Variable Text", "Segoe UI",
     system-ui, sans-serif;

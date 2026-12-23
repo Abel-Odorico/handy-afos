@@ -296,7 +296,7 @@ const RecordingOverlay: React.FC = () => {
   // ---- Shared building blocks (one visual language for every overlay form) ----
   const { animation } = look; // Fork
   const waveform =
-    animation === "bars" && look.colors === "pink" ? (
+    animation === "bars" && look.colors === "brand" ? (
       <div className={`swave ${captureReady ? "ready" : "arming"}`}>
         {levels.map((v, i) => (
           <i
@@ -364,7 +364,7 @@ const RecordingOverlay: React.FC = () => {
   const workingRow = (label: string, showCancel: boolean) => (
     <div className="sbase">
       <div className="sbase-l">
-        {animation === "bars" && look.colors === "pink" ? (
+        {animation === "bars" && look.colors === "brand" ? (
           <span className="sspinner" />
         ) : (
           <WorkingAnimation animation={animation} /> // Fork

@@ -1,8 +1,8 @@
 /* Color pairs of the recording overlay: --fa leads and --fb goes with it. The
    light ones are deep enough to stand out on the light card. */
 [data-fork-colors] {
-  --fa: #da5893;
-  --fb: #da5893;
+  --fa: #1d4ed8;
+  --fb: #1d4ed8;
 }
 [data-fork-colors="ocean"] {
   --fa: #0b74d1;
@@ -21,8 +21,8 @@
   :root:not([data-theme="light"]) {
     &[data-fork-colors],
     & [data-fork-colors] {
-      --fa: #f28cbb;
-      --fb: #f28cbb;
+      --fa: #6d94f8;
+      --fb: #6d94f8;
     }
     &[data-fork-colors="ocean"],
     & [data-fork-colors="ocean"] {
@@ -44,8 +44,8 @@
 :root[data-theme="dark"] {
   &[data-fork-colors],
   & [data-fork-colors] {
-    --fa: #f28cbb;
-    --fb: #f28cbb;
+    --fa: #6d94f8;
+    --fb: #6d94f8;
   }
   &[data-fork-colors="ocean"],
   & [data-fork-colors="ocean"] {

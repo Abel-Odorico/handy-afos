@@ -5,6 +5,7 @@
 pub mod ai;
 pub mod ask;
 pub mod backup;
+pub mod brand;
 pub mod calls;
 pub mod dashboard;
 pub mod db;

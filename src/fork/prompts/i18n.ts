@@ -1,5 +1,6 @@
 // Texts of the ready-made prompts, next to the ones in ../i18n.ts.
 import i18n from "@/i18n";
+import { withAppName } from "@/fork/brand/name";
 
 const en = {
   rewriting: "Rewriting with AI...",
@@ -132,5 +133,15 @@ const pt: typeof en = {
   },
 };
 
-i18n.addResourceBundle("en", "translation", { fork: { prompts: en } }, true);
-i18n.addResourceBundle("pt", "translation", { fork: { prompts: pt } }, true);
+i18n.addResourceBundle(
+  "en",
+  "translation",
+  withAppName({ fork: { prompts: en } }),
+  true,
+);
+i18n.addResourceBundle(
+  "pt",
+  "translation",
+  withAppName({ fork: { prompts: pt } }),
+  true,
+);

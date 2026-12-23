@@ -1,5 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Vozerio",
   "bundle": {
     "createUpdaterArtifacts": false,
     "windows": {
