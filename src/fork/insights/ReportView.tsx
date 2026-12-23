@@ -14,9 +14,7 @@ const Section: React.FC<{
     <section>
       <h3 className="font-display text-sm font-semibold">
         {title}
-        <span className="ms-1.5 font-normal text-ink-3 tabular-nums">
-          {count}
-        </span>
+        <span className="ms-1.5 font-normal text-ink-3">{count}</span>
       </h3>
       <ul className="mt-1 divide-y divide-line">{children}</ul>
     </section>

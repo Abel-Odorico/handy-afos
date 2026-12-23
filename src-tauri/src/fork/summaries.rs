@@ -369,12 +369,13 @@ fn entry_source(conn: &Connection, entry_id: i64) -> Result<Option<String>> {
         return Ok(None);
     };
     let lines = conn
-        .prepare(
+        .prepare(&format!(
             "SELECT COALESCE(n.name, 'Pessoa ' || (s.speaker + 1)), s.text
              FROM speaker_segments s
              LEFT JOIN speaker_names n ON n.entry_id = s.entry_id AND n.speaker = s.speaker
-             WHERE s.entry_id = ?1 ORDER BY s.idx",
-        )?
+             WHERE s.entry_id = ?1 AND s.entry_id NOT IN ({}) ORDER BY s.idx",
+            super::db::LOST_SEPARATIONS
+        ))?
         .query_map([entry_id], |r| {
             Ok(format!(
                 "{}: {}",

@@ -2448,7 +2448,11 @@ percent: number;
 /**
  * Seconds left in this stage, once there's enough to tell.
  */
-seconds_left: number | null }
+seconds_left: number | null; 
+/**
+ * Paused until a dictation is over.
+ */
+waiting: boolean }
 /**
  * A separated recording.
  */

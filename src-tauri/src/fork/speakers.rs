@@ -17,10 +17,11 @@
 use anyhow::{anyhow, bail, Result};
 use hf_hub::api::tokio::CancellationToken;
 use log::info;
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager};
@@ -40,6 +41,8 @@ pub const PROGRESS_EVENT: &str = "fork-speakers-progress";
 pub const LIVE_EVENT: &str = "fork-speakers-live";
 /// The error of a separation the user stopped.
 const CANCELLED: &str = "cancelled";
+/// The error of a separation that would replace the text with much less.
+const LOST_TEXT: &str = "lost_text";
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct SpeakerSegment {
@@ -80,6 +83,8 @@ pub struct SpeakerProgress {
     pub percent: u32,
     /// Seconds left in this stage, once there's enough to tell.
     pub seconds_left: Option<u32>,
+    /// Paused until a dictation is over.
+    pub waiting: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -115,6 +120,9 @@ struct Reporter {
     app: AppHandle,
     entry_id: i64,
     cancel: CancellationToken,
+    /// Milliseconds spent waiting for dictations, which say nothing about how
+    /// long the work takes.
+    waited_ms: Arc<AtomicU64>,
 }
 
 impl Reporter {
@@ -123,6 +131,7 @@ impl Reporter {
             app: app.clone(),
             entry_id,
             cancel: CancellationToken::new(),
+            waited_ms: Arc::default(),
         };
         *current() = Some(Current {
             progress: reporter.progress(SpeakerStage::Starting, 0, None),
@@ -143,6 +152,7 @@ impl Reporter {
             stage,
             percent: percent.min(100),
             seconds_left,
+            waiting: false,
         }
     }
 
@@ -154,23 +164,59 @@ impl Reporter {
         let _ = self.app.emit(PROGRESS_EVENT, progress);
     }
 
+    /// Now, as a stage's start for [`Self::step`].
+    fn begin(&self) -> Instant {
+        self.waited_ms.store(0, Ordering::Relaxed);
+        Instant::now()
+    }
+
     /// `done` of `total` since `started`.
     fn step(&self, stage: SpeakerStage, started: Instant, done: usize, total: usize) {
         let share = done as f64 / total.max(1) as f64;
-        let elapsed = started.elapsed().as_secs_f64();
+        let waited = Duration::from_millis(self.waited_ms.load(Ordering::Relaxed));
+        let elapsed = started.elapsed().saturating_sub(waited).as_secs_f64();
         let left = (done > 0 && elapsed > 2.0).then(|| (elapsed / share - elapsed).ceil() as u32);
         self.emit(stage, (share * 100.0) as u32, left);
     }
 
-    /// Waits out dictation; an error once the user stops the separation.
-    fn proceed(&self) -> Result<()> {
-        while !self.cancel.is_cancelled() && crate::tray::dictation_in_progress(&self.app) {
+    /// Waits while `in_the_way`, and says so; an error once the user stops the
+    /// separation.
+    fn wait_out(&self, in_the_way: impl Fn(&AppHandle) -> bool) -> Result<()> {
+        let started = Instant::now();
+        let mut waiting = false;
+        while !self.cancel.is_cancelled() && in_the_way(&self.app) {
+            if !waiting {
+                waiting = true;
+                self.set_waiting(true);
+                info!("Entry {}: waiting for a dictation to end", self.entry_id);
+            }
             std::thread::sleep(Duration::from_millis(250));
+        }
+        if waiting {
+            let waited = started.elapsed();
+            self.waited_ms
+                .fetch_add(waited.as_millis() as u64, Ordering::Relaxed);
+            self.set_waiting(false);
+            info!(
+                "Entry {}: waited {:.1}s for a dictation",
+                self.entry_id,
+                waited.as_secs_f64()
+            );
         }
         if self.cancel.is_cancelled() {
             bail!(CANCELLED);
         }
         Ok(())
+    }
+
+    fn set_waiting(&self, waiting: bool) {
+        let progress = current().as_mut().map(|c| {
+            c.progress.waiting = waiting;
+            c.progress.clone()
+        });
+        if let Some(progress) = progress {
+            let _ = self.app.emit(PROGRESS_EVENT, progress);
+        }
     }
 }
 
@@ -192,7 +238,9 @@ struct Transcribing<'a> {
 
 impl ChunkControl for Transcribing<'_> {
     fn proceed(&self) -> bool {
-        self.reporter.proceed().is_ok()
+        self.reporter
+            .wait_out(crate::tray::dictation_in_progress)
+            .is_ok()
     }
     fn progress(&self, done: usize, total: usize) {
         self.reporter
@@ -378,11 +426,17 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     }
     let total_ms = samples.len() as i64 * 1000 / 16_000;
 
-    let started = Instant::now();
+    let started = reporter.begin();
     let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
-    let raw = diarize(&model, &samples, tm.may_use_gpu(), &mut |done| {
+    let gpu = tm.may_use_gpu();
+    // It has its own process, so with a GPU it only makes way for a dictation
+    // being transcribed, not for one still being said.
+    let in_the_way = |app: &AppHandle| {
+        crate::tray::dictation_in_progress(app) && !(gpu && crate::tray::dictation_recording(app))
+    };
+    let raw = diarize(&model, &samples, gpu, &mut |done| {
         reporter.step(SpeakerStage::Separating, started, done, samples.len());
-        reporter.proceed()
+        reporter.wait_out(in_the_way)
     })?;
     let mut turns = turns::tidy(raw, total_ms);
     if turns.is_empty() {
@@ -438,11 +492,26 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     };
     show(&[], 0);
 
+    let text = text_of(&db_path, entry_id)?;
+    // One voice said it all, so its text is known: transcribing again takes
+    // time and can only make it worse.
+    if let (1, Some((text, _))) = (num_speakers, &text) {
+        let segments = turns::whole(text, total_ms, &turns);
+        return keep(
+            &db_path,
+            entry_id,
+            total_ms,
+            num_speakers,
+            &segments,
+            &prints,
+        );
+    }
+
     let known = super::live::known_pieces(app, &path);
     tm.set_job_active(true);
     let control = Transcribing {
         reporter: &reporter,
-        started: Instant::now(),
+        started: reporter.begin(),
     };
     let transcribed = tm.transcribe_by_voice(&samples, &turns, known, &control, &mut show);
     tm.set_job_active(false);
@@ -451,16 +520,61 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     }
     let segments = transcribed?.ok_or_else(|| anyhow!(CANCELLED))?;
 
-    save(
+    if text.is_some_and(|(text, rewritten)| loses_text(&text, rewritten, &segments)) {
+        bail!(LOST_TEXT);
+    }
+    keep(
         &db_path,
         entry_id,
         total_ms,
         num_speakers,
         &segments,
         &prints,
+    )
+}
+
+/// Saves a separation and reads it back as the UI shows it.
+fn keep(
+    db_path: &Path,
+    entry_id: i64,
+    duration_ms: i64,
+    num_speakers: i32,
+    segments: &[SpeakerSegment],
+    prints: &[(i32, Vec<f32>)],
+) -> Result<SpeakerResult> {
+    save(
+        db_path,
+        entry_id,
+        duration_ms,
+        num_speakers,
+        segments,
+        prints,
     )?;
     super::iphone::mark_dirty();
-    load(&db_path, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
+    load(db_path, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
+}
+
+/// The text the entry already has, and whether post-processing rewrote it.
+fn text_of(db_path: &Path, entry_id: i64) -> Result<Option<(String, bool)>> {
+    let found: Option<(Option<String>, bool)> = open(db_path)?
+        .query_row(
+            "SELECT text, post_processed FROM dashboard_events WHERE entry_id = ?1",
+            [entry_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    Ok(found
+        .and_then(|(text, rewritten)| Some((text?, rewritten)))
+        .filter(|(text, _)| !text.trim().is_empty()))
+}
+
+/// Whether separated lines hold far less than the entry's own text. A rewritten
+/// text can be longer than what was said, so it takes more to tell. The same
+/// rule as `db::LOST_SEPARATIONS`, for results not saved yet.
+fn loses_text(text: &str, rewritten: bool, segments: &[SpeakerSegment]) -> bool {
+    let had = text.chars().count();
+    let left: usize = segments.iter().map(|s| s.text.chars().count()).sum();
+    had >= 40 && had > left * if rewritten { 4 } else { 2 }
 }
 
 fn save(
@@ -518,7 +632,11 @@ pub(super) fn load(db_path: &Path, entry_id: i64) -> Result<Option<SpeakerResult
     let conn = open(db_path)?;
     let run: Option<(i64, i32, i64)> = conn
         .query_row(
-            "SELECT created_at, num_speakers, duration_ms FROM speaker_runs WHERE entry_id = ?1",
+            &format!(
+                "SELECT created_at, num_speakers, duration_ms FROM speaker_runs
+                 WHERE entry_id = ?1 AND entry_id NOT IN ({})",
+                db::LOST_SEPARATIONS
+            ),
             [entry_id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
@@ -678,6 +796,46 @@ mod tests {
         assert_eq!(r.segments.len(), 1);
         assert!(r.names.is_empty());
         assert!(load(&path, 8).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_separation_that_lost_the_text_does_not_hide_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("d.db");
+        let text = "palavra ".repeat(96);
+        let conn = open(&path).unwrap();
+        for (id, rewritten) in [(1, true), (2, false), (3, true)] {
+            conn.execute(
+                "INSERT INTO dashboard_events
+                    (entry_id, timestamp, kind, words, chars, text, post_processed)
+                 VALUES (?1, 1, 'dictation', 96, 672, ?2, ?3)",
+                params![id, text, rewritten],
+            )
+            .unwrap();
+        }
+        let said = |words| {
+            [SpeakerSegment {
+                start_ms: 0,
+                end_ms: 29_000,
+                speaker: 0,
+                text: "palavra ".repeat(words),
+            }]
+        };
+        // Lost, lost, and a text that post-processing made longer.
+        for (id, words, rewritten, lost) in [
+            (1, 16, true, true),
+            (2, 40, false, true),
+            (3, 40, true, false),
+        ] {
+            save(&path, id, 29_000, 1, &said(words), &[]).unwrap();
+            assert_eq!(load(&path, id).unwrap().is_none(), lost, "entry {id}");
+            assert_eq!(loses_text(&text, rewritten, &said(words)), lost);
+        }
+        // Separating it again, well this time, brings it back.
+        save(&path, 1, 29_000, 1, &said(90), &[]).unwrap();
+        assert!(load(&path, 1).unwrap().is_some());
+        assert_eq!(text_of(&path, 1).unwrap(), Some((text, true)));
+        assert_eq!(text_of(&path, 9).unwrap(), None);
     }
 
     #[test]
