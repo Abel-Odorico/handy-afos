@@ -484,6 +484,12 @@ o atalho de cada uma. Na barra de gravação, a segunda etapa aparece como
 "Reescrevendo com IA..." (antes, "Processando..."). Chamadas gravadas pelo Vozerio
 não passam pelo pós-processamento.
 
+**Nomes** (`src-tauri/src/fork/names.rs`): quando a limpeza troca um nome por uma
+grafia parecida, o nome do texto original volta. Contam como nomes as palavras
+personalizadas e as palavras de 4 letras ou mais com maiúscula no meio da frase.
+Traduções ficam de fora. Um nome que já veio errado da transcrição só se corrige
+com as palavras personalizadas.
+
 **Textos longos** (`src-tauri/src/fork/long_text.rs`):
 
 - O tempo máximo é de 1 minuto a cada 3.000 caracteres (uns 3 minutos e meio de

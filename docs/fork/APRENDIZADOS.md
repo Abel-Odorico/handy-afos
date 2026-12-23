@@ -114,6 +114,9 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   1h20 (estimativa: 60 mil caracteres ou mais) não cabe no modelo da Apple. A
   chamada a ele também travava a tarefa, então nem o limite nem o cancelar
   funcionavam. Agora roda numa thread própria.
+- Num ditado de 5 minutos (716 palavras), o modelo da Apple levou 25 s e devolveu
+  o texto quase igual, com 4 palavras mudadas. Duas delas pioraram: ele espalhou
+  a grafia errada de um nome. Os testes de 60 ditados curtos não mostravam isso.
 - Um modelo local maior acerta mais que o da Apple: o Gemma 4 E4B (5 GB) limpou
   de 88% a 95% dos ditados de teste, contra 68%. Tamanho não é tudo: ele foi
   melhor que o Qwen3.5 9B e que o GPT-OSS 20B. A tabela está no FORK.md.
