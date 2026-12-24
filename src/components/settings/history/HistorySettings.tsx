@@ -34,6 +34,9 @@ import {
 import { formatDateTime } from "@/utils/dateFormat";
 import { AudioPlayer, AudioPlayerGroup } from "../../ui/AudioPlayer";
 import { Button } from "../../ui/Button";
+import { ConversationLinks } from "@/fork/shared/ConversationLinks"; // Fork
+import { HistoryMonth } from "@/fork/history/HistoryMonth"; // Fork
+import { historyRowId, useHistoryMonth } from "@/fork/history/useHistoryMonth"; // Fork
 import { copyToClipboard } from "./clipboard";
 import {
   pickAndTranscribeFiles,
@@ -172,6 +175,14 @@ export const HistorySettings: React.FC = () => {
       loadingRef.current = false;
     }
   }, []);
+
+  // Fork: the month filter, and showing an entry opened from another tab
+  const { month, shown, searching, highlighted } = useHistoryMonth({
+    entries,
+    loading,
+    hasMore,
+    loadPage,
+  });
 
   // Initial load
   useEffect(() => {
@@ -325,10 +336,12 @@ export const HistorySettings: React.FC = () => {
             {reads.map((read) => (
               <FileReadRow key={`read-${read.id}`} read={read} />
             ))}
-            {entries.map((entry) => (
+            {/* Fork: `shown` is the month's entries */}
+            {shown.map((entry) => (
               <HistoryEntryComponent
                 key={entry.id}
                 entry={entry}
+                highlighted={highlighted === entry.id} // Fork
                 job={jobs[entry.id]}
                 onToggleSaved={() => toggleSaved(entry.id)}
                 onCopyText={() => copyToClipboard(entry.transcription_text)}
@@ -368,7 +381,12 @@ export const HistorySettings: React.FC = () => {
             />
           </div>
         </div>
-        <div className="bg-background border border-line rounded-lg overflow-visible">
+        {/* Fork: month filter */}
+        <HistoryMonth shown={shown} searching={searching} />
+        <div
+          className="bg-background border border-line rounded-lg overflow-visible"
+          hidden={month !== "" && shown.length === 0 && reads.length === 0} // Fork
+        >
           {content}
         </div>
       </div>
@@ -378,6 +396,7 @@ export const HistorySettings: React.FC = () => {
 
 interface HistoryEntryProps {
   entry: HistoryEntry;
+  highlighted: boolean; // Fork
   job?: ActiveJobStatus;
   onToggleSaved: () => void;
   onCopyText: () => Promise<boolean>;
@@ -389,6 +408,7 @@ interface HistoryEntryProps {
 
 const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   entry,
+  highlighted,
   job,
   onToggleSaved,
   onCopyText,
@@ -465,7 +485,13 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }
 
   return (
-    <div className="px-4 py-2 pb-5 flex flex-col gap-3">
+    // Fork: the id and highlight, for an entry opened from another tab
+    <div
+      id={historyRowId(entry.id)}
+      className={`px-4 py-2 pb-5 flex flex-col gap-3 transition-colors duration-500 ${
+        highlighted ? "bg-logo-primary/15" : ""
+      }`}
+    >
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <p className="text-sm font-medium shrink-0">{formattedDate}</p>
@@ -581,6 +607,14 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       </div>
 
       <AudioPlayer onLoadRequest={handleLoadAudio} className="w-full" />
+      {/* Fork: the same conversation in the other tabs */}
+      {hasTranscription && !retrying && (
+        <ConversationLinks
+          entryId={entry.id}
+          timestamp={entry.timestamp}
+          here="history"
+        />
+      )}
     </div>
   );
 };

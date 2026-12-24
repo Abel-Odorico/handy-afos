@@ -2,6 +2,7 @@
 // switches section; the selection travels in this small store.
 import { create } from "zustand";
 import { listen } from "@tauri-apps/api/event";
+import { monthOf } from "./format";
 
 export const NAVIGATE_EVENT = "fork:navigate";
 
@@ -14,11 +15,21 @@ interface Selection {
   participantsEntryId: number | null;
   /** Tag to filter the Transcriptions tab by, until it picks it up. */
   tagId: number | null;
+  /** Month shown in History, Transcriptions and Participants; "" for all. */
+  month: string;
+  /** Entry to show in the History tab, until it scrolls there. */
+  historyEntryId: number | null;
+  /** Bring the Participants tab's conversation into view, once. */
+  reveal: boolean;
   select: (entryId: number, seekMs?: number) => void;
   /** Back to the list of transcriptions. */
   close: () => void;
   selectForParticipants: (entryId: number) => void;
   selectTag: (tagId: number | null) => void;
+  setMonth: (month: string) => void;
+  selectInHistory: (entryId: number, timestamp: number) => void;
+  clearHistoryEntry: () => void;
+  revealed: () => void;
 }
 
 export const useForkSelection = create<Selection>((set) => ({
@@ -26,10 +37,27 @@ export const useForkSelection = create<Selection>((set) => ({
   seekMs: 0,
   participantsEntryId: null,
   tagId: null,
+  month: "",
+  historyEntryId: null,
+  reveal: false,
   select: (entryId, seekMs = 0) => set({ entryId, seekMs }),
   close: () => set({ entryId: null, seekMs: 0 }),
   selectForParticipants: (entryId) => set({ participantsEntryId: entryId }),
   selectTag: (tagId) => set({ tagId }),
+  // Picking a month shows its conversations, not one left open from another.
+  setMonth: (month) =>
+    set(
+      month
+        ? { month, entryId: null, seekMs: 0, participantsEntryId: null }
+        : { month },
+    ),
+  selectInHistory: (historyEntryId, timestamp) =>
+    set((s) => ({
+      historyEntryId,
+      month: s.month === monthOf(timestamp) ? s.month : "",
+    })),
+  clearHistoryEntry: () => set({ historyEntryId: null }),
+  revealed: () => set({ reveal: false }),
 }));
 
 export type ForkSection =
@@ -50,7 +78,14 @@ export function openTranscription(entryId: number, seekMs = 0) {
 
 export function openParticipants(entryId: number) {
   useForkSelection.getState().selectForParticipants(entryId);
+  useForkSelection.setState({ reveal: true });
   navigate("participants");
+}
+
+/** Show an entry in the History tab. */
+export function openHistory(entryId: number, timestamp: number) {
+  useForkSelection.getState().selectInHistory(entryId, timestamp);
+  navigate("history");
 }
 
 // The call card (src/fork/calls), a window of its own, asks to show a finished

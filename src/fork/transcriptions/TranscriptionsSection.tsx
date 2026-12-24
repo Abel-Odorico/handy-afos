@@ -19,7 +19,12 @@ import { useTranscriptionJobsStore } from "@/stores/transcriptionJobsStore";
 import "../i18n";
 import { useForkEvents } from "../shared/useForkEvents";
 import { navigate, useForkSelection } from "../shared/navigation";
-import { formatDuration, normalize } from "../shared/format";
+import { formatDuration, monthOf, normalize } from "../shared/format";
+import {
+  MonthOptions,
+  selectClass,
+  useMonthLabel,
+} from "../shared/MonthFilter";
 import { useSeparations } from "../participants/separations";
 import { BULK_FORMATS, formatBulk, type BulkFormat } from "./exportFormats";
 import { highlight } from "./highlight";
@@ -31,6 +36,8 @@ import { reportToMarkdown, useReports, useTags } from "../insights/stores";
 type Kind = "all" | "dictation" | "file";
 /** Days back; 0 = any time, 1 = today. */
 const PERIODS = [0, 1, 7, 30, 90];
+/** Tells a period from a month in the date filter. */
+const DAYS = "days:";
 /** Rows shown at first, and added by "Show more". */
 const PAGE = 50;
 /** More than fits in a row's two lines. */
@@ -45,8 +52,9 @@ export const TranscriptionsSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { data, error, reload } = useForkEvents(null);
-  const { entryId, seekMs, select, close, tagId, selectTag } =
+  const { entryId, seekMs, select, close, tagId, selectTag, month, setMonth } =
     useForkSelection();
+  const monthLabel = useMonthLabel();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [period, setPeriod] = useState(0);
@@ -72,6 +80,10 @@ export const TranscriptionsSection: React.FC = () => {
       [...new Set((data ?? []).map((e) => e.language).filter(Boolean))].sort(
         (a, b) => String(a).localeCompare(String(b)),
       ) as string[],
+    [data],
+  );
+  const timestamps = useMemo(
+    () => (data ?? []).map((e) => e.timestamp),
     [data],
   );
   const [limit, setLimit] = useState(PAGE);
@@ -121,6 +133,7 @@ export const TranscriptionsSection: React.FC = () => {
         (e) =>
           (kind === "all" || e.kind === kind) &&
           e.timestamp >= since &&
+          (!month || monthOf(e.timestamp) === month) &&
           (!language || e.language === language) &&
           (!withVoices || e.has_speakers) &&
           (!person || (peopleByEntry.get(e.entry_id) ?? []).includes(person)) &&
@@ -143,6 +156,7 @@ export const TranscriptionsSection: React.FC = () => {
     query,
     kind,
     period,
+    month,
     language,
     person,
     withVoices,
@@ -153,12 +167,14 @@ export const TranscriptionsSection: React.FC = () => {
 
   const filtered =
     period !== 0 ||
+    month !== "" ||
     language !== "" ||
     person !== "" ||
     withVoices ||
     tag !== ANY_TAG;
   const clearFilters = () => {
     setPeriod(0);
+    setMonth("");
     setLanguage("");
     setPerson("");
     setWithVoices(false);
@@ -204,7 +220,7 @@ export const TranscriptionsSection: React.FC = () => {
   // A new search or filter starts from the first results.
   useEffect(
     () => setLimit(PAGE),
-    [query, kind, period, language, person, withVoices, tag],
+    [query, kind, period, month, language, person, withVoices, tag],
   );
 
   const pickFile = async () => {
@@ -276,9 +292,6 @@ export const TranscriptionsSection: React.FC = () => {
     );
   };
 
-  const selectClass =
-    "text-xs bg-background border border-line rounded-md px-2 py-1";
-
   if (selected) {
     return (
       <Reader
@@ -349,13 +362,18 @@ export const TranscriptionsSection: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-2 px-4">
         <select
-          value={period}
-          onChange={(e) => setPeriod(Number(e.target.value))}
+          value={month || `${DAYS}${period}`}
+          onChange={(e) => {
+            const { value } = e.target;
+            const days = value.startsWith(DAYS);
+            setPeriod(days ? Number(value.slice(DAYS.length)) : 0);
+            setMonth(days ? "" : value);
+          }}
           className={selectClass}
           aria-label={t("fork.transcriptions.filters.period")}
         >
           {PERIODS.map((d) => (
-            <option key={d} value={d}>
+            <option key={d} value={`${DAYS}${d}`}>
               {d === 0
                 ? t("fork.transcriptions.filters.anyTime")
                 : d === 1
@@ -363,6 +381,7 @@ export const TranscriptionsSection: React.FC = () => {
                   : t("fork.transcriptions.filters.days", { count: d })}
             </option>
           ))}
+          <MonthOptions timestamps={timestamps} />
         </select>
         {languages.length > 1 && (
           <select
@@ -515,7 +534,11 @@ export const TranscriptionsSection: React.FC = () => {
               </div>
             ) : (
               <p className="px-4 py-6 text-sm text-ink-2 text-center">
-                {t("fork.transcriptions.nothingFound", { query })}
+                {query.trim()
+                  ? t("fork.transcriptions.nothingFound", { query })
+                  : month
+                    ? t("fork.months.none", { month: monthLabel(month) })
+                    : t("fork.transcriptions.nothingMatches")}
               </p>
             ))}
           {results.slice(0, limit).map((e) => {

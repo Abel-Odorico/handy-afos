@@ -220,6 +220,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 
 - Transcrições: a página de leitura só foi testada no Chromium, com dados de
   exemplo.
+- Filtro por mês e "Ver em" (Histórico, Transcrições e Participantes): só testado
+  no Chromium, com dados de exemplo.
 - Texto ao vivo: se o Whisper Large v3 acompanha a fala, uma gravação de 1 hora,
   a janela sobre outro app em tela cheia (o `Fork Mac Check` só confere que ela abre) e o arrasto da barra junto com o
   clique. O caminho das chamadas também.
