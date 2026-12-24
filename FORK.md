@@ -361,6 +361,10 @@ falando.
   português e inglês, estão em `calls/voice.rs`:
   - Zoom (menu Reunião), Google Meet, Teams e Slack: lê o mudo. No navegador, a
     aba da chamada precisa ser a que está à frente na janela dela.
+  - Se passar 10 segundos sem conseguir ler o mudo, o aviso volta para a tela,
+    toca o som e mostra **Gravar minha voz**. Se a gravação acabar assim, ele diz
+    que a sua voz ficou de fora. O log tem o motivo em `Can't tell if the user is
+muted`.
   - WhatsApp, FaceTime e outros: o botão se chama só "Mudo" ou "Silenciar", que
     pode ser outra coisa. A sua voz começa desligada, e **Gravar minha voz** no
     aviso liga; aí o mudo do app não é respeitado.

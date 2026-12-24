@@ -77,13 +77,17 @@ const PRESS_TO_UNMUTE: &[&str] = &[
     "desativar mudo do microfone",
 ];
 
-/// Reads one label: "Turn off microphone (⌘ + d)" means the call is open.
-pub fn read_label(label: &str) -> Mute {
-    let label: String = label
-        .split('(')
+/// Lowercase, without accents, shortcut or odd spaces.
+fn plain(label: &str) -> String {
+    let words = label
+        .split(['(', '⌘', ',', '.'])
         .next()
         .unwrap_or_default()
-        .trim()
+        .replace(['\u{200b}', '\u{200e}', '\u{200f}'], "");
+    words
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
         .to_lowercase()
         .chars()
         .map(|c| match c {
@@ -95,7 +99,33 @@ pub fn read_label(label: &str) -> Mute {
             'ç' => 'c',
             c => c,
         })
-        .collect();
+        .collect()
+}
+
+/// A label for the log, keeping only words that the known labels have: the
+/// others may be someone's name.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn without_names(label: &str) -> String {
+    plain(label)
+        .split(' ')
+        .map(|word| {
+            let known = PRESS_TO_MUTE
+                .iter()
+                .chain(PRESS_TO_UNMUTE)
+                .any(|l| l.split(' ').any(|w| w == word));
+            if known {
+                word
+            } else {
+                "…"
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Reads one label: "Turn off microphone (⌘ + d)" means the call is open.
+pub fn read_label(label: &str) -> Mute {
+    let label = plain(label);
     if PRESS_TO_UNMUTE.contains(&label.as_str()) {
         Mute::Muted
     } else if PRESS_TO_MUTE.contains(&label.as_str()) {
@@ -195,6 +225,7 @@ mod tests {
             "Mute Audio",
             "Turn off microphone (⌘ + d)",
             "Desativar microfone (⌘ + d)",
+            "Desativar\u{a0}microfone ⌘D",
             "Mute mic",
         ] {
             assert_eq!(read_label(open), Mute::Open, "{open}");
@@ -216,6 +247,14 @@ mod tests {
         ] {
             assert_eq!(read_label(unknown), Mute::Unknown, "{unknown}");
         }
+    }
+
+    #[test]
+    fn the_log_gets_no_names() {
+        assert_eq!(
+            without_names("Desativar o microfone de Ana Lima"),
+            "desativar o microfone … … …"
+        );
     }
 
     #[test]

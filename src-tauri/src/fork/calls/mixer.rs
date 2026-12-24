@@ -63,6 +63,11 @@ impl Mixer {
         self.system.heard
     }
 
+    /// Whether any of the user's own voice was kept so far.
+    pub fn mic_heard(&self) -> bool {
+        self.mic.heard
+    }
+
     /// The samples that bring the track up to `elapsed_ms`.
     pub fn take_until(&mut self, elapsed_ms: u64) -> Vec<f32> {
         let due = (elapsed_ms as usize * RATE / 1000).saturating_sub(self.written);

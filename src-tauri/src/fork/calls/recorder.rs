@@ -195,6 +195,8 @@ impl Drop for SystemSource {
 pub struct Recorded {
     /// Whether the computer's sound was ever heard, or only the microphone.
     pub system_heard: bool,
+    /// Whether the microphone was ever kept with any sound in it.
+    pub mic_heard: bool,
 }
 
 /// Records into `path` until `stop`. An error means nothing was recorded.
@@ -284,7 +286,10 @@ pub fn record(
         "Recorded a call of {:?}; computer sound heard: {system_heard}",
         started.elapsed()
     );
-    Ok(Recorded { system_heard })
+    Ok(Recorded {
+        system_heard,
+        mic_heard: mixer.mic_heard(),
+    })
 }
 
 #[cfg(test)]

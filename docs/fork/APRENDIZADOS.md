@@ -249,6 +249,11 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - Texto ao vivo: se o Whisper Large v3 acompanha a fala, uma gravação de 1 hora,
   a janela sobre outro app em tela cheia (o `Fork Mac Check` só confere que ela abre) e o arrasto da barra junto com o
   clique. O caminho das chamadas também.
+- Chamadas: numa reunião real do Meet (0.10.3017), o Vozerio não achou o botão do
+  microfone no Chrome em 90 segundos e deixou a voz do Abel de fora. A suspeita é o
+  tempo: lia todas as janelas, um elemento por vez, em até 0,9 s. Agora pede ao
+  navegador só os botões que falam de microfone (`AXUIElementsForSearchPredicate`).
+  Falta confirmar numa reunião real.
 - Chamadas: uma chamada real, com o som dela na gravação, e apps fora do Chrome.
   No workflow manual `Fork Mac Check`, com uma página que imita o Meet, o aviso
   apareceu entrando no mudo e com o microfone aberto, e a leitura do mudo

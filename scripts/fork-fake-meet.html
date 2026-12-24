@@ -2,7 +2,8 @@
 <!-- Stands in for a call page in the Fork Mac Check workflow: a microphone
      button whose label changes every 5 seconds, among other buttons.
      #sound plays a faint tone, as the others' voices would; #mic opens the
-     microphone; #meet has the title of a Meet call. -->
+     microphone; #meet has the title of a Meet call; #big puts thousands of
+     elements before the button. -->
 <title>Fake call</title>
 <button aria-label="Mute Ana's microphone">Ana</button>
 <button id="mic" aria-label="Turn off microphone (⌘ + d)">mic</button>
@@ -19,6 +20,15 @@
       );
   }, 5000);
   if (location.hash.includes("meet")) document.title = "Meet - abc-defg-hij";
+  if (location.hash.includes("big")) {
+    const filler = document.createElement("div");
+    for (let i = 0; i < 8000; i++) {
+      const row = filler.appendChild(document.createElement("section"));
+      row.setAttribute("aria-label", `Row ${i}`);
+      row.append(`Text ${i}`);
+    }
+    document.body.prepend(filler);
+  }
   if (location.hash.includes("sound")) {
     const audio = new AudioContext();
     const tone = audio.createOscillator();
