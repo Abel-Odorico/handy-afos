@@ -186,6 +186,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Uma pergunta ditada no Handy vira uma transcrição igual à pergunta. A busca a
   ignora, senão ela seria o melhor resultado.
 
+## Contas conectadas
+
+- As regras de cada provedor mudam rápido: a OpenAI só liberou o plano do ChatGPT para
+  outros apps em setembro de 2026. Releia a página oficial antes de acrescentar um.
+- O DevKit da OpenAI tem licença só para uso não comercial, então o código do Vozerio foi
+  escrito a partir da documentação, sem copiar nada dele. O logotipo do ChatGPT também
+  ficou de fora.
+- O token de renovação vale uma vez só. A renovação roda numa tarefa própria, para que
+  cancelar um ditado não perca o novo antes de gravá-lo.
+- O Porta-chaves do macOS prende o acesso à assinatura do app, e a nossa não é da Apple:
+  poderia pedir a senha a cada atualização. Por isso o acesso fica num arquivo.
+
 ## Compilar e testar no Linux
 
 - Pacotes apt: `libgtk-3-dev libwebkit2gtk-4.1-dev
@@ -249,6 +261,9 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   testada no Chromium, com dados de exemplo.
 - Perguntas: com a Apple Intelligence e com conversas de verdade. A tela foi
   testada no Chromium, com dados de exemplo.
+- Contas: entrar de verdade no ChatGPT e no OpenRouter. Os testes usam servidores de
+  mentira que seguem a documentação. Falta também medir quanto o ChatGPT demora num
+  ditado.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
 - Identidade: o ícone na barra de menus e no Dock, o nome nos pedidos de permissão, e

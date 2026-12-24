@@ -42,6 +42,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Texto ao vivo: clicar na barra, final rápido, recuperar a gravação                            | Pronto; falta testar num Mac com o Whisper Large v3    |
 | Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                 |
 | Identidade própria: Vozerio (nome, ícones, cores, letras e README)                            | Pronto no código; falta conferir num Mac               |
+| Nuvem e contas: onde cada tarefa roda, entrar com ChatGPT ou OpenRouter                       | Pronto no código; falta entrar com uma conta real      |
 | App nativo para iPhone                                                                        | Por último, só com confirmação                         |
 
 ## Como o fork se mantém atualizado

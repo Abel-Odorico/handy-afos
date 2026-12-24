@@ -1348,6 +1348,11 @@ pub async fn fetch_post_process_models(
         }
     }
 
+    // Fork: a signed-in account instead of a key
+    if provider_id == crate::fork::connect::chatgpt::ID {
+        return crate::fork::connect::chatgpt::models().await;
+    }
+
     // Get API key
     let api_key = settings
         .post_process_api_keys

@@ -22,6 +22,8 @@ import { usePostProcessProviderState } from "../PostProcessingSettingsApi/usePos
 import { ShortcutInput } from "../ShortcutInput";
 import { useSettings } from "../../../hooks/useSettings";
 import { PromptTools } from "../../../fork/prompts/PromptTools"; // Fork
+import { Account } from "../../../fork/cloud/Account"; // Fork
+import { DictationPlace } from "../../../fork/cloud/DictationPlace"; // Fork
 import { Steps } from "../../../fork/prompts/Steps"; // Fork
 
 const PostProcessingSettingsApiComponent: React.FC = () => {
@@ -114,25 +116,32 @@ const PostProcessingSettingsApiComponent: React.FC = () => {
             </SettingContainer>
           )}
 
-          <SettingContainer
-            title={t("settings.postProcessing.api.apiKey.title")}
-            description={t("settings.postProcessing.api.apiKey.description")}
-            descriptionMode="tooltip"
-            layout="horizontal"
-            grouped={true}
-          >
-            <div className="flex items-center gap-2">
-              <ApiKeyField
-                value={state.apiKey}
-                onBlur={state.handleApiKeyChange}
-                placeholder={t(
-                  "settings.postProcessing.api.apiKey.placeholder",
-                )}
-                disabled={state.isApiKeyUpdating}
-                className="min-w-[320px]"
-              />
-            </div>
-          </SettingContainer>
+          {/* Fork: ChatGPT takes an account, not a key */}
+          {state.selectedProviderId !== "chatgpt" && (
+            <SettingContainer
+              title={t("settings.postProcessing.api.apiKey.title")}
+              description={t("settings.postProcessing.api.apiKey.description")}
+              descriptionMode="tooltip"
+              layout="horizontal"
+              grouped={true}
+            >
+              <div className="flex items-center gap-2">
+                <ApiKeyField
+                  value={state.apiKey}
+                  onBlur={state.handleApiKeyChange}
+                  placeholder={t(
+                    "settings.postProcessing.api.apiKey.placeholder",
+                  )}
+                  disabled={state.isApiKeyUpdating}
+                  className="min-w-[320px]"
+                />
+              </div>
+            </SettingContainer>
+          )}
+          {(state.selectedProviderId === "chatgpt" ||
+            state.selectedProviderId === "openrouter") && (
+            <Account service={state.selectedProviderId} />
+          )}
         </>
       )}
 
@@ -481,6 +490,7 @@ export const PostProcessingSettings: React.FC = () => {
       </SettingsGroup>
 
       <SettingsGroup title={t("settings.postProcessing.api.title")}>
+        <DictationPlace /> {/* Fork */}
         <PostProcessingSettingsApi />
       </SettingsGroup>
 

@@ -6,6 +6,8 @@ import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { Switch } from "@/components/ui/Switch";
 import { useSettings } from "@/hooks/useSettings";
 import "./i18n";
+import { Account } from "../cloud/Account";
+import { PlaceBadge } from "../cloud/PlaceBadge";
 import { APPLE, errorText, refreshAi, useAiStatus } from "./stores";
 
 const Row: React.FC<{
@@ -68,19 +70,22 @@ const ProviderFields: React.FC<{ provider: AiProviderOption }> = ({
           />
         </Row>
       )}
-      <Row
-        label={t("fork.insights.ai.key")}
-        hint={t("fork.insights.ai.shared")}
-      >
-        <Field
-          type="password"
-          value={settings.settings?.post_process_api_keys?.[id] ?? ""}
-          onSave={async (v) => {
-            await settings.updatePostProcessApiKey(id, v);
-            await refreshAi();
-          }}
-        />
-      </Row>
+      {id !== "chatgpt" && (
+        <Row
+          label={t("fork.insights.ai.key")}
+          hint={t("fork.insights.ai.shared")}
+        >
+          <Field
+            type="password"
+            value={settings.settings?.post_process_api_keys?.[id] ?? ""}
+            onSave={async (v) => {
+              await settings.updatePostProcessApiKey(id, v);
+              await refreshAi();
+            }}
+          />
+        </Row>
+      )}
+      {(id === "chatgpt" || id === "openrouter") && <Account service={id} />}
       <Row label={t("fork.insights.ai.model")}>
         <span
           onFocus={() => {
@@ -153,6 +158,7 @@ export const AiSetup: React.FC = () => {
       )}
       {provider && (
         <div className="px-4 py-3 space-y-2 text-sm">
+          <PlaceBadge host={host} />
           {host ? (
             <>
               <p>{t("fork.insights.ai.leaves", { host })}</p>
@@ -161,7 +167,7 @@ export const AiSetup: React.FC = () => {
                   type="checkbox"
                   className="mt-1"
                   checked={isAllowed(problem)}
-                  disabled={problem === "no_model" || problem === "no_key"}
+                  disabled={problem !== null && problem !== "needs_consent"}
                   onChange={(e) =>
                     act(
                       commands.forkAiAllowHost(e.target.checked ? host : null),

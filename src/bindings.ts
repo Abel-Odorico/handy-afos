@@ -1547,6 +1547,55 @@ async forkDeleteEntry(entryId: number) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Where each task runs with the settings as they are now.
+ */
+async forkPlaces() : Promise<Result<Place[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_places") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The accounts connected on this computer.
+ */
+async forkConnections() : Promise<Connections> {
+    return await TAURI_INVOKE("fork_connections");
+},
+/**
+ * Sign in to `service` (`chatgpt` or `openrouter`) in the browser. Ends when
+ * the user is back, gives up or takes too long. `another` leaves the ChatGPT
+ * account used before.
+ */
+async forkConnect(service: string, another: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_connect", { service, another }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop waiting for the browser.
+ */
+async forkConnectCancel() : Promise<void> {
+    await TAURI_INVOKE("fork_connect_cancel");
+},
+/**
+ * Forget an account's access on this computer. `false` when the service
+ * didn't confirm that it ended the access too, so the user may want to end it
+ * there; OpenRouter has no way to ask, so for it this is always `false`.
+ */
+async forkDisconnect(service: string) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_disconnect", { service }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async forkSyncStatus() : Promise<Result<SyncStatus, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fork_sync_status") };
@@ -1707,6 +1756,14 @@ transcriptionJob: "transcription-job"
 /** user-defined types **/
 
 /**
+ * What the user sees about the account.
+ */
+export type Account = { connected: boolean; 
+/**
+ * The account's e-mail, kept after disconnecting to offer it again.
+ */
+email: string | null }
+/**
  * A provider the user can choose for summaries.
  */
 export type AiProviderOption = { id: string; label: string; model: string; 
@@ -1721,7 +1778,8 @@ export type AiStatus = {
 provider: AiProviderOption | null; options: AiProviderOption[]; 
 /**
  * Why summaries can't run yet: `not_configured`, `no_model`, `no_key`,
- * `needs_consent` or `apple_unavailable`. `None` when they can.
+ * `needs_consent`, `chatgpt_sign_in` or `apple_unavailable`. `None` when
+ * they can.
  */
 problem: string | null; 
 /**
@@ -2028,6 +2086,11 @@ export type ChineseScript =
  */
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
+export type Connections = { chatgpt: Account; 
+/**
+ * An OpenRouter key is saved, from a sign-in or typed.
+ */
+openrouter: boolean }
 export type CustomSounds = { start: boolean; stop: boolean }
 /**
  * One transcription, as the dashboard sees it.
@@ -2374,6 +2437,27 @@ timestamp: number; talk_ms: number; turns: number; words: number;
  * Named by voice memory and not yet confirmed by the user.
  */
 recognized: boolean }
+export type Place = { task: Task; 
+/**
+ * `false` while the user hasn't turned it on.
+ */
+on: boolean; 
+/**
+ * Who does it, such as `Whisper Large` or `OpenAI`.
+ */
+provider: string | null; 
+/**
+ * The provider's model, when that says more than its name.
+ */
+model: string | null; 
+/**
+ * Where the text goes; `None` when it stays on this computer.
+ */
+host: string | null; 
+/**
+ * Why it can't work yet: a code from `AiStatus::problem`, or `no_prompt`.
+ */
+problem: string | null }
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
  * fixed format; only the custom provider lets the user change it.
@@ -2678,6 +2762,15 @@ export type Tag = { id: number; name: string;
  */
 color: number }
 export type TagsOverview = { tags: Tag[]; entries: EntryTag[] }
+export type Task = 
+/**
+ * Speech to text, and telling the voices apart.
+ */
+"transcription" | 
+/**
+ * Post-processing a dictation.
+ */
+"dictation" | "summaries" | "questions"
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.
