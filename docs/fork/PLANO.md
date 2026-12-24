@@ -14,6 +14,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Registro próprio com o texto completo (além dos 5 do histórico)                               | Pronto                                                 |
 | Exportar e importar dados para outro computador                                               | Pronto                                                 |
 | Transcrições: busca em todo o texto; filtros por tipo, período, idioma, pessoa e vozes        | Pronto                                                 |
+| Filtro por mês, e a mesma conversa aberta em Histórico, Transcrições e Participantes          | Pronto; falta conferir num Mac                         |
 | Transcrições: exportar tudo o que o filtro achou (CSV, Markdown, TXT, JSON)                   | Pronto                                                 |
 | Transcrições: página de leitura em etapas (Texto, Pessoas, Resumo), ampliar, tamanho da letra | Pronto; falta conferir num Mac                         |
 | Transcrições: detalhe com player e falas que pulam o áudio                                    | Pronto (se a gravação ainda existir)                   |

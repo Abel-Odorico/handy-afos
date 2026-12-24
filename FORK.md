@@ -73,6 +73,19 @@ Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.p
 [docs/fork/PLANO.md](docs/fork/PLANO.md); o que aprendemos e o que falta conferir em
 [docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md).
 
+## Mês e conversa entre as abas
+
+- **Mês:** Histórico, Transcrições e Participantes têm o mesmo filtro. O mês
+  escolhido numa vale nas outras até você trocar ou fechar o app.
+- **Ver em:** em cada conversa, abre a mesma nas outras duas abas, já no lugar
+  certo. Histórico só aparece se o item ainda estiver lá.
+- O Histórico guarda só os últimos itens. Com um mês escolhido, ele diz quantas
+  conversas daquele mês estão só em Transcrições.
+- Em Participantes, uma conversa sem vozes separadas mostra o botão para separar.
+
+Código: `src/fork/shared/` (`MonthFilter`, `ConversationLinks`, `navigation`) e
+`src/fork/history/`.
+
 ## Estrutura do repositório
 
 ```text
@@ -91,6 +104,7 @@ handy-afos/
 │   │   ├── dashboard/              aba Painel + exportar/importar dados
 │   │   ├── transcriptions/         aba Transcrições (lista, leitura, pessoas, exportação)
 │   │   ├── participants/           aba Participantes
+│   │   ├── history/                filtro por mês no Histórico
 │   │   ├── calls/                  aviso de chamada (janela própria) e opções
 │   │   ├── live/                   janela do texto ao vivo e a opção em Avançado
 │   │   ├── iphone/                 Painel > iPhone
@@ -174,6 +188,8 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   a chamada `apple_intelligence::clean_dictation`.
 - `src-tauri/src/apple_intelligence.rs` e `src-tauri/swift/`: o pedido em texto
   simples (`fork_clean_dictation_apple`).
+- `src/components/settings/history/HistorySettings.tsx`: o filtro por mês, o
+  destaque de um item aberto por outra aba e o "Ver em".
 - `src/components/Sidebar.tsx`: imports, as entradas `dashboard`,
   `transcriptions`, `participants`, `tasks` e `ask`, e um efeito que deixa uma aba abrir outra.
 - `src-tauri/Cargo.toml`: um bloco no fim com a dependência `sherpa-onnx`
