@@ -615,12 +615,12 @@ Ficam todas em **Painel > Sugestões**, que só aparece quando há alguma, e tam
 cada uma se usa. O ✓ aceita, o ✕ recusa (com **Desfazer** logo em seguida), e nada muda
 sem você aceitar. Cada sugestão mostra o motivo e, se foi algo dito, o trecho para ouvir.
 
-| Sugestão                   | De onde vem                                                                                                                                                                                             | Também em                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Nome de uma voz            | A pessoa disse ("aqui é a Marina"), foi chamada pelo nome (com três vozes ou mais, pelo menos duas vezes) ou a voz parece a de alguém que você já nomeou (só no Mac)                                      | Transcrições > Pessoas e Participantes       |
+| Sugestão                   | De onde vem                                                                                                                                                                                            | Também em                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Nome de uma voz            | A pessoa disse ("aqui é a Marina"), foi chamada pelo nome (com três vozes ou mais, pelo menos duas vezes) ou a voz parece a de alguém que você já nomeou (só no Mac)                                   | Transcrições > Pessoas e Participantes       |
 | Responsável por uma tarefa | Na conversa, alguém se ofereceu ("eu envio o contrato"), aceitou um pedido ("pode deixar") ou foi citado ("a Marina vai enviar"). Só para tarefas abertas sem responsável, e só com vozes que têm nome | Tarefas                                      |
-| Incluir uma palavra        | Um nome que saiu escrito de mais de um jeito ("Vozerio", "Vazeril") nos últimos 180 dias. Nomes de pessoas e etiquetas que você digitou contam como a grafia certa                                       | Avançado, abaixo das Palavras Personalizadas |
-| Remover uma palavra        | Repete outra ("Whats App", "WhatsApp"), ou não apareceu em 30 dias e pelo menos 20 transcrições. Os 30 dias contam de quando o Vozerio viu a palavra na lista pela primeira vez                          | Avançado                                     |
+| Incluir uma palavra        | Um nome que saiu escrito de mais de um jeito ("Vozerio", "Vazeril") nos últimos 180 dias. Nomes de pessoas e etiquetas que você digitou contam como a grafia certa                                     | Avançado, abaixo das Palavras Personalizadas |
+| Remover uma palavra        | Repete outra ("Whats App", "WhatsApp"), ou não apareceu em 30 dias e pelo menos 20 transcrições. Os 30 dias contam de quando o Vozerio viu a palavra na lista pela primeira vez                        | Avançado                                     |
 
 - São regras em português e inglês, não um modelo de linguagem: não custam nada, não
   mandam texto para fora e funcionam sem configurar os resumos.
