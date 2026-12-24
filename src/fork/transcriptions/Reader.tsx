@@ -27,6 +27,7 @@ import {
   speakerName,
   voiceStats,
 } from "../shared/format";
+import { ConversationLinks } from "../shared/ConversationLinks";
 import { DATA_CHANGED_EVENT } from "../shared/useForkEvents";
 import { useSeparations } from "../participants/separations";
 import { EntrySummary } from "../insights/EntrySummary";
@@ -348,6 +349,11 @@ export const Reader: React.FC<ReaderProps> = ({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          <ConversationLinks
+            entryId={id}
+            timestamp={event.timestamp}
+            here="transcriptions"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <EntryTags entryId={id} />
             {/* These act on the text; the summary has its own. */}

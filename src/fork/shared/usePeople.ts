@@ -9,6 +9,7 @@ import {
   type PersonAppearance,
 } from "@/bindings";
 
+import { monthOf } from "./format";
 import { DATA_CHANGED_EVENT } from "./useForkEvents";
 
 interface PeopleStore {
@@ -38,15 +39,17 @@ export interface Person {
   appearances: PersonAppearance[];
 }
 
-/** People with their totals over appearances at or after `since`. */
+/** People with their totals, at or after `since` and in `month` if given. */
 export function summarize(
   overview: PeopleOverview | null,
   since: number | null = null,
+  month = "",
 ): Person[] {
   if (!overview) return [];
   const byName = new Map<string, Person>();
   for (const a of overview.appearances) {
     if (since !== null && a.timestamp < since) continue;
+    if (month && monthOf(a.timestamp) !== month) continue;
     const p = byName.get(a.name) ?? {
       name: a.name,
       talkMs: 0,

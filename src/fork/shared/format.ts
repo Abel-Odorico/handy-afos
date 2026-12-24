@@ -44,6 +44,18 @@ export function voiceStats(result: SpeakerResult | null) {
   return { stats, spokenMs: stats.reduce((a, s) => a + s.ms, 0) || 1 };
 }
 
+/** The month of a time in Unix seconds, on this computer's clock: "2026-12". */
+export function monthOf(timestamp: number): string {
+  const d = new Date(timestamp * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The first moment of a month from `monthOf`. */
+export function monthStart(month: string): Date {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(year, number - 1, 1);
+}
+
 /** Lowercase without accents, for search. */
 export const normalize = (text: string) =>
   text

@@ -11,10 +11,17 @@ import { Button } from "@/components/ui/Button";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "../i18n";
 import { useForkEvents } from "../shared/useForkEvents";
-import { openTranscription, useForkSelection } from "../shared/navigation";
+import {
+  openParticipants,
+  openTranscription,
+  useForkSelection,
+} from "../shared/navigation";
+import { ConversationLinks } from "../shared/ConversationLinks";
+import { MonthFilter, useMonthLabel } from "../shared/MonthFilter";
 import { SeparationProgress } from "./SeparationProgress";
 import { LOST_TEXT, useSeparations } from "./separations";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
+import { NotSeparated } from "./NotSeparated";
 import { PeopleList } from "./PeopleList";
 import { SuggestionStatus, VoiceRow } from "../suggest/Suggestion";
 import { useAccepted, useSuggestions } from "../suggest/store";
@@ -22,6 +29,7 @@ import { CallsPanel } from "../calls/CallsPanel";
 import {
   formatClock,
   formatDuration,
+  monthOf,
   speakerColor,
   speakerName,
   voiceStats,
@@ -33,7 +41,15 @@ export const ParticipantsSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const { data, reload } = useForkEvents(null);
-  const { participantsEntryId, selectForParticipants } = useForkSelection();
+  const {
+    participantsEntryId,
+    selectForParticipants,
+    month,
+    reveal,
+    revealed,
+  } = useForkSelection();
+  const monthLabel = useMonthLabel();
+  const detail = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [saved, setSaved] = useState<SpeakerResult | null>(null);
   const [numSpeakers, setNumSpeakers] = useState(0);
@@ -53,7 +69,11 @@ export const ParticipantsSection: React.FC = () => {
   const isBusy = (id: number) =>
     id === underWay || queue.some((r) => r.entryId === id);
   const people = usePeople();
-  const peopleList = useMemo(() => summarize(people), [people]);
+  const known = useMemo(() => summarize(people), [people]);
+  const peopleList = useMemo(
+    () => summarize(people, null, month),
+    [people, month],
+  );
 
   const dateTime = useMemo(
     () =>
@@ -79,19 +99,27 @@ export const ParticipantsSection: React.FC = () => {
     reload();
   }, [finished, reload]);
 
-  const separated = useMemo(
-    () => (data ?? []).filter((e) => e.has_speakers).reverse(),
+  const timestamps = useMemo(
+    () => (data ?? []).map((e) => e.timestamp),
     [data],
+  );
+  const inMonth = useMemo(
+    () => (data ?? []).filter((e) => !month || monthOf(e.timestamp) === month),
+    [data, month],
+  );
+  const separated = useMemo(
+    () => inMonth.filter((e) => e.has_speakers).reverse(),
+    [inMonth],
   );
   // Newest first, files first: what's most likely a conversation.
   const candidates = useMemo(
     () =>
-      [...(data ?? [])]
+      [...inMonth]
         .reverse()
         .filter((e) => !e.has_speakers && e.file_name)
         .sort((a, b) => Number(b.kind === "file") - Number(a.kind === "file"))
         .slice(0, 40),
-    [data],
+    [inMonth],
   );
 
   const current: DashboardEvent | null =
@@ -121,6 +149,17 @@ export const ParticipantsSection: React.FC = () => {
   // While it's being separated, the conversation as it takes shape.
   const isLive = live !== null && live.entry_id === current?.entry_id;
   const result = isLive ? live : saved;
+
+  // Opened from another tab or a list above: it sits below them, out of view.
+  const isReady =
+    current !== null &&
+    current.entry_id === participantsEntryId &&
+    (result?.entry_id === current.entry_id || !current.has_speakers);
+  useEffect(() => {
+    if (!reveal || !isReady) return;
+    detail.current?.scrollIntoView({ block: "start" });
+    revealed();
+  }, [reveal, isReady, revealed]);
 
   const start = (entryId: number) => {
     // Show the first one asked for; the others wait their turn.
@@ -172,9 +211,12 @@ export const ParticipantsSection: React.FC = () => {
   return (
     <div className="max-w-3xl w-full mx-auto space-y-6">
       <div className="px-4 space-y-1">
-        <h1 className="text-lg font-semibold">
-          {t("fork.participants.title")}
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-lg font-semibold">
+            {t("fork.participants.title")}
+          </h1>
+          <MonthFilter timestamps={timestamps} />
+        </div>
         <p className="text-xs text-ink-3">{t("fork.participants.intro")}</p>
       </div>
 
@@ -199,14 +241,24 @@ export const ParticipantsSection: React.FC = () => {
       {peopleList.length > 0 && (
         <SettingsGroup
           title={t("fork.participants.people")}
-          description={t("fork.participants.peopleHint")}
+          description={
+            month
+              ? t("fork.months.people", { month: monthLabel(month) })
+              : t("fork.participants.peopleHint")
+          }
         >
           <PeopleList
             people={peopleList}
             titleOf={titleById}
-            onOpen={(id) => selectForParticipants(id)}
+            onOpen={openParticipants}
           />
         </SettingsGroup>
+      )}
+
+      {month && data && separated.length === 0 && (
+        <p className="px-4 text-sm text-ink-2" role="status">
+          {t("fork.months.noVoices", { month: monthLabel(month) })}
+        </p>
       )}
 
       {separated.length > 0 && (
@@ -215,7 +267,7 @@ export const ParticipantsSection: React.FC = () => {
             {separated.map((e) => (
               <button
                 key={e.entry_id}
-                onClick={() => selectForParticipants(e.entry_id)}
+                onClick={() => openParticipants(e.entry_id)}
                 className={`text-start shrink-0 w-52 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
                   current?.entry_id === e.entry_id
                     ? "border-logo-primary bg-logo-primary/15"
@@ -255,7 +307,9 @@ export const ParticipantsSection: React.FC = () => {
           </label>
           {candidates.length === 0 && (
             <p className="text-xs text-ink-3">
-              {t("fork.participants.noCandidates")}
+              {month
+                ? t("fork.months.noRecordings", { month: monthLabel(month) })
+                : t("fork.participants.noCandidates")}
             </p>
           )}
           <div className="max-h-56 overflow-y-auto divide-y divide-line border border-line rounded-md">
@@ -298,31 +352,46 @@ export const ParticipantsSection: React.FC = () => {
         </div>
       </SettingsGroup>
 
+      {current && (result || !current.has_speakers) && (
+        <div
+          ref={detail}
+          className="px-4 flex items-center justify-between gap-2 flex-wrap scroll-mt-4"
+        >
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-base font-semibold break-words">
+              {titleOf(current)}
+            </h2>
+            <ConversationLinks
+              entryId={current.entry_id}
+              timestamp={current.timestamp}
+              here="participants"
+            />
+          </div>
+          {result && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={available === false || isBusy(current.entry_id)}
+              onClick={() => start(current.entry_id)}
+            >
+              {isBusy(current.entry_id)
+                ? t("fork.participants.inProgress")
+                : t("fork.participants.redo")}
+            </Button>
+          )}
+        </div>
+      )}
+      {current && !result && !current.has_speakers && (
+        <NotSeparated
+          event={current}
+          busy={isBusy(current.entry_id)}
+          available={available === true}
+          error={error === LOST_TEXT ? t("fork.participants.lostText") : error}
+          onSeparate={() => start(current.entry_id)}
+        />
+      )}
       {current && result && (
         <>
-          <div className="px-4 flex items-center justify-between gap-2 flex-wrap">
-            <h2 className="text-base font-semibold">{titleOf(current)}</h2>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={available === false || isBusy(current.entry_id)}
-                onClick={() => start(current.entry_id)}
-              >
-                {isBusy(current.entry_id)
-                  ? t("fork.participants.inProgress")
-                  : t("fork.participants.redo")}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => openTranscription(current.entry_id)}
-              >
-                {t("fork.participants.openTranscription")}
-              </Button>
-            </div>
-          </div>
-
           <SettingsGroup title={t("fork.participants.timeline")}>
             <div className="px-4 py-3">
               <div className="flex h-6 rounded-md overflow-hidden bg-line">
@@ -469,7 +538,7 @@ export const ParticipantsSection: React.FC = () => {
             </p>
             <SuggestionStatus className="px-4" />
             <datalist id="fork-known-people">
-              {peopleList.map((p) => (
+              {known.map((p) => (
                 <option key={p.name} value={p.name} />
               ))}
             </datalist>
