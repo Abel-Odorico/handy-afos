@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingContainer } from "@/components/ui/SettingContainer";
 import { Button } from "@/components/ui/Button";
+import { AUTHOR } from "./author";
+import { Contribute } from "./Contribute";
 import "./i18n";
 
 const SOURCE_URL = "https://github.com/Abel-Odorico/handy-afos";
@@ -12,11 +14,38 @@ const HANDY_DONATE_URL = "https://handy.computer/donate";
 const open = (url: string) =>
   openUrl(url).catch((e) => console.error("Failed to open link:", e));
 
-/** This app's own code, then the project it is based on and how to support it. */
+/** Who makes this app and its code, then the project it is based on and how to support it. */
 export const Credit: React.FC = () => {
   const { t } = useTranslation();
   return (
     <>
+      <SettingContainer
+        title={t("fork.brand.author.title")}
+        description={t("fork.brand.author.description")}
+        grouped={true}
+      >
+        <div className="flex items-center gap-3">
+          <div className="text-end">
+            <p className="text-sm font-medium">{AUTHOR.name}</p>
+            <p className="text-xs text-ink-2">{AUTHOR.byline}</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => open(AUTHOR.site)}
+          >
+            {t("fork.brand.author.site")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => open(AUTHOR.github)}
+          >
+            {t("fork.brand.author.github")}
+          </Button>
+        </div>
+      </SettingContainer>
+      <Contribute />
       <SettingContainer
         title={t("fork.brand.source.title")}
         description={t("fork.brand.source.description")}
