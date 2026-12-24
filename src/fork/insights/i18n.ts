@@ -14,8 +14,7 @@ const en = {
     topics: "Subjects",
     decisions: "Decisions",
     tasks: "Tasks",
-    copy: "Copy summary",
-    copied: "Copied.",
+    more: "More options",
     copyFailed: "Couldn't copy.",
     stayed: "stayed on this computer",
     sentTo: "text sent to {{host}}",
@@ -23,6 +22,23 @@ const en = {
     check: "Written by a language model; check what matters.",
     cost: "Reads about {{tokens}} tokens",
     costSent: "Sends about {{tokens}} tokens to {{host}}",
+  },
+  share: {
+    action: "Share",
+    title: "Share summary",
+    hint: "Handy sends nothing by itself. Check the text and choose where to take it.",
+    text: "Text to share",
+    marks:
+      "The asterisks turn into bold in WhatsApp and don't show in e-mails.",
+    copy: "Copy",
+    copied: "Copied. Paste it in WhatsApp, an e-mail or a document.",
+    mail: "Open in e-mail",
+    mailOpened: "Draft opened in your mail app. You choose who gets it.",
+    mailFailed: "Couldn't open the mail app. Copy the text instead.",
+    save: "Save file…",
+    subject: "Summary: {{title}}",
+    done: "done",
+    close: "Close",
   },
   long: {
     part: "Reading part {{part}} of {{parts}}…",
@@ -36,6 +52,7 @@ const en = {
   },
   week: {
     title: "Week in review",
+    subject: "Week of {{days}}",
     description:
       "The week's main subjects, decisions and tasks. Conversations that already have a summary go in by their summary; the others, by how they start.",
     previous: "Previous week",
@@ -116,8 +133,7 @@ const pt: typeof en = {
     topics: "Assuntos",
     decisions: "Decisões",
     tasks: "Tarefas",
-    copy: "Copiar resumo",
-    copied: "Copiado.",
+    more: "Mais opções",
     copyFailed: "Não deu para copiar.",
     stayed: "ficou neste computador",
     sentTo: "texto enviado para {{host}}",
@@ -125,6 +141,23 @@ const pt: typeof en = {
     check: "Escrito por um modelo de linguagem; confira o que for importante.",
     cost: "Lê cerca de {{tokens}} tokens",
     costSent: "Envia cerca de {{tokens}} tokens para {{host}}",
+  },
+  share: {
+    action: "Compartilhar",
+    title: "Compartilhar resumo",
+    hint: "O Handy não envia nada sozinho. Confira o texto e escolha para onde levar.",
+    text: "Texto para compartilhar",
+    marks: "Os asteriscos viram negrito no WhatsApp e não aparecem no e-mail.",
+    copy: "Copiar",
+    copied: "Copiado. Cole no WhatsApp, num e-mail ou num documento.",
+    mail: "Abrir no e-mail",
+    mailOpened:
+      "Rascunho aberto no seu app de e-mail. Você escolhe quem recebe.",
+    mailFailed: "Não deu para abrir o app de e-mail. Copie o texto.",
+    save: "Salvar arquivo…",
+    subject: "Resumo: {{title}}",
+    done: "feita",
+    close: "Fechar",
   },
   long: {
     part: "Lendo a parte {{part}} de {{parts}}…",
@@ -138,6 +171,7 @@ const pt: typeof en = {
   },
   week: {
     title: "Resumo da semana",
+    subject: "Semana de {{days}}",
     description:
       "Os principais assuntos, decisões e tarefas da semana. Conversas que já têm resumo entram pelo resumo; as outras, pelo começo do texto.",
     previous: "Semana anterior",

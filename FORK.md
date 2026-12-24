@@ -19,7 +19,7 @@ Instaladores prontos ficam em
 
 | Aba                 | O que faz                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Painel**          | Volumes do período com comparação ao período anterior (▲▼), sequência de dias, palavras por dia, uso por horário, mapa dia da semana × hora, quem mais falou, ditado x arquivo, idiomas, tabela das recentes (cada linha abre a transcrição), exportar e importar dados                                                                                                                                                                                                                                                     |
+| **Painel**          | Palavras do período, com comparação ao anterior (▲▼) e gráfico por dia, resumo da semana e transcrições recentes. O resto abre com um clique: uso por horário, mapa dia da semana × hora, quem mais falou, etiquetas, mais números (ritmo, tamanho médio, ditado x arquivo, idiomas), iPhone, backup e exportar e importar dados                                                                                                                                                                                            |
 | **Transcrições**    | Transcrever um arquivo; busca em todo o texto (sem diferenciar acentos, inclui nomes das pessoas), filtros por tipo, período, idioma, pessoa e vozes separadas, exportar todos os resultados (CSV, Markdown, TXT, JSON). Cada transcrição abre numa página só dela, que pode ocupar a janela toda, em três etapas: **Texto** (parágrafos, tamanho da letra, busca, player), **Pessoas** (separar as vozes, dar nomes, quanto cada um falou, ler só uma pessoa) e **Resumo**. Copiar, exportar em TXT, Markdown, SRT ou JSON |
 | **Participantes**   | Separa as vozes de uma gravação e transcreve, com progresso, fila e cancelar; linha do tempo, tempo e % de fala por pessoa, renomear vozes, filtrar por uma voz; **lembra as vozes com nome** e reconhece a pessoa nas próximas gravações; lista de pessoas com tempo de fala total em todas as gravações                                                                                                                                                                                                                   |
 | **Painel > iPhone** | Transcreve os áudios que o iPhone salvar numa pasta do iCloud Drive e guarda as transcrições em texto para ler no app Arquivos (veja abaixo)                                                                                                                                                                                                                                                                                                                                                                                |
@@ -57,9 +57,9 @@ Em cima disso, nas abas Painel e Transcrições:
 - **Etiquetas** por cliente ou projeto: na conversa, como filtro, nas
   exportações e como tempo por etiqueta no Painel.
 
-Veja [Resumos e etiquetas](#resumos-e-etiquetas)
-e as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png) e
-[da semana](docs/fork/resumo-semana.png).
+Veja [Resumos e etiquetas](#resumos-e-etiquetas),
+as telas do [resumo de uma conversa](docs/fork/resumo-conversa.png),
+[da semana](docs/fork/resumo-semana.png) e do [compartilhar](docs/fork/resumo-compartilhar.png).
 
 Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.png),
 [uma transcrição](docs/fork/transcricao-texto.png), [as pessoas dela](docs/fork/transcricao-pessoas.png),
@@ -91,7 +91,7 @@ handy-afos/
 │   │   ├── overlay/                barra de gravação: arrastar e animações
 │   │   ├── prompts/                prompts prontos e campo de teste
 │   │   ├── sync/                   Painel > Backup e sincronia
-│   │   ├── insights/               resumos e etiquetas (com seus textos)
+│   │   ├── insights/               resumos, compartilhar e etiquetas (com seus textos)
 │   │   ├── ask/                    aba Perguntar
 │   │   ├── tasks/                  aba Tarefas (lista única de tarefas e decisões)
 │   │   └── shared/                 dados, formatos e navegação entre abas
@@ -180,7 +180,7 @@ de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 
 Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
 do app e nunca vão para o git. O texto de uma conversa só sai do computador se
-você ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
+você compartilhar, ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
 escolher), se escolher um serviço externo para os resumos e as perguntas e autorizar o envio, ou se usar
 o pós-processamento do Vozerio com um serviço externo.
 
@@ -611,6 +611,17 @@ Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
 
 Etiquetas não usam modelo nenhum e ficam em `dashboard.db`, então vão junto na
 exportação de dados para outro computador.
+
+**Compartilhar.** O botão **Compartilhar**, no resumo de uma conversa ou da semana,
+mostra o texto que vai sair, com resumo, assuntos, decisões e tarefas, para você
+conferir e mudar. Depois:
+
+- **Copiar:** cola formatado em e-mails e documentos, e com `*negrito*` no WhatsApp.
+- **Abrir no e-mail:** abre um rascunho no seu app de e-mail, sem destinatário.
+- **Salvar arquivo:** um `.txt`.
+
+O Vozerio não envia nada. O que você mudou em **Tarefas** (texto, prazo, feita, fora
+da lista) aparece no resumo e no que é compartilhado. O texto da conversa não vai junto.
 
 ## Tarefas e decisões
 

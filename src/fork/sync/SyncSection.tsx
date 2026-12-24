@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { commands, type SyncConfig, type SyncStatus } from "@/bindings";
-import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { Button } from "@/components/ui/Button";
+import { Fold } from "../shared/Fold";
 import { FolderRow } from "../shared/FolderRow";
 import "./i18n";
 
@@ -112,9 +112,19 @@ export const SyncSection: React.FC = () => {
   const others = status.computers.filter((c) => !c.this_one);
 
   return (
-    <SettingsGroup
+    <Fold
+      id="sync"
       title={t("fork.sync.title")}
       description={t("fork.sync.description")}
+      note={t(
+        problems.length
+          ? "fork.dashboard.fold.problem"
+          : config.backup_enabled || config.sync_enabled
+            ? "fork.dashboard.fold.on"
+            : "fork.dashboard.fold.off",
+      )}
+      alert={problems.length > 0}
+      boxed
     >
       <ToggleSwitch
         checked={config.backup_enabled}
@@ -259,6 +269,6 @@ export const SyncSection: React.FC = () => {
         )}
         <p className="text-xs text-ink-3">{t("fork.sync.howTo")}</p>
       </div>
-    </SettingsGroup>
+    </Fold>
   );
 };

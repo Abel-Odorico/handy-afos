@@ -8,10 +8,10 @@ import {
   type IphoneFile,
   type IphoneStatus,
 } from "@/bindings";
-import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import { LOST_TEXT } from "../participants/separations";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { Button } from "@/components/ui/Button";
+import { Fold } from "../shared/Fold";
 import { FolderRow } from "../shared/FolderRow";
 import { openTranscription } from "../shared/navigation";
 
@@ -101,9 +101,19 @@ export const IphoneSection: React.FC = () => {
   );
 
   return (
-    <SettingsGroup
+    <Fold
+      id="iphone"
       title={t("fork.iphone.title")}
       description={t("fork.iphone.description")}
+      note={t(
+        problems.length
+          ? "fork.dashboard.fold.problem"
+          : config.watch_enabled || config.export_enabled
+            ? "fork.dashboard.fold.on"
+            : "fork.dashboard.fold.off",
+      )}
+      alert={problems.length > 0}
+      boxed
     >
       <ToggleSwitch
         checked={config.watch_enabled}
@@ -205,6 +215,6 @@ export const IphoneSection: React.FC = () => {
         )}
         <p className="text-xs text-ink-3">{t("fork.iphone.howTo")}</p>
       </div>
-    </SettingsGroup>
+    </Fold>
   );
 };
