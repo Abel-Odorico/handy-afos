@@ -29,6 +29,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Backup diário e sincronia entre computadores, por uma pasta                                   | Pronto no código; falta testar com iCloud em dois Macs |
 | Tarefas e decisões de todas as conversas numa lista, com responsável e prazo                  | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Perguntar às conversas, com a resposta apontando a conversa e o momento                       | Pronto; falta testar com a Apple Intelligence num Mac  |
+| Sugestões de nomes, responsáveis e palavras, para aceitar ou recusar                          | Pronto; falta testar num Mac com reuniões de verdade   |
 | Etiquetas por cliente ou projeto                                                              | Pronto                                                 |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                        | Pronto                                                 |
 | Separação de vozes no Windows                                                                 | Pronto no código; falta testar num Windows             |

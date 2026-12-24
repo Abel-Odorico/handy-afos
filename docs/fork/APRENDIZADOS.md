@@ -145,6 +145,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   outras, e juntar os dois cobre mais que qualquer um sozinho. Mesmo assim
   algumas escapam: confira as reuniões importantes.
 
+## Sugestões
+
+- Medido em inglês, em 1.500 entrevistas de rádio e TV (MediaSum) e 819 conversas
+  por mensagem (SAMSum), escondendo os nomes: umas 8 em cada 10 sugestões de nome
+  batiam com o rótulo. Parte dos erros é apelido ("Andy" para Andrew). A maioria das
+  vozes fica sem sugestão. Em português só há os testes de unidade: não achamos
+  conversas com o nome de quem fala.
+- Os erros de verdade são lugares ("this is Wilmington") e gente citada entre
+  vírgulas. O Whisper precisa acertar a pontuação para a regra saber quem foi chamado.
+- Não sugerir palavra só porque é frequente: se sai sempre igual, não há o que corrigir,
+  e nos modelos que não recebem a lista ela pode trocar palavras parecidas.
+
 ## Resumos de chamadas longas
 
 - Não peça ao modelo para juntar os relatórios das partes: ele perde e reescreve

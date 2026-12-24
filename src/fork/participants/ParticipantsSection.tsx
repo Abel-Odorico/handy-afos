@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { commands, type DashboardEvent, type SpeakerResult } from "@/bindings";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +16,8 @@ import { SeparationProgress } from "./SeparationProgress";
 import { LOST_TEXT, useSeparations } from "./separations";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { PeopleList } from "./PeopleList";
+import { SuggestionStatus, VoiceRow } from "../suggest/Suggestion";
+import { useAccepted, useSuggestions } from "../suggest/store";
 import { CallsPanel } from "../calls/CallsPanel";
 import {
   formatClock,
@@ -122,11 +130,18 @@ export const ParticipantsSection: React.FC = () => {
   const error =
     loadError ?? (current ? (errors[current.entry_id] ?? null) : null);
 
+  const suggestions = useSuggestions();
+  const reloadNames = useCallback(async () => {
+    if (!current) return;
+    const r = await commands.forkGetSpeakers(current.entry_id);
+    if (r.status === "ok") setSaved(r.data);
+  }, [current?.entry_id]);
+  useAccepted(reloadNames);
+
   const rename = async (speaker: number, name: string) => {
     if (!result || isLive) return;
     await commands.forkRenameSpeaker(result.entry_id, speaker, name);
-    const r = await commands.forkGetSpeakers(result.entry_id);
-    if (r.status === "ok") setSaved(r.data);
+    await reloadNames();
     refreshPeople();
   };
 
@@ -387,6 +402,14 @@ export const ParticipantsSection: React.FC = () => {
                       className="flex-1 min-w-0 bg-transparent text-sm font-medium border-b border-transparent hover:border-line focus:border-logo-primary outline-none"
                     />
                   </div>
+                  {!isLive &&
+                    suggestions.voices
+                      .filter(
+                        (v) =>
+                          v.entry_id === current.entry_id &&
+                          v.speaker === s.speaker,
+                      )
+                      .map((v) => <VoiceRow key={v.key} suggestion={v} />)}
                   {recognized(s.speaker) && !isLive && (
                     <div className="flex items-center gap-2 text-xs">
                       <span className="px-1.5 py-0.5 rounded bg-logo-primary/15 text-ink-2">
@@ -444,6 +467,7 @@ export const ParticipantsSection: React.FC = () => {
             <p className="px-4 text-xs text-ink-3">
               {t("fork.participants.renameHintMemory")}
             </p>
+            <SuggestionStatus className="px-4" />
             <datalist id="fork-known-people">
               {peopleList.map((p) => (
                 <option key={p.name} value={p.name} />
