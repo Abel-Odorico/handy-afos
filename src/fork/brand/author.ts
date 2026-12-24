@@ -5,7 +5,7 @@
 export const AUTHOR = {
   name: "PeepConnect",
   byline: "By Abel Odorico",
-  site: "https://peepconnect.net",
+  site: "https://abelodorico.com",
   github: "https://github.com/Abel-Odorico",
 };
 
