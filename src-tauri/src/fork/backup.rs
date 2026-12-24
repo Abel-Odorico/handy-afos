@@ -31,6 +31,7 @@ const SKIPPED: &[&str] = &[
     MANIFEST,
     super::iphone::CONFIG_FILE,
     super::sync::CONFIG_FILE,
+    super::connect::chatgpt::FILE,
 ];
 const API_KEYS: &str = "post_process_api_keys";
 const AUTO_PREFIX: &str = "Handy-backup-";

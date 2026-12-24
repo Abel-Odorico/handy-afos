@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CalendarDays, Pencil, User, X } from "lucide-react";
-import type { ItemEdit, MeetingItem } from "@/bindings";
+import type { ItemEdit, MeetingItem, OwnerSuggestion } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { openTranscription } from "../shared/navigation";
 import { TagChip } from "../insights/Tags";
+import { OwnerRow } from "../suggest/Suggestion";
 import { useTags } from "../insights/stores";
 import { dateOf, groupOf } from "./items";
 
@@ -16,6 +17,8 @@ interface ItemRowProps {
   item: MeetingItem;
   /** The conversation it came from. */
   title: string;
+  /** Who it may belong to. */
+  suggestion?: OwnerSuggestion;
   onSave: (change: Partial<ItemEdit>) => Promise<string | null>;
   onHide: () => void;
 }
@@ -95,6 +98,7 @@ const Editor: React.FC<{
 export const ItemRow: React.FC<ItemRowProps> = ({
   item,
   title,
+  suggestion,
   onSave,
   onHide,
 }) => {
@@ -169,6 +173,7 @@ export const ItemRow: React.FC<ItemRowProps> = ({
                 <TagChip key={tag.id} tag={tag} />
               ))}
             </div>
+            {suggestion && <OwnerRow suggestion={suggestion} />}
           </div>
           <button
             className={icon}

@@ -10,6 +10,8 @@ import "./i18n";
 import { useTags } from "../insights/stores";
 import { normalize } from "../shared/format";
 import { summarize, usePeople } from "../shared/usePeople";
+import { SuggestionStatus } from "../suggest/Suggestion";
+import { useSuggestions } from "../suggest/store";
 import { CatchUp } from "./CatchUp";
 import { ItemRow, PEOPLE_LIST } from "./ItemRow";
 import { dateOf, grouped, idOf, useItems } from "./items";
@@ -64,6 +66,7 @@ export const TasksSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { items, error, save } = useItems();
   const people = usePeople();
+  const suggestions = useSuggestions();
   const { tags, tagsOf } = useTags();
   const [kind, setKind] = useState<Kind>("task");
   const [state, setState] = useState<State>("open");
@@ -318,6 +321,8 @@ export const TasksSection: React.FC = () => {
         </p>
       )}
 
+      <SuggestionStatus className="px-4" />
+
       <datalist id={PEOPLE_LIST}>
         {names.map((name) => (
           <option key={name} value={name} />
@@ -337,6 +342,9 @@ export const TasksSection: React.FC = () => {
                 key={idOf(item)}
                 item={item}
                 title={titleOf(item)}
+                suggestion={suggestions.owners.find(
+                  (s) => idOf(s.task) === idOf(item),
+                )}
                 onSave={(edit) => change(item, edit)}
                 onHide={async () => {
                   if (!(await change(item, { hidden: true }))) setHidden(item);

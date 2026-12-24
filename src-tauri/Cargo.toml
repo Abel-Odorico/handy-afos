@@ -236,3 +236,9 @@ rtrb = "0.4"
 # Handy's `natural` already pulls in this version.
 [target.'cfg(all())'.dependencies]
 rust-stemmers = "1.2"
+# Fork: connecting accounts (src/fork/connect). All already in the tree.
+base64 = "0.22"
+getrandom = "0.3"
+ring = "0.17"
+tokio = { version = "1.43.0", features = ["macros", "net", "io-util", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }

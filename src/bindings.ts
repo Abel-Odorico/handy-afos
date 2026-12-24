@@ -1489,6 +1489,28 @@ async forkSaveTask(entryId: number, key: string, edit: ItemEdit) : Promise<Resul
 }
 },
 /**
+ * Names for voices, owners for tasks and custom words to suggest now.
+ */
+async forkSuggestions() : Promise<Result<Suggestions, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_suggestions") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Refuse a suggestion, or take the refusal back. `entry_id` is 0 for words.
+ */
+async forkRefuseSuggestion(entryId: number, key: string, refused: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_refuse_suggestion", { entryId, key, refused }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The passages a question is about. Reads only this computer, with or
  * without a model.
  */
@@ -1520,6 +1542,55 @@ async forkAsk(question: string) : Promise<Result<AskAnswer, string>> {
 async forkDeleteEntry(entryId: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fork_delete_entry", { entryId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Where each task runs with the settings as they are now.
+ */
+async forkPlaces() : Promise<Result<Place[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_places") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The accounts connected on this computer.
+ */
+async forkConnections() : Promise<Connections> {
+    return await TAURI_INVOKE("fork_connections");
+},
+/**
+ * Sign in to `service` (`chatgpt` or `openrouter`) in the browser. Ends when
+ * the user is back, gives up or takes too long. `another` leaves the ChatGPT
+ * account used before.
+ */
+async forkConnect(service: string, another: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_connect", { service, another }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stop waiting for the browser.
+ */
+async forkConnectCancel() : Promise<void> {
+    await TAURI_INVOKE("fork_connect_cancel");
+},
+/**
+ * Forget an account's access on this computer. `false` when the service
+ * didn't confirm that it ended the access too, so the user may want to end it
+ * there; OpenRouter has no way to ask, so for it this is always `false`.
+ */
+async forkDisconnect(service: string) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_disconnect", { service }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1685,6 +1756,14 @@ transcriptionJob: "transcription-job"
 /** user-defined types **/
 
 /**
+ * What the user sees about the account.
+ */
+export type Account = { connected: boolean; 
+/**
+ * The account's e-mail, kept after disconnecting to offer it again.
+ */
+email: string | null }
+/**
  * A provider the user can choose for summaries.
  */
 export type AiProviderOption = { id: string; label: string; model: string; 
@@ -1699,7 +1778,8 @@ export type AiStatus = {
 provider: AiProviderOption | null; options: AiProviderOption[]; 
 /**
  * Why summaries can't run yet: `not_configured`, `no_model`, `no_key`,
- * `needs_consent` or `apple_unavailable`. `None` when they can.
+ * `needs_consent`, `chatgpt_sign_in` or `apple_unavailable`. `None` when
+ * they can.
  */
 problem: string | null; 
 /**
@@ -2006,6 +2086,11 @@ export type ChineseScript =
  */
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
+export type Connections = { chatgpt: Account; 
+/**
+ * An OpenRouter key is saved, from a sign-in or typed.
+ */
+openrouter: boolean }
 export type CustomSounds = { start: boolean; stop: boolean }
 /**
  * One transcription, as the dashboard sees it.
@@ -2324,6 +2409,14 @@ export type OverlayPosition = "top" | "bottom"
  * streaming mode (that is driven purely by model capability).
  */
 export type OverlayStyle = "none" | "minimal" | "live"
+/**
+ * An owner for a task.
+ */
+export type OwnerSuggestion = { key: string; owner: string; reason: SuggestionReason; quote: string; start_ms: number | null; 
+/**
+ * The task as it is now.
+ */
+task: MeetingItem }
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
 export type PeopleOverview = { appearances: PersonAppearance[]; 
@@ -2344,6 +2437,27 @@ timestamp: number; talk_ms: number; turns: number; words: number;
  * Named by voice memory and not yet confirmed by the user.
  */
 recognized: boolean }
+export type Place = { task: Task; 
+/**
+ * `false` while the user hasn't turned it on.
+ */
+on: boolean; 
+/**
+ * Who does it, such as `Whisper Large` or `OpenAI`.
+ */
+provider: string | null; 
+/**
+ * The provider's model, when that says more than its name.
+ */
+model: string | null; 
+/**
+ * Where the text goes; `None` when it stays on this computer.
+ */
+host: string | null; 
+/**
+ * Why it can't work yet: a code from `AiStatus::problem`, or `no_prompt`.
+ */
+problem: string | null }
 /**
  * Request format a post-processing endpoint speaks. Built-in providers have a
  * fixed format; only the custom provider lets the user change it.
@@ -2526,6 +2640,51 @@ export type StreamTextEvent = { committed: string; tentative: string }
  */
 export type StreamWorkKind = "transcribing" | "polishing"
 /**
+ * What a suggestion is based on.
+ */
+export type SuggestionReason = 
+/**
+ * They said their name.
+ */
+"introduced" | 
+/**
+ * Someone called them by it.
+ */
+"called" | 
+/**
+ * The voice is like one the user named.
+ */
+"sounds_like" | 
+/**
+ * They said they'd do it.
+ */
+"offered" | 
+/**
+ * Someone asked them to do it.
+ */
+"asked" | 
+/**
+ * Someone said they would do it.
+ */
+"named" | 
+/**
+ * Also written in other ways.
+ */
+"spelled" | 
+/**
+ * The same as another custom word.
+ */
+"repeated" | 
+/**
+ * Never said since it was added.
+ */
+"unused"
+export type Suggestions = { 
+/**
+ * The newest conversation first.
+ */
+voices: VoiceSuggestion[]; owners: OwnerSuggestion[]; words: WordSuggestion[] }
+/**
  * A saved report, with where it came from.
  */
 export type Summary = { report: Report; 
@@ -2603,6 +2762,15 @@ export type Tag = { id: number; name: string;
  */
 color: number }
 export type TagsOverview = { tags: Tag[]; entries: EntryTag[] }
+export type Task = 
+/**
+ * Speech to text, and telling the voices apart.
+ */
+"transcription" | 
+/**
+ * Post-processing a dictation.
+ */
+"dictation" | "summaries" | "questions"
 /**
  * UI appearance mode. `System` follows the OS `prefers-color-scheme`; `Light`
  * and `Dark` force one of the two palettes Handy already ships.
@@ -2676,6 +2844,18 @@ export type VoiceState =
  * Not recorded: the user turned it off.
  */
 "off"
+/**
+ * A name for a voice.
+ */
+export type VoiceSuggestion = { 
+/**
+ * Identifies it when refused.
+ */
+key: string; entry_id: number; speaker: number; name: string; reason: SuggestionReason; 
+/**
+ * What was said, and when in the recording.
+ */
+quote: string | null; start_ms: number | null; timestamp: number; source_name: string | null }
 export type WeekOverview = { summary: Summary | null; 
 /**
  * Conversations a summary of this week would read.
@@ -2686,6 +2866,22 @@ conversations: number;
  */
 chars: number }
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
+/**
+ * A custom word to add or remove.
+ */
+export type WordSuggestion = { key: string; word: string; 
+/**
+ * Remove it, rather than add it.
+ */
+remove: boolean; reason: SuggestionReason; 
+/**
+ * The other spellings, or the custom word it repeats.
+ */
+others: string[]; 
+/**
+ * How many times the other spellings were written.
+ */
+times: number }
 
 /** tauri-specta globals **/
 

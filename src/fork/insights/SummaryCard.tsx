@@ -4,6 +4,7 @@ import { Share } from "lucide-react";
 import type { MeetingItem, Summary } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import "./i18n";
+import { PlaceBadge } from "../cloud/PlaceBadge";
 import { AiSetup } from "./AiSetup";
 import { LongCallAdvice, SummaryProgress, UnreadParts } from "./LongCall";
 import { MoreMenu } from "./MoreMenu";
@@ -102,11 +103,9 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
       {report && (
         <>
           <div className="flex items-center gap-2">
-            <p className="flex-1 min-w-0 text-xs text-ink-3">
-              {summary.author} ·{" "}
-              {summary.sent_to
-                ? t("fork.insights.summary.sentTo", { host: summary.sent_to })
-                : t("fork.insights.summary.stayed")}
+            <p className="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1 min-w-0 text-xs text-ink-3">
+              <PlaceBadge host={summary.sent_to} />
+              {summary.author}
             </p>
             <Button
               size="sm"

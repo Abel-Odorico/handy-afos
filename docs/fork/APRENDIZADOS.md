@@ -145,6 +145,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   outras, e juntar os dois cobre mais que qualquer um sozinho. Mesmo assim
   algumas escapam: confira as reuniões importantes.
 
+## Sugestões
+
+- Medido em inglês, em 1.500 entrevistas de rádio e TV (MediaSum) e 819 conversas
+  por mensagem (SAMSum), escondendo os nomes: umas 8 em cada 10 sugestões de nome
+  batiam com o rótulo. Parte dos erros é apelido ("Andy" para Andrew). A maioria das
+  vozes fica sem sugestão. Em português só há os testes de unidade: não achamos
+  conversas com o nome de quem fala.
+- Os erros de verdade são lugares ("this is Wilmington") e gente citada entre
+  vírgulas. O Whisper precisa acertar a pontuação para a regra saber quem foi chamado.
+- Não sugerir palavra só porque é frequente: se sai sempre igual, não há o que corrigir,
+  e nos modelos que não recebem a lista ela pode trocar palavras parecidas.
+
 ## Resumos de chamadas longas
 
 - Não peça ao modelo para juntar os relatórios das partes: ele perde e reescreve
@@ -173,6 +185,18 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   anúncios" se o modelo não sugerir essas palavras.
 - Uma pergunta ditada no Handy vira uma transcrição igual à pergunta. A busca a
   ignora, senão ela seria o melhor resultado.
+
+## Contas conectadas
+
+- As regras de cada provedor mudam rápido: a OpenAI só liberou o plano do ChatGPT para
+  outros apps em setembro de 2026. Releia a página oficial antes de acrescentar um.
+- O DevKit da OpenAI tem licença só para uso não comercial, então o código do Vozerio foi
+  escrito a partir da documentação, sem copiar nada dele. O logotipo do ChatGPT também
+  ficou de fora.
+- O token de renovação vale uma vez só. A renovação roda numa tarefa própria, para que
+  cancelar um ditado não perca o novo antes de gravá-lo.
+- O Porta-chaves do macOS prende o acesso à assinatura do app, e a nossa não é da Apple:
+  poderia pedir a senha a cada atualização. Por isso o acesso fica num arquivo.
 
 ## Compilar e testar no Linux
 
@@ -239,6 +263,9 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   testada no Chromium, com dados de exemplo.
 - Perguntas: com a Apple Intelligence e com conversas de verdade. A tela foi
   testada no Chromium, com dados de exemplo.
+- Contas: entrar de verdade no ChatGPT e no OpenRouter. Os testes usam servidores de
+  mentira que seguem a documentação. Falta também medir quanto o ChatGPT demora num
+  ditado.
 - Prompts: a nova função Swift (só compilada no GitHub) e o submenu Prompt no
   ícone.
 - Identidade: o ícone na barra de menus e no Dock, o nome nos pedidos de permissão, e

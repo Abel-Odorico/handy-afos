@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import "../i18n";
 import "../insights/i18n";
 import "./i18n";
+import { PlaceBadge } from "../cloud/PlaceBadge";
 import { AiSetup } from "../insights/AiSetup";
 import { errorText, estimateTokens, useAiStatus } from "../insights/stores";
 import { QuestionCard } from "./QuestionCard";
@@ -22,7 +23,7 @@ export const AskSection: React.FC = () => {
   const [draft, setDraft] = useState("");
   const [setup, setSetup] = useState(false);
   const ready = status !== null && status.problem === null;
-  const host = status?.provider?.external_host;
+  const host = status?.provider?.external_host ?? null;
   const running = list.some((q) => q.running);
 
   const send = (text: string) => {
@@ -71,6 +72,11 @@ export const AskSection: React.FC = () => {
         </div>
         {status && (
           <p className="text-xs text-ink-2">
+            {ready && (
+              <span className="inline-flex align-middle me-2">
+                <PlaceBadge host={host} />
+              </span>
+            )}
             {ready
               ? host
                 ? t("fork.ask.sends", {

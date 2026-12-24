@@ -2,6 +2,21 @@
 import i18n from "@/i18n";
 
 const en = {
+  author: {
+    title: "Made by",
+    description: "Who makes Vozerio, starting from Handy",
+    site: "Website",
+    github: "GitHub",
+  },
+  pix: {
+    title: "Contribute with Pix",
+    description:
+      "Help Vozerio's development with any amount, from a Brazilian bank",
+    receiver: "Goes to {{holder}}, {{bank}}",
+    copy: "Copy Pix Key",
+    copied: "Copied",
+    copyFailed: "Couldn't Copy",
+  },
   source: {
     title: "Source Code",
     description: "The code of this app, open to everyone",
@@ -18,6 +33,20 @@ const en = {
 };
 
 const pt: typeof en = {
+  author: {
+    title: "Feito por",
+    description: "Quem faz o Vozerio, a partir do Handy",
+    site: "Site",
+    github: "GitHub",
+  },
+  pix: {
+    title: "Colabore com um Pix",
+    description: "Ajude o desenvolvimento do Vozerio com o valor que quiser",
+    receiver: "Em nome de {{holder}}, {{bank}}",
+    copy: "Copiar chave Pix",
+    copied: "Copiada",
+    copyFailed: "Não foi possível copiar",
+  },
   source: {
     title: "Código-fonte",
     description: "O código deste app, aberto para todos",
