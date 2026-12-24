@@ -2,6 +2,11 @@
 import i18n from "@/i18n";
 
 const en = {
+  author: {
+    title: "Made by",
+    description: "Who makes Vozerio, starting from Handy",
+    button: "GitHub Profile",
+  },
   source: {
     title: "Source Code",
     description: "The code of this app, open to everyone",
@@ -18,6 +23,11 @@ const en = {
 };
 
 const pt: typeof en = {
+  author: {
+    title: "Feito por",
+    description: "Quem faz o Vozerio, a partir do Handy",
+    button: "Perfil no GitHub",
+  },
   source: {
     title: "Código-fonte",
     description: "O código deste app, aberto para todos",

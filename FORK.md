@@ -208,6 +208,9 @@ Release em `fork-release.yml`; o crédito em `src/fork/brand/i18n.ts`; e o desen
 do nome em `src/fork/brand/Wordmark.tsx`. As traduções continuam dizendo "Handy" nos
 arquivos: o nome é trocado quando elas carregam.
 
+**Seus dados no Sobre** ("Feito por") ficam em `src/fork/brand/author.ts`. O
+repositório é público: ponha ali só o que pode ser visto por qualquer pessoa.
+
 **Continua "Handy" de propósito**, porque versões anteriores e outros computadores
 procuram por isso:
 
