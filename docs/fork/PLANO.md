@@ -29,6 +29,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Backup diário e sincronia entre computadores, por uma pasta                                   | Pronto no código; falta testar com iCloud em dois Macs |
 | Tarefas e decisões de todas as conversas numa lista, com responsável e prazo                  | Pronto; falta testar com a Apple Intelligence num Mac  |
 | Perguntar às conversas, com a resposta apontando a conversa e o momento                       | Pronto; falta testar com a Apple Intelligence num Mac  |
+| Sugestões de nomes, responsáveis e palavras, para aceitar ou recusar                          | Pronto; falta testar num Mac com reuniões de verdade   |
 | Etiquetas por cliente ou projeto                                                              | Pronto                                                 |
 | Instaladores Mac (Apple e Intel) e Windows em Releases                                        | Pronto                                                 |
 | Separação de vozes no Windows                                                                 | Pronto no código; falta testar num Windows             |
@@ -41,6 +42,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Texto ao vivo: clicar na barra, final rápido, recuperar a gravação                            | Pronto; falta testar num Mac com o Whisper Large v3    |
 | Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                 |
 | Identidade própria: Vozerio (nome, ícones, cores, letras e README)                            | Pronto no código; falta conferir num Mac               |
+| Nuvem e contas: onde cada tarefa roda, entrar com ChatGPT ou OpenRouter                       | Pronto no código; falta entrar com uma conta real      |
 | App nativo para iPhone                                                                        | Por último, só com confirmação                         |
 
 ## Como o fork se mantém atualizado

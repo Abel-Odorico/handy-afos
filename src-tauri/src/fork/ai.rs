@@ -14,6 +14,7 @@ use specta::Type;
 use std::time::Duration;
 use tauri::AppHandle;
 
+use super::connect::chatgpt;
 use super::db::{self, open};
 use crate::settings::{
     get_settings, AppSettings, PostProcessProvider, APPLE_INTELLIGENCE_PROVIDER_ID,
@@ -51,7 +52,8 @@ pub struct AiStatus {
     pub provider: Option<AiProviderOption>,
     pub options: Vec<AiProviderOption>,
     /// Why summaries can't run yet: `not_configured`, `no_model`, `no_key`,
-    /// `needs_consent` or `apple_unavailable`. `None` when they can.
+    /// `needs_consent`, `chatgpt_sign_in` or `apple_unavailable`. `None` when
+    /// they can.
     pub problem: Option<String>,
     /// Summarize new long conversations without asking.
     pub auto: bool,
@@ -158,14 +160,44 @@ fn key_of(settings: &AppSettings, id: &str) -> String {
         .unwrap_or_default()
 }
 
-fn option_of(settings: &AppSettings, provider: &PostProcessProvider) -> AiProviderOption {
+/// Whether there's a key, or a signed-in account in its place.
+fn has_access(settings: &AppSettings, id: &str) -> bool {
+    if id == chatgpt::ID {
+        return chatgpt::account().connected;
+    }
+    !key_of(settings, id).is_empty()
+}
+
+/// What `provider` still lacks to be used, but for the consent.
+pub(super) fn missing(settings: &AppSettings, provider: &PostProcessProvider) -> Option<String> {
+    let id = provider.id.as_str();
+    let code = if id == chatgpt::ID && !has_access(settings, id) {
+        "chatgpt_sign_in"
+    // Only the custom provider can be a server that takes no key. The key
+    // comes first because the list of models needs it.
+    } else if id != "custom" && id != APPLE_INTELLIGENCE_PROVIDER_ID && !has_access(settings, id) {
+        "no_key"
+    } else if model_of(settings, id).is_empty() {
+        "no_model"
+    } else if id == APPLE_INTELLIGENCE_PROVIDER_ID && !apple_available() {
+        "apple_unavailable"
+    } else {
+        return None;
+    };
+    Some(code.into())
+}
+
+pub(super) fn option_of(
+    settings: &AppSettings,
+    provider: &PostProcessProvider,
+) -> AiProviderOption {
     let model = model_of(settings, &provider.id);
     AiProviderOption {
         id: provider.id.clone(),
         label: provider.label.clone(),
         external_host: external_host(provider, &model),
         model,
-        has_key: !key_of(settings, &provider.id).is_empty(),
+        has_key: has_access(settings, &provider.id),
     }
 }
 
@@ -178,15 +210,10 @@ pub fn resolve(conn: &Connection, settings: &AppSettings) -> Result<Target, Stri
         .post_process_provider(&id)
         .ok_or("not_configured")?
         .clone();
+    if let Some(problem) = missing(settings, &provider) {
+        return Err(problem);
+    }
     let model = model_of(settings, &id);
-    if model.is_empty() {
-        return Err("no_model".into());
-    }
-    let api_key = key_of(settings, &id);
-    // Only the custom provider can be a server that takes no key.
-    if api_key.is_empty() && id != "custom" && id != APPLE_INTELLIGENCE_PROVIDER_ID {
-        return Err("no_key".into());
-    }
     let external_host = external_host(&provider, &model);
     if let Some(host) = &external_host {
         let allowed = get(conn, KEY_ALLOWED_HOST).map_err(|e| e.to_string())?;
@@ -194,13 +221,10 @@ pub fn resolve(conn: &Connection, settings: &AppSettings) -> Result<Target, Stri
             return Err("needs_consent".into());
         }
     }
-    if id == APPLE_INTELLIGENCE_PROVIDER_ID && !apple_available() {
-        return Err("apple_unavailable".into());
-    }
     Ok(Target {
         provider,
         model,
-        api_key,
+        api_key: key_of(settings, &id),
         external_host,
     })
 }
@@ -272,7 +296,7 @@ pub async fn ask(target: &Target, instructions: &str, text: &str) -> Result<Stri
     Ok(answer.to_string())
 }
 
-fn status(conn: &Connection, settings: &AppSettings) -> Result<AiStatus> {
+pub(super) fn status(conn: &Connection, settings: &AppSettings) -> Result<AiStatus> {
     let chosen = get(conn, KEY_PROVIDER)?;
     Ok(AiStatus {
         provider: chosen
@@ -297,7 +321,10 @@ fn choose(conn: &Connection, provider_id: Option<&str>) -> Result<()> {
     set(conn, KEY_AUTO, None)
 }
 
-fn with_db<T>(app: &AppHandle, run: impl FnOnce(&Connection) -> Result<T>) -> Result<T, String> {
+pub(super) fn with_db<T>(
+    app: &AppHandle,
+    run: impl FnOnce(&Connection) -> Result<T>,
+) -> Result<T, String> {
     db::path(app)
         .and_then(|p| open(&p))
         .and_then(|conn| run(&conn))
@@ -416,9 +443,11 @@ pub mod tests {
         let (_dir, conn) = db();
         choose(&conn, Some("openai")).unwrap();
         let mut s = get_default_settings();
-        assert_eq!(resolve(&conn, &s).unwrap_err(), "no_model");
-        s.post_process_models.insert("openai".into(), "m".into());
         assert_eq!(resolve(&conn, &s).unwrap_err(), "no_key");
+        s.post_process_api_keys.insert("openai".into(), "k".into());
+        assert_eq!(resolve(&conn, &s).unwrap_err(), "no_model");
+        choose(&conn, Some(chatgpt::ID)).unwrap();
+        assert_eq!(resolve(&conn, &s).unwrap_err(), "chatgpt_sign_in");
     }
 
     #[test]

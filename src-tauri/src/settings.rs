@@ -814,6 +814,9 @@ fn default_post_process_providers() -> Vec<PostProcessProvider> {
         api_format: PostProcessApiFormat::OpenAi,
     });
 
+    // Fork: Sign in with ChatGPT (src/fork/connect)
+    providers.push(crate::fork::connect::chatgpt::provider());
+
     // Custom provider always comes last
     providers.push(PostProcessProvider {
         id: "custom".to_string(),
