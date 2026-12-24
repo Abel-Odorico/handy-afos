@@ -428,7 +428,7 @@ async fn answer(
     if recall.hits.is_empty() || !recall.missing.is_empty() {
         // The conversation may have used other words. Failing to get them is
         // no reason not to answer.
-        let words = ai::ask_plainly(&target, &related_instructions(language), question).await;
+        let words = ai::ask(&target, &related_instructions(language), question).await;
         let extra = words.map(|w| related(&w)).unwrap_or_default();
         if !extra.is_empty() {
             recall = look(db_path, question, extra, budget(&target)).await?;
@@ -443,7 +443,7 @@ async fn answer(
             sent_to: target.external_host,
         });
     }
-    let written = ai::ask_plainly(
+    let written = ai::ask(
         &target,
         &instructions(
             question,

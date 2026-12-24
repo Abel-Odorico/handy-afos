@@ -350,48 +350,55 @@ export const Reader: React.FC<ReaderProps> = ({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <EntryTags entryId={id} />
-            <span className="flex-1" />
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={copy}
-              disabled={!lines.length}
-            >
-              {t("fork.transcriptions.copy")}
-            </Button>
-            <select
-              value={exportFormat}
-              onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
-              className="text-xs bg-background border border-line rounded-md px-2 py-1"
-              aria-label={t("fork.transcriptions.export.format")}
-            >
-              {EXPORT_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {t(`fork.transcriptions.export.formats.${f}`)}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={doExport}
-              disabled={!lines.length}
-            >
-              {t("fork.transcriptions.export.action")}
-            </Button>
-            {event.preview !== null && (
-              <Button
-                variant={deleting ? "danger" : "danger-ghost"}
-                size="sm"
-                onBlur={() => setDeleting(false)}
-                onClick={remove}
-              >
-                {t(
-                  deleting
-                    ? "fork.sync.delete.confirm"
-                    : "fork.sync.delete.action",
+            {/* These act on the text; the summary has its own. */}
+            {step !== "summary" && (
+              <>
+                <span className="flex-1" />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={copy}
+                  disabled={!lines.length}
+                >
+                  {t("fork.transcriptions.copy")}
+                </Button>
+                <select
+                  value={exportFormat}
+                  onChange={(e) =>
+                    setExportFormat(e.target.value as ExportFormat)
+                  }
+                  className="text-xs bg-background border border-line rounded-md px-2 py-1"
+                  aria-label={t("fork.transcriptions.export.format")}
+                >
+                  {EXPORT_FORMATS.map((f) => (
+                    <option key={f} value={f}>
+                      {t(`fork.transcriptions.export.formats.${f}`)}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={doExport}
+                  disabled={!lines.length}
+                >
+                  {t("fork.transcriptions.export.action")}
+                </Button>
+                {event.preview !== null && (
+                  <Button
+                    variant={deleting ? "danger" : "danger-ghost"}
+                    size="sm"
+                    onBlur={() => setDeleting(false)}
+                    onClick={remove}
+                  >
+                    {t(
+                      deleting
+                        ? "fork.sync.delete.confirm"
+                        : "fork.sync.delete.action",
+                    )}
+                  </Button>
                 )}
-              </Button>
+              </>
             )}
           </div>
           {deleting && (
@@ -450,6 +457,7 @@ export const Reader: React.FC<ReaderProps> = ({
             durationMs={event.duration_ms}
             seek={seek}
             onTime={setPosition}
+            quiet={step === "summary"}
           />
           <div ref={setToolbar} hidden={step !== "text"} />
         </div>
@@ -545,13 +553,24 @@ export const Reader: React.FC<ReaderProps> = ({
         )}
         {step === "summary" &&
           (event.text ? (
-            <div className="-mx-4 select-text">
-              <EntrySummary
-                key={speakers?.created_at ?? 0}
-                entryId={id}
-                chars={event.text.length}
-              />
-            </div>
+            <EntrySummary
+              key={speakers?.created_at ?? 0}
+              entryId={id}
+              chars={event.text.length}
+              subject={{
+                // A file's name, without the extension.
+                title: event.source_name
+                  ? title.replace(/\.[a-z0-9]{2,4}$/i, "")
+                  : title,
+                detail: [
+                  date,
+                  event.duration_ms !== null &&
+                    formatDuration(event.duration_ms),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              }}
+            />
           ) : (
             <p className="text-sm text-ink-2">
               {t("fork.transcriptions.reader.noText")}

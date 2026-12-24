@@ -16,6 +16,9 @@ import { DATA_CHANGED_EVENT } from "../shared/useForkEvents";
 /** Sent by src-tauri/src/fork/summaries.rs. */
 export const SUMMARIES_CHANGED_EVENT = "fork-summaries-changed";
 
+/** The provider that is Apple Intelligence. */
+export const APPLE = "apple_intelligence";
+
 interface Store<T> {
   data: T | null;
   load: () => Promise<void>;

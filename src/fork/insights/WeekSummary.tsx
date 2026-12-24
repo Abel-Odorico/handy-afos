@@ -2,7 +2,6 @@ import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { commands, type WeekOverview } from "@/bindings";
-import { SettingsGroup } from "@/components/ui/SettingsGroup";
 import "./i18n";
 import { SummaryCard } from "./SummaryCard";
 import { useSummariesChanged } from "./stores";
@@ -39,12 +38,17 @@ export const WeekSummary: React.FC<{
     "p-1 rounded-md cursor-pointer hover:bg-line disabled:opacity-30 disabled:cursor-default";
   const conversations = overview?.conversations ?? 0;
 
+  const days = day.formatRange(week.start * 1000, week.end * 1000 - 1);
+
   return (
-    <SettingsGroup
-      title={t("fork.insights.week.title")}
-      description={t("fork.insights.week.description")}
-    >
-      <div className="px-4 py-2 flex items-center gap-2 text-sm">
+    <section className="space-y-3">
+      <div className="flex items-center gap-1">
+        <h2
+          className="flex-1 text-base font-semibold"
+          title={t("fork.insights.week.description")}
+        >
+          {t("fork.insights.week.title")}
+        </h2>
         <button
           onClick={() => move(1)}
           className={arrow}
@@ -52,9 +56,7 @@ export const WeekSummary: React.FC<{
         >
           <ChevronLeft size={16} />
         </button>
-        <span className="tabular-nums">
-          {day.formatRange(week.start * 1000, week.end * 1000 - 1)}
-        </span>
+        <span className="text-xs text-ink-2 tabular-nums">{days}</span>
         <button
           onClick={() => move(-1)}
           disabled={back === 0}
@@ -68,6 +70,10 @@ export const WeekSummary: React.FC<{
         <SummaryCard
           key={week.key}
           summary={overview.summary}
+          subject={{
+            title: t("fork.insights.week.subject", { days }),
+            detail: "",
+          }}
           chars={overview.chars}
           onMake={async () => {
             const r = await commands.forkSummarizeWeek(
@@ -87,6 +93,6 @@ export const WeekSummary: React.FC<{
           outdatedText={t("fork.insights.week.outdated")}
         />
       )}
-    </SettingsGroup>
+    </section>
   );
 };

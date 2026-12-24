@@ -30,6 +30,7 @@ extern "C" {
 }
 
 /// Process text with Apple Intelligence using separate system prompt and user content
+#[allow(dead_code)] // Fork: clean_dictation, below, took its place.
 pub fn process_text_with_system_prompt(
     system_prompt: &str,
     user_content: &str,

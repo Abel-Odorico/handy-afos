@@ -14,8 +14,7 @@ const en = {
     topics: "Subjects",
     decisions: "Decisions",
     tasks: "Tasks",
-    copy: "Copy summary",
-    copied: "Copied.",
+    more: "More options",
     copyFailed: "Couldn't copy.",
     stayed: "stayed on this computer",
     sentTo: "text sent to {{host}}",
@@ -24,8 +23,36 @@ const en = {
     cost: "Reads about {{tokens}} tokens",
     costSent: "Sends about {{tokens}} tokens to {{host}}",
   },
+  share: {
+    action: "Share",
+    title: "Share summary",
+    hint: "Handy sends nothing by itself. Check the text and choose where to take it.",
+    text: "Text to share",
+    marks:
+      "The asterisks turn into bold in WhatsApp and don't show in e-mails.",
+    copy: "Copy",
+    copied: "Copied. Paste it in WhatsApp, an e-mail or a document.",
+    mail: "Open in e-mail",
+    mailOpened: "Draft opened in your mail app. You choose who gets it.",
+    mailFailed: "Couldn't open the mail app. Copy the text instead.",
+    save: "Save file…",
+    subject: "Summary: {{title}}",
+    done: "done",
+    close: "Close",
+  },
+  long: {
+    part: "Reading part {{part}} of {{parts}}…",
+    advice:
+      "This is a long conversation. Apple Intelligence finds the essentials, but may list things that weren't decided and miss some that were. A bigger model, such as Gemma 4 in Ollama, gets more right and also runs on this Mac.",
+    choose: "Choose another model",
+    unread_one:
+      "The model couldn't read {{count}} part of this conversation, so nothing here is from it.",
+    unread_other:
+      "The model couldn't read {{count}} parts of this conversation, so nothing here is from them.",
+  },
   week: {
     title: "Week in review",
+    subject: "Week of {{days}}",
     description:
       "The week's main subjects, decisions and tasks. Conversations that already have a summary go in by their summary; the others, by how they start.",
     previous: "Previous week",
@@ -113,8 +140,7 @@ const pt: typeof en = {
     topics: "Assuntos",
     decisions: "Decisões",
     tasks: "Tarefas",
-    copy: "Copiar resumo",
-    copied: "Copiado.",
+    more: "Mais opções",
     copyFailed: "Não deu para copiar.",
     stayed: "ficou neste computador",
     sentTo: "texto enviado para {{host}}",
@@ -123,8 +149,36 @@ const pt: typeof en = {
     cost: "Lê cerca de {{tokens}} tokens",
     costSent: "Envia cerca de {{tokens}} tokens para {{host}}",
   },
+  share: {
+    action: "Compartilhar",
+    title: "Compartilhar resumo",
+    hint: "O Handy não envia nada sozinho. Confira o texto e escolha para onde levar.",
+    text: "Texto para compartilhar",
+    marks: "Os asteriscos viram negrito no WhatsApp e não aparecem no e-mail.",
+    copy: "Copiar",
+    copied: "Copiado. Cole no WhatsApp, num e-mail ou num documento.",
+    mail: "Abrir no e-mail",
+    mailOpened:
+      "Rascunho aberto no seu app de e-mail. Você escolhe quem recebe.",
+    mailFailed: "Não deu para abrir o app de e-mail. Copie o texto.",
+    save: "Salvar arquivo…",
+    subject: "Resumo: {{title}}",
+    done: "feita",
+    close: "Fechar",
+  },
+  long: {
+    part: "Lendo a parte {{part}} de {{parts}}…",
+    advice:
+      "Esta conversa é longa. A Apple Intelligence acha o principal, mas pode listar o que não foi decidido e deixar passar o que foi. Um modelo maior, como o Gemma 4 no Ollama, acerta mais e também roda neste Mac.",
+    choose: "Escolher outro modelo",
+    unread_one:
+      "O modelo não conseguiu ler {{count}} trecho desta conversa; nada aqui veio dele.",
+    unread_other:
+      "O modelo não conseguiu ler {{count}} trechos desta conversa; nada aqui veio deles.",
+  },
   week: {
     title: "Resumo da semana",
+    subject: "Semana de {{days}}",
     description:
       "Os principais assuntos, decisões e tarefas da semana. Conversas que já têm resumo entram pelo resumo; as outras, pelo começo do texto.",
     previous: "Semana anterior",

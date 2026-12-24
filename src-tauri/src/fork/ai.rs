@@ -29,7 +29,9 @@ const KEY_AUTO: &str = "ai_auto";
 /// context is the same size and silently drops what doesn't fit.
 const APPLE_CHARS: usize = 6_000;
 const LOCAL_CHARS: usize = 9_000;
-const EXTERNAL_CHARS: usize = 60_000;
+/// A call of an hour and a half in one go: a model reads better what it sees
+/// whole, and services take far more than this.
+const EXTERNAL_CHARS: usize = 100_000;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -237,28 +239,13 @@ fn apple_available() -> bool {
     false
 }
 
+/// In plain text, like post-processing asks. Handy's own request fills in a
+/// field meant for cleaned transcripts, which pushes an answer towards
+/// repeating what it read.
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 async fn ask_apple(instructions: &str, text: &str) -> Result<String, String> {
     let (instructions, text) = (instructions.to_string(), text.to_string());
     // The bridge blocks its thread until the model answers.
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::apple_intelligence::process_text_with_system_prompt(&instructions, &text, 0)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-async fn ask_apple(_instructions: &str, _text: &str) -> Result<String, String> {
-    Err("apple_unavailable".into())
-}
-
-/// Like `ask_apple`, in plain text. The request above fills in a field meant
-/// for cleaned transcripts, which would push an answer towards repeating what
-/// it read.
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-async fn ask_apple_plainly(instructions: &str, text: &str) -> Result<String, String> {
-    let (instructions, text) = (instructions.to_string(), text.to_string());
     tauri::async_runtime::spawn_blocking(move || {
         crate::apple_intelligence::clean_dictation(&instructions, &text)
     })
@@ -267,7 +254,7 @@ async fn ask_apple_plainly(instructions: &str, text: &str) -> Result<String, Str
 }
 
 #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-async fn ask_apple_plainly(_instructions: &str, _text: &str) -> Result<String, String> {
+async fn ask_apple(_instructions: &str, _text: &str) -> Result<String, String> {
     Err("apple_unavailable".into())
 }
 
@@ -282,32 +269,10 @@ fn without_thinking(s: &str) -> &str {
 
 /// One request: `instructions`, then `text` marked as data.
 pub async fn ask(target: &Target, instructions: &str, text: &str) -> Result<String, String> {
-    send(target, instructions, text, false).await
-}
-
-/// Like `ask`, for an answer in plain prose instead of a report.
-pub async fn ask_plainly(
-    target: &Target,
-    instructions: &str,
-    text: &str,
-) -> Result<String, String> {
-    send(target, instructions, text, true).await
-}
-
-async fn send(
-    target: &Target,
-    instructions: &str,
-    text: &str,
-    plainly: bool,
-) -> Result<String, String> {
-    let body = format!("<transcript>\n{text}\n</transcript>");
     let request = async {
         if target.provider.id == APPLE_INTELLIGENCE_PROVIDER_ID {
-            if plainly {
-                // It marks the text by itself.
-                return ask_apple_plainly(instructions, text).await.map(Some);
-            }
-            return ask_apple(instructions, &body).await.map(Some);
+            // It marks the text by itself.
+            return ask_apple(instructions, text).await.map(Some);
         }
         // Same providers for which Handy's post-processing skips reasoning.
         let no_reasoning = matches!(target.provider.id.as_str(), "custom" | "openrouter");
@@ -315,7 +280,7 @@ async fn send(
             &target.provider,
             target.api_key.clone(),
             &target.model,
-            format!("{instructions}\n\n{body}"),
+            format!("{instructions}\n\n<transcript>\n{text}\n</transcript>"),
             no_reasoning,
         )
         .await

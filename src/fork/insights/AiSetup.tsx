@@ -8,9 +8,7 @@ import { useSettings } from "@/hooks/useSettings";
 import "./i18n";
 import { Account } from "../cloud/Account";
 import { PlaceBadge } from "../cloud/PlaceBadge";
-import { errorText, refreshAi, useAiStatus } from "./stores";
-
-const APPLE = "apple_intelligence";
+import { APPLE, errorText, refreshAi, useAiStatus } from "./stores";
 
 const Row: React.FC<{
   label: string;
