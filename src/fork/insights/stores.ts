@@ -119,6 +119,11 @@ const ERRORS = [
   "timeout",
   "too_long",
   "empty_answer",
+  "chatgpt_sign_in",
+  "chatgpt_limit",
+  "chatgpt_not_eligible",
+  "chatgpt_unavailable",
+  "chatgpt_cut",
 ];
 
 /** A failure in words; a provider's own message is shown as it came. */

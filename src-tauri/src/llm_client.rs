@@ -410,6 +410,10 @@ pub async fn send_chat_completion(
     prompt: String,
     disable_reasoning: bool,
 ) -> Result<Option<String>, String> {
+    // Fork: a signed-in account instead of a key
+    if provider.id == crate::fork::connect::chatgpt::ID {
+        return crate::fork::connect::chatgpt::answer(model, &prompt).await;
+    }
     if provider.api_format == PostProcessApiFormat::Anthropic {
         return send_anthropic_message(provider, api_key, model, prompt).await;
     }

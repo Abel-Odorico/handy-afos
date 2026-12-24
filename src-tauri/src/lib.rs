@@ -225,6 +225,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(TranscriptionJobManager::new(app_handle));
     fork::dashboard::init(app_handle); // Fork: Dashboard usage log
     fork::calls::init(app_handle); // Fork: call detection
+    fork::connect::init(app_handle); // Fork: connected accounts
     fork::live::init(app_handle); // Fork: transcription while recording
     fork::iphone::init(app_handle); // Fork: iPhone folders
     fork::summaries::init(app_handle); // Fork: automatic summaries
@@ -884,6 +885,11 @@ pub fn run(cli_args: CliArgs) {
             fork::ask::fork_ask_find,              // Fork: questions
             fork::ask::fork_ask,                   // Fork: questions
             fork::dashboard::fork_delete_entry,    // Fork: transcriptions
+            fork::places::fork_places,             // Fork: where each task runs
+            fork::connect::fork_connections,       // Fork: connected accounts
+            fork::connect::fork_connect,           // Fork: connected accounts
+            fork::connect::fork_connect_cancel,    // Fork: connected accounts
+            fork::connect::fork_disconnect,        // Fork: connected accounts
             fork::sync::fork_sync_status,          // Fork: backup and sync
             fork::sync::fork_sync_configure,       // Fork: backup and sync
             fork::sync::fork_sync_now,             // Fork: backup and sync

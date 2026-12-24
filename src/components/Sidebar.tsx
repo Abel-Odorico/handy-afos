@@ -2,12 +2,14 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Cog, FlaskConical, History, Info, Sparkles, Cpu } from "lucide-react";
 import { FileText, LayoutDashboard, ListChecks, Users } from "lucide-react"; // Fork
-import { MessageCircleQuestion, SlidersHorizontal } from "lucide-react"; // Fork
+import { Cloud, MessageCircleQuestion, SlidersHorizontal } from "lucide-react"; // Fork
 import { DashboardSection } from "../fork/dashboard/DashboardSection"; // Fork
 import { TranscriptionsSection } from "../fork/transcriptions/TranscriptionsSection"; // Fork
 import { ParticipantsSection } from "../fork/participants/ParticipantsSection"; // Fork
 import { TasksSection } from "../fork/tasks/TasksSection"; // Fork
 import { AskSection } from "../fork/ask/AskSection"; // Fork
+import { CloudSection } from "../fork/cloud/CloudSection"; // Fork
+import { CloudAlert } from "../fork/cloud/CloudAlert"; // Fork
 import { NAVIGATE_EVENT } from "../fork/shared/navigation"; // Fork
 import { UpdatePrompt } from "../fork/update/UpdatePrompt"; // Fork
 import HandyTextLogo from "./icons/HandyTextLogo";
@@ -83,6 +85,12 @@ export const SECTIONS_CONFIG = {
     component: AskSection,
     enabled: () => true,
   },
+  cloud: {
+    labelKey: "sidebar.cloud",
+    icon: Cloud,
+    component: CloudSection,
+    enabled: () => true,
+  },
   models: {
     labelKey: "sidebar.models",
     icon: Cpu,
@@ -141,10 +149,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <div className="flex flex-col w-40 h-full border-e border-line items-center px-2">
-      <HandyTextLogo width={120} className="m-4" />
+      <HandyTextLogo width={120} className="m-4 shrink-0" /> {/* Fork */}
       {/* Fork: offers new versions of this fork */}
       <UpdatePrompt />
-      <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line">
+      {/* Fork: scrolls, and closer rows, for the tabs to fit the window */}
+      <div className="flex flex-col w-full items-center gap-1 pt-2 border-t border-line min-h-0 overflow-y-auto">
         {availableSections.map((section) => {
           const Icon = section.icon;
           const isActive = activeSection === section.id;
@@ -152,7 +161,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
             <div
               key={section.id}
-              className={`flex gap-2 items-center p-2 w-full rounded-lg cursor-pointer transition-colors ${
+              className={`flex gap-2 items-center px-2 py-1.5 shrink-0 w-full rounded-lg cursor-pointer transition-colors ${
                 isActive
                   ? "bg-background-ui text-white" // Fork: readable on the brand blue
                   : "hover:bg-line hover:opacity-100 opacity-85"
@@ -166,6 +175,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 {t(section.labelKey)}
               </p>
+              {section.id === "cloud" && <CloudAlert /> /* Fork */}
             </div>
           );
         })}

@@ -31,6 +31,9 @@ responsável e prazo. Veja [Tarefas e decisões](#tarefas-e-decisões).
 resposta apontando a conversa e o momento. Veja
 [Perguntar às conversas](#perguntar-às-conversas).
 
+**Nuvem**, uma aba: o que roda no computador, o que vai para a nuvem e para
+quem, e as contas conectadas. Veja [Nuvem](#nuvem).
+
 **Chamadas** (dentro de Participantes, só no Mac): percebe quando uma chamada
 começa, propõe transcrever e só grava se você aceitar. Veja
 [Chamadas](#chamadas).
@@ -93,6 +96,7 @@ handy-afos/
 │   │   ├── sync/                   Painel > Backup e sincronia
 │   │   ├── insights/               resumos, compartilhar e etiquetas (com seus textos)
 │   │   ├── ask/                    aba Perguntar
+│   │   ├── cloud/                  aba Nuvem, o selo de onde roda
 │   │   ├── tasks/                  aba Tarefas (lista única de tarefas e decisões)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 5 abas, linhas "Fork"
@@ -117,6 +121,8 @@ handy-afos/
             ├── iphone.rs           pasta do iPhone: acha, transcreve, separa vozes
             ├── iphone_export.rs    transcrições em texto numa pasta do iCloud
             ├── ai.rs               modelo dos resumos e autorização de envio
+            ├── places.rs           onde cada tarefa roda, para a aba Nuvem
+            ├── connect/            entrar com o ChatGPT ou o OpenRouter
             ├── summaries.rs        resumos de conversa e de semana
             ├── tags.rs             etiquetas
             ├── ask.rs              perguntas: o pedido ao modelo e a resposta
@@ -173,6 +179,10 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `.gitignore`: ignora `src-tauri/resources/fork/` (modelos de voz).
 - `src/bindings.ts`: gerado automaticamente pelo `tauri dev`; inclui os
   comandos `getDashboardEvents`, `fork...` e seus tipos.
+
+- `src-tauri/src/settings.rs`, `src-tauri/src/llm_client.rs` e
+  `src-tauri/src/shortcut/mod.rs`: o provedor ChatGPT na lista, o pedido e os
+  modelos dele, que usam a conta em vez de uma chave.
 
 As traduções do fork ficam em `src/fork/i18n.ts` e
 `src/fork/insights/i18n.ts` (inglês e português), fora
@@ -389,6 +399,38 @@ perdido ou antigo não apaga nada nos outros. Se a pasta for esvaziada, ela é
 preenchida de novo.
 
 Tela: [backup e sincronia](docs/fork/sincronia.png).
+
+## Nuvem
+
+A aba mostra, para cada tarefa (transcrição, limpeza dos ditados, resumos e
+Perguntar), se ela roda no computador ou em qual serviço, com qual modelo e o que é
+enviado. Lê as mesmas configurações que as tarefas usam. Uma tarefa ligada que não
+pode funcionar, como um resumo num provedor sem chave, aparece com o motivo, e a aba
+ganha um ponto na barra lateral. O mesmo selo aparece no Pós-processamento, em
+Perguntar e na escolha de quem escreve os resumos.
+
+O áudio nunca vai para um serviço de IA. As pastas de backup, sincronia e iPhone, que
+podem estar numa nuvem, aparecem à parte.
+
+**Contas em vez de chaves.** Só entram serviços cujas regras deixam outro app fazer
+isso. Conferido em 23/12/2026:
+
+| Serviço    | Situação                                                                                                                                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ChatGPT    | Permitido para apps de código aberto que rodam no computador da pessoa, com plano Plus ou Pro ([OpenAI](https://developers.openai.com/siwc/token-sharing-open-source)). É uma prévia, e gasta o limite do plano |
+| OpenRouter | Permitido ([OpenRouter](https://openrouter.ai/docs/guides/overview/auth/oauth)). Cria uma chave só do Vozerio, paga com créditos                                                                                |
+| Claude     | Proibido: a Anthropic não deixa outros apps oferecerem o login do Claude nem usarem os planos ([regras](https://code.claude.com/docs/en/legal-and-compliance)). Use uma chave de API                            |
+| Gemini     | Proibido: usar o login do Gemini CLI em outro programa pode suspender a conta ([regras](https://github.com/google-gemini/gemini-cli/blob/HEAD/docs/resources/tos-privacy.md)). Use uma chave de API             |
+| Grok       | A xAI só anunciou para apps parceiros, como o [OpenCode](https://grok.com/news/grok-opencode)                                                                                                                   |
+
+- O acesso ao ChatGPT fica em `chatgpt.json`, na pasta de dados do app, legível só pelo
+  seu usuário, como as chaves de API. Não entra em exportação, backup nem sincronia:
+  cada computador conecta a própria conta.
+- **Desconectar** apaga o acesso daqui e pede à OpenAI para encerrá-lo. O OpenRouter não
+  tem esse pedido: apague a chave no site dele.
+- Os resumos continuam pedindo a sua autorização antes de enviar qualquer conversa.
+
+Tela: [Nuvem](docs/fork/nuvem.png).
 
 ## Usar com o iPhone
 
