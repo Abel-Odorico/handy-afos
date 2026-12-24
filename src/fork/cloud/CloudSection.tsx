@@ -20,6 +20,7 @@ import "./i18n";
 import { AiSetup } from "../insights/AiSetup";
 import { errorText, refreshAi, useAiStatus } from "../insights/stores";
 import { navigate } from "../shared/navigation";
+import { Destinations } from "../send/Destinations";
 import { Account } from "./Account";
 import { PlaceBadge } from "./PlaceBadge";
 import { isBlocked, useCloud } from "./stores";
@@ -230,6 +231,8 @@ export const CloudSection: React.FC = () => {
           </p>
         </div>
       </SettingsGroup>
+
+      <Destinations />
 
       <Copies />
 

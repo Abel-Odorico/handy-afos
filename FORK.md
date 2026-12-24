@@ -115,6 +115,7 @@ handy-afos/
 │   │   ├── ask/                    aba Perguntar
 │   │   ├── suggest/                sugestões de nomes, responsáveis e palavras
 │   │   ├── cloud/                  aba Nuvem, o selo de onde roda
+│   │   ├── send/                   Slack e agentes: conectar e enviar
 │   │   ├── tasks/                  aba Tarefas (lista única de tarefas e decisões)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 5 abas, linhas "Fork"
@@ -139,6 +140,7 @@ handy-afos/
             ├── iphone.rs           pasta do iPhone: acha, transcreve, separa vozes
             ├── iphone_export.rs    transcrições em texto numa pasta do iCloud
             ├── ai.rs               modelo dos resumos e autorização de envio
+            ├── send.rs             envia um texto ao Slack ou a um agente
             ├── places.rs           onde cada tarefa roda, para a aba Nuvem
             ├── connect/            entrar com o ChatGPT ou o OpenRouter
             ├── summaries.rs        resumos de conversa e de semana
@@ -212,7 +214,7 @@ de `src/i18n/locales`, para não gerar conflito nos arquivos de tradução.
 
 Dados pessoais (gravações, histórico, `dashboard.db`) ficam na pasta de dados
 do app e nunca vão para o git. O texto de uma conversa só sai do computador se
-você compartilhar, ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
+você compartilhar ou enviar ao Slack ou a um agente, ligar o backup, a sincronia ou a pasta do iPhone (vai para a pasta que você
 escolher), se escolher um serviço externo para os resumos e as perguntas e autorizar o envio, ou se usar
 o pós-processamento do Vozerio com um serviço externo.
 
@@ -456,6 +458,30 @@ isso. Conferido em 23/12/2026:
 - Os resumos continuam pedindo a sua autorização antes de enviar qualquer conversa.
 
 Tela: [Nuvem](docs/fork/nuvem.png).
+
+## Slack e agentes
+
+Em **Nuvem > Slack e agentes** você conecta os lugares que recebem resumos, decisões e
+tarefas. Eles aparecem em **Compartilhar**, e cada envio é um clique: nada vai sozinho, e
+só vai o texto que está na tela.
+
+- **Slack:** um _incoming webhook_, que publica num canal só. O botão **Criar no Slack**
+  abre a página do Slack com o app já preenchido; ele só pode publicar, não lê nada.
+  Para outro canal, crie outro webhook. A empresa pode exigir um administrador
+  ([Slack](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)).
+- **Agente:** qualquer endereço que receba um POST em JSON
+  (`{"source": "Vozerio", "title": …, "text": …}`), com uma chave opcional no cabeçalho
+  `Authorization: Bearer`. O [Grok Bot](https://docs.grok.com/grok-bot/routine-triggers)
+  recebe assim, numa rotina com o gatilho Webhook. O Vozerio não lê a resposta do agente.
+
+Quem tem o endereço consegue publicar lá. Por isso ele fica em `destinations.json`, na
+pasta de dados do app, legível só pelo seu usuário, fora de exportação, backup, sincronia
+e registro. **Remover** apaga daqui; para cancelar o endereço, apague-o no serviço.
+
+Se o serviço não responder, o Vozerio não tenta de novo sozinho, porque a mensagem
+poderia sair duas vezes.
+
+Tela: [enviar](docs/fork/enviar.png).
 
 ## Usar com o iPhone
 
@@ -710,7 +736,10 @@ conferir e mudar. Depois:
 - **Abrir no e-mail:** abre um rascunho no seu app de e-mail, sem destinatário.
 - **Salvar arquivo:** um `.txt`.
 
-O Vozerio não envia nada. O que você mudou em **Tarefas** (texto, prazo, feita, fora
+- **Enviar para:** um canal do Slack ou um agente que você conectou (veja
+  [Slack e agentes](#slack-e-agentes)).
+
+A lista filtrada da aba **Tarefas** tem o mesmo botão. Nada sai sem um clique. O que você mudou em **Tarefas** (texto, prazo, feita, fora
 da lista) aparece no resumo e no que é compartilhado. O texto da conversa não vai junto.
 
 ## Tarefas e decisões

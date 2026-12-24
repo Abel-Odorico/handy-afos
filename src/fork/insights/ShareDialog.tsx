@@ -7,17 +7,22 @@ import { commands } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import "./i18n";
+import { SendTo } from "../send/SendTo";
 import { copyShare, mailLink, toPlain } from "./share";
 
 /**
- * The summary as it will be shared, to check and change first. Handy sends
- * nothing by itself: it copies, opens a draft or saves a file.
+ * The text as it will be shared, to check and change first. Nothing leaves
+ * without a click: copy, open a draft, save a file or send to a place the user
+ * connected.
  */
 export const ShareDialog: React.FC<{
-  title: string;
+  /** The dialog's own title; about a summary unless said otherwise. */
+  heading?: string;
+  /** Names the e-mail, the file and the message. */
+  subject: string;
   text: string;
   onClose: () => void;
-}> = ({ title, text: initial, onClose }) => {
+}> = ({ heading, subject, text: initial, onClose }) => {
   const { t } = useTranslation();
   const [text, setText] = useState(initial);
   const [status, setStatus] = useState<string | null>(null);
@@ -34,9 +39,7 @@ export const ShareDialog: React.FC<{
 
   const mail = async () => {
     try {
-      await openUrl(
-        mailLink(t("fork.insights.share.subject", { title }), text),
-      );
+      await openUrl(mailLink(subject, text));
       setStatus(t("fork.insights.share.mailOpened"));
     } catch (error) {
       console.error("Failed to open a mail draft:", error);
@@ -45,9 +48,12 @@ export const ShareDialog: React.FC<{
   };
 
   const saveFile = async () => {
-    const name = title.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
+    const name = subject
+      .replace(/:/g, " -")
+      .replace(/[\\/*?"<>|]/g, "-")
+      .slice(0, 90);
     const path = await save({
-      defaultPath: `${t("fork.insights.share.subject", { title: name }).replace(/:/g, " -")}.txt`,
+      defaultPath: `${name}.txt`,
       filters: [{ name: "TXT", extensions: ["txt"] }],
     });
     if (!path) return;
@@ -62,7 +68,7 @@ export const ShareDialog: React.FC<{
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("fork.insights.share.title")}
+      title={heading ?? t("fork.insights.share.title")}
       description={t("fork.insights.share.hint")}
       closeLabel={t("fork.insights.share.close")}
       closeOnBackdrop={text === initial}
@@ -75,7 +81,7 @@ export const ShareDialog: React.FC<{
             setText(e.target.value);
             setStatus(null);
           }}
-          rows={15}
+          rows={13}
           aria-label={t("fork.insights.share.text")}
           className="block w-full resize-none rounded-lg border border-line-strong bg-background px-3 py-2.5 text-sm leading-relaxed outline-none focus:border-logo-primary"
         />
@@ -103,6 +109,7 @@ export const ShareDialog: React.FC<{
             {t("fork.insights.share.save")}
           </Button>
         </div>
+        <SendTo title={subject} text={text} onStatus={setStatus} />
         <p
           className="text-xs text-ink-2 min-h-4 break-words"
           role="status"

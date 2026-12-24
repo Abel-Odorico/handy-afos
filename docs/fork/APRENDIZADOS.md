@@ -263,6 +263,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   testada no Chromium, com dados de exemplo.
 - Perguntas: com a Apple Intelligence e com conversas de verdade. A tela foi
   testada no Chromium, com dados de exemplo.
+- Slack e agentes: nenhum envio de verdade ainda, nem a criação do app pelo botão. Os
+  testes usam um servidor de mentira que segue a documentação.
 - Contas: entrar de verdade no ChatGPT e no OpenRouter. Os testes usam servidores de
   mentira que seguem a documentação. Falta também medir quanto o ChatGPT demora num
   ditado.

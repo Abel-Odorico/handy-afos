@@ -182,7 +182,7 @@ export const SummaryCard: React.FC<SummaryCardProps> = ({
       {!report && notes}
       {sharing && report && (
         <ShareDialog
-          title={subject.title}
+          subject={t("fork.insights.share.subject", { title: subject.title })}
           text={shareText(t, i18n.language, subject, report, items)}
           onClose={() => setSharing(false)}
         />

@@ -23,6 +23,7 @@ pub mod overlay_stop;
 pub mod places;
 pub mod prompts;
 pub mod recall;
+pub mod send;
 pub mod speakers;
 pub mod suggest;
 pub mod summaries;

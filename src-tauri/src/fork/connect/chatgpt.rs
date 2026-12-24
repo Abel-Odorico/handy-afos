@@ -272,22 +272,9 @@ impl ChatGpt {
         }
     }
 
-    /// Replaces the file whole, never readable by other users.
     fn write(&self, saved: &Saved) -> Result<(), String> {
-        use std::io::Write;
-        let partial = self.path.with_extension("json.tmp");
-        let run = || -> std::io::Result<()> {
-            let _ = std::fs::remove_file(&partial);
-            let mut options = std::fs::OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-            let mut file = options.open(&partial)?;
-            file.write_all(&serde_json::to_vec(saved)?)?;
-            file.sync_all()?;
-            std::fs::rename(&partial, &self.path)
-        };
-        run().map_err(|e| e.to_string())
+        let bytes = serde_json::to_vec(saved).map_err(|e| e.to_string())?;
+        crate::fork::files::write_private(&self.path, &bytes).map_err(|e| e.to_string())
     }
 
     async fn configuration(&self) -> Result<Value, String> {

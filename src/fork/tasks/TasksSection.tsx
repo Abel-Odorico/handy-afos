@@ -10,6 +10,7 @@ import "./i18n";
 import { useTags } from "../insights/stores";
 import { normalize } from "../shared/format";
 import { summarize, usePeople } from "../shared/usePeople";
+import { ShareDialog } from "../insights/ShareDialog";
 import { SuggestionStatus } from "../suggest/Suggestion";
 import { useSuggestions } from "../suggest/store";
 import { CatchUp } from "./CatchUp";
@@ -75,6 +76,7 @@ export const TasksSection: React.FC = () => {
   const [query, setQuery] = useState("");
   const [hidden, setHidden] = useState<MeetingItem | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   const day = useMemo(
     () =>
@@ -177,6 +179,21 @@ export const TasksSection: React.FC = () => {
           : "fork.tasks.copyFailed",
       ),
     );
+  };
+
+  /** The list in the marks chat apps read; see ../insights/share.ts. */
+  const shared = () => {
+    const line = (i: MeetingItem) => {
+      const due = i.due && day.format(dateOf(i.due));
+      const notes = [i.owner, due, titleOf(i)].filter(Boolean).join(", ");
+      return `• ${i.text} (${notes})`;
+    };
+    return [
+      `*${t(`fork.tasks.kind.${kind}`)}*`,
+      ...sections.map((s) =>
+        [...(s.title ? [`*${s.title}*`] : []), ...s.items.map(line)].join("\n"),
+      ),
+    ].join("\n\n");
   };
 
   const emptyText = filtered
@@ -291,6 +308,14 @@ export const TasksSection: React.FC = () => {
               >
                 {t("fork.tasks.copy")}
               </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setSharing(true)}
+                disabled={shown.length === 0}
+              >
+                {t("fork.insights.share.action")}
+              </Button>
             </span>
           </div>
         </>
@@ -368,6 +393,14 @@ export const TasksSection: React.FC = () => {
             <p className="text-sm text-ink-2">{emptyText}</p>
           )}
         </div>
+      )}
+      {sharing && (
+        <ShareDialog
+          heading={t(`fork.tasks.share.${kind}`)}
+          subject={t(`fork.tasks.kind.${kind}`)}
+          text={shared()}
+          onClose={() => setSharing(false)}
+        />
       )}
     </div>
   );

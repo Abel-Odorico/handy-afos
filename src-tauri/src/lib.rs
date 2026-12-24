@@ -892,6 +892,10 @@ pub fn run(cli_args: CliArgs) {
             fork::connect::fork_connect,           // Fork: connected accounts
             fork::connect::fork_connect_cancel,    // Fork: connected accounts
             fork::connect::fork_disconnect,        // Fork: connected accounts
+            fork::send::fork_destinations,         // Fork: sending to Slack and agents
+            fork::send::fork_destination_add,      // Fork: sending to Slack and agents
+            fork::send::fork_destination_remove,   // Fork: sending to Slack and agents
+            fork::send::fork_send,                 // Fork: sending to Slack and agents
             fork::sync::fork_sync_status,          // Fork: backup and sync
             fork::sync::fork_sync_configure,       // Fork: backup and sync
             fork::sync::fork_sync_now,             // Fork: backup and sync
