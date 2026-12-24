@@ -47,7 +47,7 @@ fn s256(verifier: &str) -> String {
 }
 
 /// Follows no redirects: one could carry a token or a conversation elsewhere.
-fn http() -> Result<&'static reqwest::Client, String> {
+pub(super) fn http() -> Result<&'static reqwest::Client, String> {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     if let Some(client) = CLIENT.get() {
         return Ok(client);

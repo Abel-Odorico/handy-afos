@@ -26,10 +26,10 @@ const en = {
   share: {
     action: "Share",
     title: "Share summary",
-    hint: "Handy sends nothing by itself. Check the text and choose where to take it.",
+    hint: "Nothing leaves until you choose. Check the text and say where it goes.",
     text: "Text to share",
     marks:
-      "The asterisks turn into bold in WhatsApp and don't show in e-mails.",
+      "The asterisks turn into bold in WhatsApp and Slack and don't show in e-mails.",
     copy: "Copy",
     copied: "Copied. Paste it in WhatsApp, an e-mail or a document.",
     mail: "Open in e-mail",
@@ -152,9 +152,10 @@ const pt: typeof en = {
   share: {
     action: "Compartilhar",
     title: "Compartilhar resumo",
-    hint: "O Handy não envia nada sozinho. Confira o texto e escolha para onde levar.",
+    hint: "Nada sai até você escolher. Confira o texto e diga para onde ele vai.",
     text: "Texto para compartilhar",
-    marks: "Os asteriscos viram negrito no WhatsApp e não aparecem no e-mail.",
+    marks:
+      "Os asteriscos viram negrito no WhatsApp e no Slack e não aparecem no e-mail.",
     copy: "Copiar",
     copied: "Copiado. Cole no WhatsApp, num e-mail ou num documento.",
     mail: "Abrir no e-mail",

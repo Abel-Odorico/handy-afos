@@ -10,6 +10,21 @@ pub fn fork_write_text_file(path: String, contents: String) -> Result<(), String
     std::fs::write(&path, contents).map_err(|e| format!("{path}: {e}"))
 }
 
+/// Replaces the file whole, never readable by other users.
+pub(super) fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let partial = path.with_extension("json.tmp");
+    let _ = std::fs::remove_file(&partial);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&partial)?;
+    file.write_all(contents)?;
+    file.sync_all()?;
+    std::fs::rename(&partial, path)
+}
+
 /// The full path of a recording in Handy's recordings folder, or `None` once
 /// Handy has deleted it.
 #[tauri::command]

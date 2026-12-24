@@ -42,6 +42,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                 |
 | Identidade própria: Vozerio (nome, ícones, cores, letras e README)                            | Pronto no código; falta conferir num Mac               |
 | Nuvem e contas: onde cada tarefa roda, entrar com ChatGPT ou OpenRouter                       | Pronto no código; falta entrar com uma conta real      |
+| Slack e agentes: enviar resumos, decisões e tarefas pelo Compartilhar                         | Pronto no código; falta um envio de verdade            |
 | App nativo para iPhone                                                                        | Por último, só com confirmação                         |
 
 ## Como o fork se mantém atualizado

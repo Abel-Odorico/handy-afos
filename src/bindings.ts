@@ -1574,6 +1574,51 @@ async forkDisconnect(service: string) : Promise<Result<boolean, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * The places connected on this computer.
+ */
+async forkDestinations() : Promise<Result<Destination[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_destinations") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Connect a place. Sends nothing.
+ */
+async forkDestinationAdd(kind: DestinationKind, name: string, url: string, key: string | null) : Promise<Result<Destination, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_destination_add", { kind, name, url, key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Forget a place. Its address keeps working for whoever else has it, until
+ * the user deletes it at the service.
+ */
+async forkDestinationRemove(id: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_destination_remove", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Send `text`, as the user sees it, to one place.
+ */
+async forkSend(id: string, title: string, text: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_send", { id, title, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async forkSyncStatus() : Promise<Result<SyncStatus, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("fork_sync_status") };
@@ -2111,6 +2156,19 @@ source_name: string | null;
  * Whether its voices have been separated (see the Participants tab).
  */
 has_speakers: boolean }
+/**
+ * What the UI knows about a destination: never its address or key.
+ */
+export type Destination = { id: string; kind: DestinationKind; name: string; host: string }
+export type DestinationKind = 
+/**
+ * An incoming webhook, which posts to one channel.
+ */
+"slack" | 
+/**
+ * Any address that takes JSON, with an optional key.
+ */
+"agent"
 export type EntryReport = { entry_id: number; report: Report }
 /**
  * One tag on one conversation.
