@@ -2112,7 +2112,15 @@ separated: boolean;
 /**
  * Done, but only the microphone was heard.
  */
-mic_only: boolean; error: string | null }
+mic_only: boolean; 
+/**
+ * The user's own voice was left out: the call's mute couldn't be read.
+ */
+voice_lost: boolean; 
+/**
+ * `no_speech`, `too_short` or, for the rest, what went wrong.
+ */
+error: string | null }
 /**
  * Script applied to Mandarin and Cantonese output. Traditional carries its region
  * (Taiwan vs Hong Kong forms, e.g. 裡/裏) rather than guessing it.
@@ -2894,6 +2902,10 @@ export type VoiceState =
  * Not recorded: muted in the call.
  */
 "muted" | 
+/**
+ * Not recorded yet: looking for the call's mute.
+ */
+"checking" | 
 /**
  * Not recorded: the call's mute can't be read.
  */

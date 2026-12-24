@@ -16,6 +16,16 @@ export const CallCard: React.FC = () => {
   const elapsed = useElapsed(state?.started_at ?? null);
   if (!state || state.phase === "idle") return null;
   const app = state.app;
+  const failure =
+    state.error === "too_short"
+      ? t("fork.calls.tooShort")
+      : state.error !== "no_speech"
+        ? state.error
+        : t(
+            state.voice_lost
+              ? "fork.calls.voiceLost"
+              : "fork.calls.noSpeechHint",
+          );
   const accept = () =>
     state.example ? commands.forkCallDismiss() : start(app?.name);
 
@@ -145,21 +155,24 @@ export const CallCard: React.FC = () => {
                 {t(
                   state.phase === "done"
                     ? "fork.calls.done"
-                    : "fork.calls.failed",
+                    : state.error === "no_speech"
+                      ? state.voice_lost
+                        ? "fork.calls.voiceLostTitle"
+                        : "fork.calls.noSpeech"
+                      : "fork.calls.failed",
                 )}
               </p>
-              <p
-                className="text-xs text-ink-3 line-clamp-3"
-                title={state.error ?? undefined}
-              >
+              <p className="text-xs text-ink-3 line-clamp-3">
                 {state.phase === "failed"
-                  ? state.error
+                  ? failure
                   : t(
-                      state.mic_only
-                        ? "fork.calls.micOnly"
-                        : state.separated
-                          ? "fork.calls.doneHint"
-                          : "fork.calls.doneTextOnly",
+                      state.voice_lost
+                        ? "fork.calls.voiceLost"
+                        : state.mic_only
+                          ? "fork.calls.micOnly"
+                          : state.separated
+                            ? "fork.calls.doneHint"
+                            : "fork.calls.doneTextOnly",
                     )}
               </p>
             </div>

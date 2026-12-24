@@ -59,6 +59,12 @@ const DECLINED: usize = 8;
 const NOTICES: usize = 8;
 /// How long "it's ready" stays up.
 const DONE_FOR: Duration = Duration::from_secs(30);
+/// Chrome takes some seconds to describe a page. After that, not knowing the
+/// call's mute is something the user should hear about.
+const UNSURE_AFTER: Duration = Duration::from_secs(10);
+/// Failures the card has words for (`CallCard.tsx`).
+const NO_SPEECH: &str = "no_speech";
+const TOO_SHORT: &str = "too_short";
 /// Shorter recordings are a misclick, not a call.
 const MIN_RECORDING_MS: i64 = 1500;
 
@@ -100,19 +106,22 @@ pub enum VoiceState {
     RecordingUnchecked,
     /// Not recorded: muted in the call.
     Muted,
+    /// Not recorded yet: looking for the call's mute.
+    Checking,
     /// Not recorded: the call's mute can't be read.
     Unknown,
     /// Not recorded: the user turned it off.
     Off,
 }
 
-fn voice_state(mute: Mute, choice: Choice) -> VoiceState {
+fn voice_state(mute: Mute, choice: Choice, unsure: bool) -> VoiceState {
     match (choice, mute) {
         (Choice::Off, _) => VoiceState::Off,
         (_, Mute::Muted) => VoiceState::Muted,
         (_, Mute::Open) => VoiceState::Recording,
         (Choice::On, Mute::Unknown) => VoiceState::RecordingUnchecked,
-        (Choice::Follow, Mute::Unknown) => VoiceState::Unknown,
+        (Choice::Follow, Mute::Unknown) if unsure => VoiceState::Unknown,
+        (Choice::Follow, Mute::Unknown) => VoiceState::Checking,
     }
 }
 
@@ -176,7 +185,17 @@ pub struct CallState {
     pub separated: bool,
     /// Done, but only the microphone was heard.
     pub mic_only: bool,
+    /// The user's own voice was left out: the call's mute couldn't be read.
+    pub voice_lost: bool,
+    /// `no_speech`, `too_short` or, for the rest, what went wrong.
     pub error: Option<String>,
+}
+
+/// What a recording is missing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Heard {
+    mic_only: bool,
+    voice_lost: bool,
 }
 
 struct Inner {
@@ -199,9 +218,13 @@ struct Inner {
     started_at: Option<i64>,
     choice: Choice,
     mute: Mute,
+    /// The mute has been unreadable for a while.
+    unsure: bool,
+    /// It was, at some point of this recording.
+    was_unsure: bool,
     entry_id: Option<i64>,
     separated: bool,
-    mic_only: bool,
+    heard: Heard,
     error: Option<String>,
     /// The user closed the card for this phase.
     dismissed: bool,
@@ -228,9 +251,11 @@ static STATE: LazyLock<Mutex<Inner>> = LazyLock::new(|| {
         started_at: None,
         choice: Choice::Follow,
         mute: Mute::Unknown,
+        unsure: false,
+        was_unsure: false,
         entry_id: None,
         separated: false,
-        mic_only: false,
+        heard: Heard::default(),
         error: None,
         dismissed: false,
         stop: None,
@@ -259,9 +284,11 @@ impl Inner {
         self.started_at = None;
         self.choice = Choice::Follow;
         self.mute = Mute::Unknown;
+        self.unsure = false;
+        self.was_unsure = false;
         self.entry_id = None;
         self.separated = false;
-        self.mic_only = false;
+        self.heard = Heard::default();
         self.error = None;
         self.dismissed = false;
         self.generation += 1;
@@ -304,10 +331,11 @@ impl Inner {
             current: self.current.first().map(|a| (*a).into()),
             started_at: self.started_at,
             voice: (self.phase == CallPhase::Recording)
-                .then(|| voice_state(self.mute, self.choice)),
+                .then(|| voice_state(self.mute, self.choice, self.unsure)),
             entry_id: self.entry_id,
             separated: self.separated,
-            mic_only: self.mic_only,
+            mic_only: self.heard.mic_only,
+            voice_lost: self.heard.voice_lost,
             error: self.error.clone(),
         }
     }
@@ -634,6 +662,7 @@ fn follow_mute(app: &AppHandle, call: Option<CallApp>, verdicts: &mpsc::Sender<V
     #[cfg(target_os = "macos")]
     let mut reader = call.map(mute_macos::MuteReader::new);
     let mut judge = Judge::default();
+    let mut unknown_since: Option<Instant> = None;
     loop {
         let began = Instant::now();
         let mute = match call {
@@ -655,19 +684,48 @@ fn follow_mute(app: &AppHandle, call: Option<CallApp>, verdicts: &mpsc::Sender<V
             #[cfg(not(target_os = "macos"))]
             Some(_) => Mute::Unknown,
         };
-        let (open, changed) = {
-            let mut s = state();
-            let changed = std::mem::replace(&mut s.mute, mute) != mute;
-            (voice::may_record(mute, s.choice), changed)
-        };
-        if changed {
-            info!("The user's side of the call: {mute:?}");
-            publish(app);
-        }
+        unknown_since = (mute == Mute::Unknown).then(|| unknown_since.unwrap_or_else(Instant::now));
+        let unsure = unknown_since.is_some_and(|since| since.elapsed() >= UNSURE_AFTER);
+        let open = voice::may_record(mute, state().choice);
         if let Some(verdict) = judge.reading(began, Instant::now(), open) {
             if verdicts.send(verdict).is_err() {
                 return;
             }
+        }
+        let (changed, doubt, chime) = {
+            let mut s = state();
+            // The recording just ended: the card is about something else now.
+            if s.phase != CallPhase::Recording {
+                drop(s);
+                std::thread::sleep(MUTE_POLL);
+                continue;
+            }
+            let changed = std::mem::replace(&mut s.mute, mute) != mute;
+            let was = std::mem::replace(&mut s.unsure, unsure);
+            let doubt = unsure && !was;
+            // The user has to know that their voice is being left out.
+            let left_out = unsure && s.choice == Choice::Follow;
+            let tell = left_out && !s.was_unsure;
+            if tell {
+                s.minimized = false;
+            }
+            s.was_unsure |= left_out;
+            (changed || tell, doubt, tell && s.sound)
+        };
+        if changed {
+            info!("The user's side of the call: {mute:?}");
+        }
+        if doubt {
+            #[cfg(target_os = "macos")]
+            if let Some(reader) = &reader {
+                warn!("Can't tell if the user is muted: {}", reader.report());
+            }
+        }
+        if changed || doubt {
+            publish(app);
+        }
+        if chime {
+            window::chime(app);
         }
         std::thread::sleep(MUTE_POLL);
     }
@@ -677,7 +735,7 @@ fn follow_mute(app: &AppHandle, call: Option<CallApp>, verdicts: &mpsc::Sender<V
 /// own thread for the whole call.
 fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
     let mut following = None;
-    let result = (|| -> Result<(i64, bool)> {
+    let result = (|| -> Result<(i64, Heard)> {
         let (_, recordings) = db::history_paths(app)?;
         let file_name = format!("call-{}.wav", chrono::Utc::now().timestamp_millis());
         let path = recordings.join(&file_name);
@@ -705,10 +763,14 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
             }
         };
         let entry_id = keep(app, &file_name, &title)?;
-        Ok((entry_id, !recorded.system_heard))
+        let heard = Heard {
+            mic_only: !recorded.system_heard,
+            voice_lost: state().was_unsure && !recorded.mic_heard,
+        };
+        Ok((entry_id, heard))
     })();
     match result {
-        Ok((entry_id, mic_only)) => {
+        Ok((entry_id, heard)) => {
             {
                 let mut s = state();
                 let call = s.app;
@@ -718,11 +780,11 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
                 // Out of the way until the text is ready.
                 s.minimized = minimized;
                 s.entry_id = Some(entry_id);
-                s.mic_only = mic_only;
+                s.heard = heard;
             }
             publish(app);
             offer_waiting(app);
-            finish(app, entry_id, mic_only);
+            finish(app, entry_id, heard);
             live::call_over(app, following.as_ref(), Some(entry_id));
         }
         Err(e) => {
@@ -757,7 +819,7 @@ fn keep(app: &AppHandle, file_name: &str, title: &str) -> Result<i64> {
     if super::dashboard::audio_duration_ms(&path).unwrap_or(0) < MIN_RECORDING_MS {
         let _ = std::fs::remove_file(&path);
         forget(app, file_name)?;
-        bail!("The recording was too short");
+        bail!(TOO_SHORT);
     }
     let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
     let entry = hm.save_file_entry(file_name.into(), title.into())?;
@@ -766,7 +828,7 @@ fn keep(app: &AppHandle, file_name: &str, title: &str) -> Result<i64> {
 }
 
 /// Separate and transcribe a kept call, then say it's ready.
-fn finish(app: &AppHandle, entry_id: i64, mic_only: bool) {
+fn finish(app: &AppHandle, entry_id: i64, heard: Heard) {
     let result = transcribe(app, entry_id);
     let done = {
         let mut s = state();
@@ -781,13 +843,14 @@ fn finish(app: &AppHandle, entry_id: i64, mic_only: bool) {
                     let generation = s.enter(CallPhase::Done, call);
                     s.entry_id = Some(entry_id);
                     s.separated = separated;
-                    s.mic_only = mic_only;
+                    s.heard = heard;
                     Some(generation)
                 }
                 Err(e) => {
                     warn!("Transcribing the call failed: {e}");
                     s.enter(CallPhase::Failed, call);
                     s.entry_id = Some(entry_id);
+                    s.heard = heard;
                     s.error = Some(e.to_string());
                     None
                 }
@@ -833,7 +896,7 @@ fn transcribe(app: &AppHandle, entry_id: i64) -> Result<bool> {
         }
     };
     if text.trim().is_empty() {
-        bail!("No speech was found in the recording");
+        bail!(NO_SPEECH);
     }
     drop(settling);
     hm.update_transcription(entry_id, text, None, None, language)?;
@@ -862,7 +925,7 @@ fn recover(app: &AppHandle) -> Result<()> {
         }
         info!("Recovering the interrupted call {file_name}");
         match keep(app, &file_name, &title) {
-            Ok(entry_id) => finish(app, entry_id, false),
+            Ok(entry_id) => finish(app, entry_id, Heard::default()),
             Err(e) => warn!("Could not recover {file_name}: {e}"),
         }
     }
@@ -1066,7 +1129,9 @@ mod tests {
             mute: Mute::Unknown,
             entry_id: None,
             separated: false,
-            mic_only: false,
+            unsure: false,
+            was_unsure: false,
+            heard: Heard::default(),
             error: None,
             dismissed: false,
             stop: None,
@@ -1154,5 +1219,17 @@ mod tests {
         assert!(apply_event(&mut s, CallEvent::Started(zoom, None)).is_none());
         assert_eq!(s.phase, CallPhase::Recording);
         assert_eq!(s.waiting, Some((zoom, None)));
+    }
+
+    #[test]
+    fn only_a_lasting_doubt_is_shown_as_one() {
+        let state = |mute, unsure| voice_state(mute, Choice::Follow, unsure);
+        assert_eq!(state(Mute::Unknown, false), VoiceState::Checking);
+        assert_eq!(state(Mute::Unknown, true), VoiceState::Unknown);
+        assert_eq!(state(Mute::Open, false), VoiceState::Recording);
+        assert_eq!(
+            voice_state(Mute::Unknown, Choice::On, true),
+            VoiceState::RecordingUnchecked
+        );
     }
 }

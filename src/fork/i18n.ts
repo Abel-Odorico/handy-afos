@@ -190,6 +190,7 @@ const bundles: Record<string, Record<string, unknown>> = {
           recording: "Your voice is being recorded.",
           recording_unchecked:
             "Your voice is being recorded. If you mute yourself, turn it off here too.",
+          checking: "Checking if you're muted…",
           muted: "You're muted: your voice isn't being recorded.",
           unknown:
             "Can't tell if you're muted, so your voice isn't being recorded.",
@@ -213,6 +214,12 @@ const bundles: Record<string, Record<string, unknown>> = {
         micOnly:
           "Only your microphone was heard. Allow Handy in System Settings > Privacy & Security > Screen & System Audio Recording.",
         failed: "Couldn't transcribe the call",
+        noSpeech: "Nobody spoke in the recording",
+        noSpeechHint: "The audio is in the History, in case you want to check.",
+        tooShort: "The recording was too short.",
+        voiceLostTitle: "Your voice wasn't recorded",
+        voiceLost:
+          "Your voice was left out: Handy couldn't tell if you were muted. Next time, click Record my voice.",
         open: "Open",
         entryTitle: "Call",
         entryTitleIn: "Call on {{app}}",
@@ -667,6 +674,7 @@ const bundles: Record<string, Record<string, unknown>> = {
           recording: "Sua voz está sendo gravada.",
           recording_unchecked:
             "Sua voz está sendo gravada. Se ficar no mudo, desligue aqui também.",
+          checking: "Vendo se você está no mudo…",
           muted: "Você está no mudo: sua voz não é gravada.",
           unknown: "Não sei se você está no mudo, então sua voz não é gravada.",
           off: "Sua voz não está sendo gravada.",
@@ -689,6 +697,12 @@ const bundles: Record<string, Record<string, unknown>> = {
         micOnly:
           "Só o seu microfone foi ouvido. Libere o Handy em Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela e de Áudio do Sistema.",
         failed: "Não foi possível transcrever a chamada",
+        noSpeech: "Ninguém falou na gravação",
+        noSpeechHint: "O áudio está no Histórico, se quiser conferir.",
+        tooShort: "A gravação ficou curta demais.",
+        voiceLostTitle: "Sua voz não foi gravada",
+        voiceLost:
+          "Sua voz ficou de fora: não deu para saber se você estava no mudo. Na próxima, clique em Gravar minha voz.",
         open: "Abrir",
         entryTitle: "Chamada",
         entryTitleIn: "Chamada em {{app}}",
