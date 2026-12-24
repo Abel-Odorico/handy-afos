@@ -5,7 +5,17 @@ const en = {
   author: {
     title: "Made by",
     description: "Who makes Vozerio, starting from Handy",
-    button: "GitHub Profile",
+    site: "Website",
+    github: "GitHub",
+  },
+  pix: {
+    title: "Contribute with Pix",
+    description:
+      "Help Vozerio's development with any amount, from a Brazilian bank",
+    receiver: "Goes to {{holder}}, {{bank}}",
+    copy: "Copy Pix Key",
+    copied: "Copied",
+    copyFailed: "Couldn't Copy",
   },
   source: {
     title: "Source Code",
@@ -26,7 +36,16 @@ const pt: typeof en = {
   author: {
     title: "Feito por",
     description: "Quem faz o Vozerio, a partir do Handy",
-    button: "Perfil no GitHub",
+    site: "Site",
+    github: "GitHub",
+  },
+  pix: {
+    title: "Colabore com um Pix",
+    description: "Ajude o desenvolvimento do Vozerio com o valor que quiser",
+    receiver: "Em nome de {{holder}}, {{bank}}",
+    copy: "Copiar chave Pix",
+    copied: "Copiada",
+    copyFailed: "Não foi possível copiar",
   },
   source: {
     title: "Código-fonte",

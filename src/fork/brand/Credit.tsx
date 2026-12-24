@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { SettingContainer } from "@/components/ui/SettingContainer";
 import { Button } from "@/components/ui/Button";
 import { AUTHOR } from "./author";
+import { Contribute } from "./Contribute";
 import "./i18n";
 
 const SOURCE_URL = "https://github.com/Abel-Odorico/handy-afos";
@@ -24,16 +25,27 @@ export const Credit: React.FC = () => {
         grouped={true}
       >
         <div className="flex items-center gap-3">
-          <span className="text-sm">{AUTHOR.name}</span>
+          <div className="text-end">
+            <p className="text-sm font-medium">{AUTHOR.name}</p>
+            <p className="text-xs text-ink-2">{AUTHOR.byline}</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => open(AUTHOR.site)}
+          >
+            {t("fork.brand.author.site")}
+          </Button>
           <Button
             variant="secondary"
             size="md"
             onClick={() => open(AUTHOR.github)}
           >
-            {t("fork.brand.author.button")}
+            {t("fork.brand.author.github")}
           </Button>
         </div>
       </SettingContainer>
+      <Contribute />
       <SettingContainer
         title={t("fork.brand.source.title")}
         description={t("fork.brand.source.description")}
