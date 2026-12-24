@@ -162,9 +162,12 @@ fn given_names(conn: &Connection) -> Result<HashMap<i64, HashMap<i64, String>>> 
     Ok(names)
 }
 
+/// The print of each voice of a conversation.
+type Prints = Vec<(i64, Vec<f32>)>;
+
 /// Voice prints, by conversation.
-fn prints(conn: &Connection) -> Result<HashMap<i64, Vec<(i64, Vec<f32>)>>> {
-    let mut prints: HashMap<i64, Vec<(i64, Vec<f32>)>> = HashMap::new();
+fn prints(conn: &Connection) -> Result<HashMap<i64, Prints>> {
+    let mut prints: HashMap<i64, Prints> = HashMap::new();
     let mut stmt = conn.prepare("SELECT entry_id, speaker, embedding FROM speaker_embeddings")?;
     let mut rows = stmt.query([])?;
     while let Some(r) = rows.next()? {
