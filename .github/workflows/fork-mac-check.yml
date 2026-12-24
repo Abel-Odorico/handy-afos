@@ -6,8 +6,6 @@ name: "Fork Mac Check"
 
 on:
   workflow_dispatch:
-  push: # TEMP
-    branches: [claude/project-thread-d5z2uh]
 
 concurrency:
   group: fork-mac-check-${{ github.ref }}
