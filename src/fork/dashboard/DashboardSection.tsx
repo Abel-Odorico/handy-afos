@@ -14,6 +14,7 @@ import { summarize as summarizePeople, usePeople } from "../shared/usePeople";
 import { IphoneSection } from "../iphone/IphoneSection";
 import { TagBreakdown } from "../insights/Tags";
 import { WeekSummary } from "../insights/WeekSummary";
+import { SuggestionsFold } from "../suggest/SuggestionsFold";
 import { SyncSection } from "../sync/SyncSection";
 import { BarChart } from "./BarChart";
 import { DataTransfer } from "./DataTransfer";
@@ -290,6 +291,8 @@ export const DashboardSection: React.FC = () => {
               />
             </div>
           </section>
+
+          <SuggestionsFold />
 
           <div className="border-t border-line pt-6">
             <WeekSummary revision={all} />

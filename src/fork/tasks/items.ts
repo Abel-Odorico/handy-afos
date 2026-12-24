@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { commands, type ItemEdit, type MeetingItem } from "@/bindings";
 import { DATA_CHANGED_EVENT } from "../shared/useForkEvents";
 import { useSummariesChanged } from "../insights/stores";
+import { refreshSuggestions, useAccepted } from "../suggest/store";
 
 export const idOf = (item: MeetingItem) => `${item.entry_id}/${item.key}`;
 
@@ -24,6 +25,7 @@ export function useItems() {
     }
   }, []);
   useSummariesChanged(reload);
+  useAccepted(reload);
   // Another computer's data, such as a voice's name, came in.
   useEffect(() => {
     const unlisten = listen(DATA_CHANGED_EVENT, reload);
@@ -44,6 +46,7 @@ export function useItems() {
         ...change,
       });
       await reload();
+      refreshSuggestions();
       return r.status === "ok" ? null : r.error;
     },
     [reload],

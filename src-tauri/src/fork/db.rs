@@ -161,6 +161,18 @@ pub fn open(path: &Path) -> Result<Connection> {
             updated_at INTEGER NOT NULL,
             PRIMARY KEY (entry_id, key)
         );
+        -- Suggestions the user refused; `entry_id` is 0 for custom words. See
+        -- `suggest/mod.rs`.
+        CREATE TABLE IF NOT EXISTS refused_suggestions (
+            entry_id INTEGER NOT NULL,
+            key TEXT NOT NULL,
+            PRIMARY KEY (entry_id, key)
+        );
+        -- When each custom word was first seen in the list.
+        CREATE TABLE IF NOT EXISTS custom_word_dates (
+            word TEXT PRIMARY KEY,
+            seen_at INTEGER NOT NULL
+        );
         -- Sync between computers; see `sync/items.rs`.
         CREATE TABLE IF NOT EXISTS sync_entries (
             uid TEXT PRIMARY KEY,

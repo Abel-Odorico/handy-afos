@@ -881,6 +881,8 @@ pub fn run(cli_args: CliArgs) {
             fork::tags::fork_delete_tag,           // Fork: tags
             fork::tasks::fork_tasks,               // Fork: task list
             fork::tasks::fork_save_task,           // Fork: task list
+            fork::suggest::fork_suggestions,       // Fork: suggestions
+            fork::suggest::fork_refuse_suggestion, // Fork: suggestions
             fork::ask::fork_ask_find,              // Fork: questions
             fork::ask::fork_ask,                   // Fork: questions
             fork::dashboard::fork_delete_entry,    // Fork: transcriptions

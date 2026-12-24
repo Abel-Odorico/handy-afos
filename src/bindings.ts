@@ -1489,6 +1489,28 @@ async forkSaveTask(entryId: number, key: string, edit: ItemEdit) : Promise<Resul
 }
 },
 /**
+ * Names for voices, owners for tasks and custom words to suggest now.
+ */
+async forkSuggestions() : Promise<Result<Suggestions, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_suggestions") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Refuse a suggestion, or take the refusal back. `entry_id` is 0 for words.
+ */
+async forkRefuseSuggestion(entryId: number, key: string, refused: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_refuse_suggestion", { entryId, key, refused }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The passages a question is about. Reads only this computer, with or
  * without a model.
  */
@@ -2324,6 +2346,14 @@ export type OverlayPosition = "top" | "bottom"
  * streaming mode (that is driven purely by model capability).
  */
 export type OverlayStyle = "none" | "minimal" | "live"
+/**
+ * An owner for a task.
+ */
+export type OwnerSuggestion = { key: string; owner: string; reason: SuggestionReason; quote: string; start_ms: number | null; 
+/**
+ * The task as it is now.
+ */
+task: MeetingItem }
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
 export type PeopleOverview = { appearances: PersonAppearance[]; 
@@ -2526,6 +2556,51 @@ export type StreamTextEvent = { committed: string; tentative: string }
  */
 export type StreamWorkKind = "transcribing" | "polishing"
 /**
+ * What a suggestion is based on.
+ */
+export type SuggestionReason = 
+/**
+ * They said their name.
+ */
+"introduced" | 
+/**
+ * Someone called them by it.
+ */
+"called" | 
+/**
+ * The voice is like one the user named.
+ */
+"sounds_like" | 
+/**
+ * They said they'd do it.
+ */
+"offered" | 
+/**
+ * Someone asked them to do it.
+ */
+"asked" | 
+/**
+ * Someone said they would do it.
+ */
+"named" | 
+/**
+ * Also written in other ways.
+ */
+"spelled" | 
+/**
+ * The same as another custom word.
+ */
+"repeated" | 
+/**
+ * Never said since it was added.
+ */
+"unused"
+export type Suggestions = { 
+/**
+ * The newest conversation first.
+ */
+voices: VoiceSuggestion[]; owners: OwnerSuggestion[]; words: WordSuggestion[] }
+/**
  * A saved report, with where it came from.
  */
 export type Summary = { report: Report; 
@@ -2676,6 +2751,18 @@ export type VoiceState =
  * Not recorded: the user turned it off.
  */
 "off"
+/**
+ * A name for a voice.
+ */
+export type VoiceSuggestion = { 
+/**
+ * Identifies it when refused.
+ */
+key: string; entry_id: number; speaker: number; name: string; reason: SuggestionReason; 
+/**
+ * What was said, and when in the recording.
+ */
+quote: string | null; start_ms: number | null; timestamp: number; source_name: string | null }
 export type WeekOverview = { summary: Summary | null; 
 /**
  * Conversations a summary of this week would read.
@@ -2686,6 +2773,22 @@ conversations: number;
  */
 chars: number }
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }
+/**
+ * A custom word to add or remove.
+ */
+export type WordSuggestion = { key: string; word: string; 
+/**
+ * Remove it, rather than add it.
+ */
+remove: boolean; reason: SuggestionReason; 
+/**
+ * The other spellings, or the custom word it repeats.
+ */
+others: string[]; 
+/**
+ * How many times the other spellings were written.
+ */
+times: number }
 
 /** tauri-specta globals **/
 

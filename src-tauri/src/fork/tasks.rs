@@ -369,7 +369,7 @@ fn conversations(conn: &Connection, names: &Names) -> Result<Vec<Conversation>> 
         .collect()
 }
 
-fn list(conn: &Connection) -> Result<Vec<MeetingItem>> {
+pub(super) fn list(conn: &Connection) -> Result<Vec<MeetingItem>> {
     let names = names(conn)?;
     let mut changed = changed_items(conn)?;
     let mut items = Vec::new();

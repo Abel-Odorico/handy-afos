@@ -49,6 +49,9 @@ texto fica pronto logo depois de parar, mesmo numa reunião longa. Veja
 WhatsApp, ata, tarefas e tradução, com troca pelo ícone do Vozerio e um campo para
 testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
 
+**Sugestões** de nomes para as vozes, de responsáveis para as tarefas e de palavras
+personalizadas, para aceitar ou recusar. Veja [Sugestões](#sugestões).
+
 Em cima disso, nas abas Painel e Transcrições:
 
 - **Resumo de cada conversa**, com assuntos, decisões e tarefas (Transcrições >
@@ -93,6 +96,7 @@ handy-afos/
 │   │   ├── sync/                   Painel > Backup e sincronia
 │   │   ├── insights/               resumos, compartilhar e etiquetas (com seus textos)
 │   │   ├── ask/                    aba Perguntar
+│   │   ├── suggest/                sugestões de nomes, responsáveis e palavras
 │   │   ├── tasks/                  aba Tarefas (lista única de tarefas e decisões)
 │   │   └── shared/                 dados, formatos e navegação entre abas
 │   ├── components/Sidebar.tsx      (upstream) recebe as 5 abas, linhas "Fork"
@@ -121,6 +125,7 @@ handy-afos/
             ├── tags.rs             etiquetas
             ├── ask.rs              perguntas: o pedido ao modelo e a resposta
             ├── recall.rs           acha os trechos das conversas para uma pergunta
+            ├── suggest/            sugestões: vozes, responsáveis, palavras e recusas
             ├── tasks.rs            lista única de tarefas e decisões
             ├── due.rs              "sexta", "dia 15": de palavras para data
             ├── overlay_drag.rs     posição da barra de gravação
@@ -153,6 +158,7 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   texto ao vivo e os textos do fork.
 - `src/components/settings/advanced/AdvancedSettings.tsx`: a escolha da animação e
   a opção Transcrever Durante a Gravação.
+- O mesmo arquivo mostra as sugestões de palavras abaixo das Palavras Personalizadas.
 - `src/components/settings/post-processing/PostProcessingSettings.tsx`: os
   prompts prontos e o campo de teste, abaixo do editor de prompts.
 - `src-tauri/src/tray.rs`: o submenu Prompt.
@@ -560,6 +566,29 @@ acertos não querem dizer nada. Os tempos no Mac não foram medidos.
 
 `python3 scripts/fork-prompt-bench/bench.py <endereço> <modelo>` faz o teste em
 qualquer servidor compatível com a OpenAI, no modo do Custom, e mede o tempo.
+
+## Sugestões
+
+Ficam todas em **Painel > Sugestões**, que só aparece quando há alguma, e também onde
+cada uma se usa. O ✓ aceita, o ✕ recusa (com **Desfazer** logo em seguida), e nada muda
+sem você aceitar. Cada sugestão mostra o motivo e, se foi algo dito, o trecho para ouvir.
+
+| Sugestão                   | De onde vem                                                                                                                                                                                             | Também em                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Nome de uma voz            | A pessoa disse ("aqui é a Marina"), foi chamada pelo nome (com três vozes ou mais, pelo menos duas vezes) ou a voz parece a de alguém que você já nomeou (só no Mac)                                      | Transcrições > Pessoas e Participantes       |
+| Responsável por uma tarefa | Na conversa, alguém se ofereceu ("eu envio o contrato"), aceitou um pedido ("pode deixar") ou foi citado ("a Marina vai enviar"). Só para tarefas abertas sem responsável, e só com vozes que têm nome | Tarefas                                      |
+| Incluir uma palavra        | Um nome que saiu escrito de mais de um jeito ("Vozerio", "Vazeril") nos últimos 180 dias. Nomes de pessoas e etiquetas que você digitou contam como a grafia certa                                       | Avançado, abaixo das Palavras Personalizadas |
+| Remover uma palavra        | Repete outra ("Whats App", "WhatsApp"), ou não apareceu em 30 dias e pelo menos 20 transcrições. Os 30 dias contam de quando o Vozerio viu a palavra na lista pela primeira vez                          | Avançado                                     |
+
+- São regras em português e inglês, não um modelo de linguagem: não custam nada, não
+  mandam texto para fora e funcionam sem configurar os resumos.
+- Na dúvida entre duas pessoas, não sugere ninguém. Por isso muitas vozes e tarefas
+  ficam sem sugestão.
+- Tirar o nome de uma voz conta como recusa: ele não volta a ser sugerido para ela.
+- As recusas valem só neste computador, não passam pela sincronia, e somem quando a
+  conversa é apagada.
+
+Tela: [sugestões](docs/fork/sugestoes.png).
 
 ## Resumos e etiquetas
 
