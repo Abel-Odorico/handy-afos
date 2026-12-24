@@ -741,6 +741,7 @@ pub fn fork_rename_speaker(
         let conn = open(&db::path(&app)?)?;
         let name = name.trim();
         if name.is_empty() {
+            super::suggest::name_taken_off(&conn, entry_id, speaker)?;
             conn.execute(
                 "DELETE FROM speaker_names WHERE entry_id = ?1 AND speaker = ?2",
                 params![entry_id, speaker],

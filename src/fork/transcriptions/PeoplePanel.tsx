@@ -12,6 +12,8 @@ import {
 import { openParticipants } from "../shared/navigation";
 import { refreshPeople, summarize, usePeople } from "../shared/usePeople";
 import { SeparationProgress } from "../participants/SeparationProgress";
+import { SuggestionStatus, VoiceRow } from "../suggest/Suggestion";
+import { useAccepted, useSuggestions } from "../suggest/store";
 import { LOST_TEXT, useSeparations } from "../participants/separations";
 
 const VOICE_CHOICES = [0, 2, 3, 4, 5, 6, 7, 8]; // 0 = as many as there are
@@ -52,6 +54,8 @@ export const PeoplePanel: React.FC<PeoplePanelProps> = ({
   const [hasRecording, setHasRecording] = useState<boolean | null>(null);
   const overview = usePeople();
   const people = useMemo(() => summarize(overview), [overview]);
+  const suggestions = useSuggestions();
+  useAccepted(onRenamed);
   const id = event.entry_id;
 
   useEffect(() => {
@@ -190,6 +194,9 @@ export const PeoplePanel: React.FC<PeoplePanelProps> = ({
       <ul className="space-y-3">
         {stats.map((s) => {
           const given = speakers.names.find((n) => n.speaker === s.speaker);
+          const suggestion = suggestions.voices.find(
+            (v) => v.entry_id === id && v.speaker === s.speaker,
+          );
           const others = (
             people.find((p) => p.name === given?.name)?.appearances ?? []
           )
@@ -230,6 +237,9 @@ export const PeoplePanel: React.FC<PeoplePanelProps> = ({
                   {t("fork.transcriptions.people.read")}
                 </Button>
               </div>
+              {suggestion && (
+                <VoiceRow suggestion={suggestion} onListen={onSeek} />
+              )}
               {given?.recognized && (
                 <div className="flex items-center gap-2 text-sm">
                   <span className="text-ink-2">
@@ -291,6 +301,7 @@ export const PeoplePanel: React.FC<PeoplePanelProps> = ({
           );
         })}
       </ul>
+      <SuggestionStatus />
       <datalist id="fork-reader-people">
         {people.map((p) => (
           <option key={p.name} value={p.name} />
