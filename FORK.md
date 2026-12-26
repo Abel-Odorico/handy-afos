@@ -714,16 +714,18 @@ Resumir exige um modelo de linguagem, e os resumos vêm **desligados**. Em
   metade da conversa, dá erro em vez de um resumo pela metade.
 - **Qual modelo usar numa chamada longa.** Medido numa reunião inventada de 1h20
   (67 mil caracteres, 7 decisões e 11 tarefas no meio de conversa fiada), uma vez
-  cada. "A mais" são itens que não são decisão, ou que repetem outro:
+  cada. Só conta como acerto o item com data, hora, valor, responsável e
+  sentido certos. "A mais" são itens que não são decisão, ou que repetem outro:
 
   | Modelo                    | Decisões | Tarefas  | A mais | Tempo                  |
   | ------------------------- | -------- | -------- | ------ | ---------------------- |
-  | Apple Intelligence, antes | 0 de 7   | 10 de 11 | 23     | 2 min (MacBook Air M4) |
-  | Apple Intelligence, agora | 5 de 7   | 11 de 11 | 18     | 1 min (MacBook Air M4) |
+  | Apple Intelligence, antes | 0 de 7   | 10 de 11 | 28     | 2 min (MacBook Air M4) |
+  | Apple Intelligence, agora | 5 de 7   | 11 de 11 | 19     | 1 min (MacBook Air M4) |
   | Gemma 4 E4B, agora        | 7 de 7   | 10 de 11 | 5      | não medido num Mac     |
 
   Por isso o app sugere um modelo maior antes de resumir uma conversa longa com a
-  Apple. Para repetir: `scripts/fork-summary-bench/bench.py`.
+  Apple. Para repetir: `scripts/fork-summary-bench/bench.py`. Os relatórios
+  medidos estão em `results/`, e `--score` dá a nota de um deles sem usar modelo.
 
 - O resumo sai no idioma do app. Se a conversa mudar (texto, nomes das vozes),
   ele aparece como desatualizado. Apagar a conversa no Histórico apaga o resumo

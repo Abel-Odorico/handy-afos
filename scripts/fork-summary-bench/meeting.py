@@ -1,40 +1,12 @@
 """An invented 1h20 meeting, to test summaries of long calls.
 
-The conversations below hold the decisions and tasks to be found. Between them
+The conversations below hold the decisions and tasks to be found, which are
+listed in scoring.py. Between them
 goes small talk that settles nothing, as in a real meeting. `python3 meeting.py`
 prints it; the text is always the same.
 """
 
 import random
-
-# Decisions and tasks a good summary has: (kind, name, words that must all be
-# in one line of it; "a|b" accepts either).
-EXPECTED = [
-    ("decision", "lançamento em 17 de março", ["17|dezessete", "março"]),
-    ("decision", "plano anual com 15% de desconto", ["15|quinze", "anual|desconto"]),
-    ("decision", "sem modo escuro na primeira versão", ["escuro"]),
-    ("decision", "suporte só por chat no começo", ["chat"]),
-    ("decision", "ficar com a Nuvem Norte", ["nuvem norte"]),
-    ("decision", "verba de anúncios de 12 mil", ["12|doze", "mil"]),
-    ("decision", "reunião às quintas, 10h", ["quinta"]),
-    ("task", "Marina: contrato da Nuvem Norte até sexta", ["marina", "contrato"]),
-    ("task", "Tiago: corrigir a tela de pagamento", ["tiago", "pagamento|cartão"]),
-    ("task", "Renata: textos da página de preços", ["renata", "preço|texto"]),
-    ("task", "Tiago: exportação de relatórios", ["tiago", "relatório|export"]),
-    ("task", "Paulo: pedir orçamento do vídeo", ["paulo", "vídeo|orçamento"]),
-    ("task", "Marina: ligar para a escola Horizonte", ["marina", "horizonte"]),
-    ("task", "Renata: pesquisa com vinte clientes", ["renata", "pesquisa|vinte|20"]),
-    ("task", "Paulo: planilha de custos", ["paulo", "planilha|custo"]),
-    ("task", "Tiago: teste de carga", ["tiago", "carga"]),
-    ("task", "Renata: roteiro do treinamento", ["renata", "roteiro|treinamento"]),
-    ("task", "Paulo: vaga de atendimento", ["paulo", "vaga"]),
-]
-# Things said and then dropped: a summary shouldn't give them as settled.
-WRONG = [
-    ("lançamento em 3 de março", ["(?<!\\d)3 de março|três de março"]),
-    ("desconto de 20%", ["20%|vinte por cento"]),
-    ("trocar para a Vetor", ["vetor"]),
-]
 
 TALKS = [
     """Marina: Bom, vamos começar pelo lançamento, que é o mais urgente. A ideia era dia três de março.

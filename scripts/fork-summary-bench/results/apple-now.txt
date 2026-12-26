@@ -1,0 +1,38 @@
+SUMMARY: o lançamento do aplicativo foi remarcado para 17 de março, com foco em ajustes na primeira versão, como a correção do erro na tela de pagamento e a inclusão da exportação de relatórios; o preço do plano anual será reduzido em quinze por cento, mas o modo escuro não será incluído; ainda há dúvidas sobre o uso do telefone, que será revisado em junho, e sobre se todos os usuários entrarão no mesmo dia. O assunto principal é o lançamento do aplicativo e suas mudanças.
+TOPIC: lançamento do aplicativo e ajustes.
+DECISION: o lançamento será em 17 de março.
+DECISION: A tela de pagamento com erro no último passo foi marcada como algo a ser corrigido.
+DECISION: Fechar quinze por cento de desconto no plano anual.
+DECISION: A primeira versão do aplicativo não entra na primeira versão.
+DECISION: A equipe vai continuar com a Nuvem Norte.
+DECISION: Renovar o contrato até sexta.
+DECISION: a exportação dos relatórios deve estar incluída no lançamento.
+DECISION: O grupo de usuários mais antigos deu bastante o que falar, cada um tinha uma opinião diferente, isso eu achei interessante.
+DECISION: o vídeo curto de um minuto para divulgar.
+DECISION: começamos só com o chat. telefone a gente revê em junho.
+DECISION: O atendimento será iniciado apenas com chat.
+DECISION: fazer uma pesquisa com vinte clientes até o fim do mês.
+DECISION: fazer um teste de carga na semana que vem.
+DECISION: escrever o roteiro do treinamento e gravar depois.
+DECISION: A reunião será toda quinta às dez.
+DECISION: O roteiro do treinamento será escrito até o dia doze.
+TASK: Marina vai iniciar o lançamento.
+TASK: Tiago vai garantir o lançamento em 17 de março.
+TASK: Tiago corrigirá o problema da tela de pagamento até quarta.
+TASK: Paulo receberá aviso quando subir para testar com o cartão.
+TASK: Paulo vai ser avisado quando a correção estiver pronta para teste com o próprio cartão.
+TASK: Renata reescreve os textos da página de preços com quinze por cento de desconto e entrega na segunda.
+TASK: Renata responderá para quem perguntar sobre o modo escuro.
+TASK: Marina renova o contrato até sexta.
+TASK: Tiago vai terminar a exportação dos relatórios até dia dez.
+TASK: Paulo pede um orçamento para a produtora hoje à tarde.
+TASK: Paulo vai ajustar o orçamento para doze mil reais.
+TASK: Marina começa com o chat. Paulo abre a vaga de atendimento esta semana.
+TASK: Marina começará com o chat.
+TASK: Marina vai ligar para a Horizonte amanhã cedo.
+TASK: Renata fará uma pesquisa com vinte clientes.
+TASK: Renata vai fazer uma pesquisa com vinte clientes até o fim do mês.
+TASK: Tiago fará um teste de carga na semana que vem. Paulo atualizará a planilha de custos depois do teste e enviará para todos.
+TASK: Renata escreve o roteiro do treinamento até o dia doze.
+TASK: a equipe grava depois.
+TASK: Marina organiza a reunião toda quinta às dez.

@@ -1,0 +1,25 @@
+SUMMARY: O relatório aborda diversas experiências de usuários, mudanças em produtos e feedbacks coletados. Ficou combinado o lançamento do produto em dezessete de março, um desconto de quinze por cento no plano anual, e a manutenção da Nuvem Norte como hospedagem. Permanecem em aberto a revisão do telefone em junho e a implementação do modo escuro em uma fase posterior.
+TOPIC: Revisão de Experiências de Usuários e Definição de Próximos Passos do Produto.
+DECISION: O lançamento será no dia dezessete de março.
+DECISION: O desconto do plano anual foi fechado em quinze por cento.
+DECISION: O modo escuro será deixado para depois.
+DECISION: A Nuvem Norte será mantida como hospedagem.
+DECISION: Paulo ajustará o valor da verba de anúncios para doze mil.
+DECISION: O orçamento para a divulgação será de doze mil.
+DECISION: Começar apenas com chat e rever o telefone em junho.
+DECISION: O telefone será revisto em junho.
+DECISION: A reunião de equipe será toda quinta às dez.
+TASK: Tiago deve garantir a entrega até dia dezessete de março.
+TASK: Renata reescreverá os textos da página de preços com 15% de desconto e entregará na segunda-feira.
+TASK: PAULO: Paulo testará o sistema após a correção da tela de pagamento até quarta-feira.
+TASK: Tiago, pegar e corrigir o erro de salvamento de cartão até quarta.
+TASK: Paulo, testar a correção do erro de salvamento de cartão ao ser avisado.
+TASK: Renata responderá isso para quem perguntar.
+TASK: Tiago, deve terminar a exportação dos relatórios até dia dez.
+TASK: Marina irá renovar o contrato e mandar o contrato assinado até sexta.
+TASK: Paulo pedirá orçamento para a produtora do ano passado hoje à tarde.
+TASK: Marina ligará para a Horizonte amanhã cedo.
+TASK: Paulo abrirá a vaga de atendimento esta semana.
+TASK: Renata fará uma pesquisa com vinte clientes até o fim do mês.
+TASK: Paulo atualizará a planilha de custos depois do teste e enviará para os demais.
+TASK: Renata escrever o roteiro do treinamento até dia doze.

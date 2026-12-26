@@ -21,6 +21,7 @@ import urllib.request
 from pathlib import Path
 
 import meeting
+from scoring import score
 
 RUST = Path(__file__).parent / "../../src-tauri/src/fork/summary_prompts.rs"
 SAME_PART, OTHER_PART = 0.5, 0.92
@@ -194,23 +195,6 @@ def new(model: Model, text: str, limit: int) -> dict:
     return {**report, "SUMMARY": final["SUMMARY"], "TOPIC": final["TOPIC"]}
 
 
-def has(line: str, words: list[str]) -> bool:
-    return all(re.search(w, line.lower()) for w in words)
-
-
-def score(report: dict) -> None:
-    for kind, label in (("decision", "DECISION"), ("task", "TASK")):
-        wanted = [(name, words) for k, name, words in meeting.EXPECTED if k == kind]
-        missing = [n for n, words in wanted if not any(has(i, words) for i in report[label])]
-        extra = [i for i in report[label] if not any(has(i, w) for _, w in wanted)]
-        print(f"{label}: {len(wanted) - len(missing)}/{len(wanted)}, {len(extra)} besides")
-        print("  missing:", "; ".join(missing) or "-")
-        for i in extra:
-            print("  besides:", i)
-    settled = report["DECISION"] + report["SUMMARY"]
-    print("dropped ideas given as settled:", [n for n, w in meeting.WRONG if any(has(i, w) for i in settled)])
-
-
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--apple")
@@ -221,10 +205,14 @@ def main() -> None:
     p.add_argument("--limit", type=int, default=0)
     p.add_argument("--chars", type=int, default=65_000)
     p.add_argument("--verbose", action="store_true")
+    p.add_argument("--score", type=Path, help="only score a report kept in results/")
     p.add_argument("--rust", type=Path, default=RUST)
     args = p.parse_args()
     global rust
     rust = args.rust
+    if args.score:
+        score(parse(args.score.read_text()))
+        return
     model, text = Model(args), meeting.meeting(args.chars)
     start = time.time()
     run = {"old": old, "new": new}[args.way]
