@@ -145,8 +145,8 @@ def repeats(decision: str, task: str) -> bool:
 def add_missed(items: list[str], more: list[str], same: float = SAME_PART) -> None:
     pairs = [(likeness(a, b), i, j) for i, a in enumerate(items) for j, b in enumerate(more)]
     twins = {}
-    for score, i, j in sorted(pairs, key=lambda p: -p[0]):
-        if score >= same and j not in twins and i not in twins.values():
+    for alike, i, j in sorted(pairs, key=lambda p: -p[0]):
+        if alike >= same and j not in twins and i not in twins.values():
             twins[j] = i
     for j, new in enumerate(more):
         if j not in twins:
