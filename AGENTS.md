@@ -2,6 +2,19 @@
 
 This file provides guidance to AI coding assistants working with code in this repository.
 
+<!-- Fork: start -->
+
+## This is a fork: read this first
+
+This repository is **Vozerio**, a personal fork of Handy. The rest of this file is upstream's guide and still applies to the code, with these differences:
+
+- Fork code lives in `src/fork/` and `src-tauri/src/fork/`. Upstream files only get small additions marked `Fork`, and the fork's texts go in its own `i18n.ts` files, not in `src/i18n/locales`.
+- Pull requests go to `fork/combined`, not `main`. The feature freeze and the Discussions rule are about upstream, not about this fork.
+- Follow [docs/fork/PRATICAS.md](docs/fork/PRATICAS.md) in every PR (in Portuguese): see new tests fail, get a cold review of risky changes, say what wasn't measured.
+- Before touching an area, look it up in [docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md) (what went wrong before) and [FORK.md](FORK.md) (how each feature works). Both are long: search for the section instead of reading them whole.
+
+<!-- Fork: end -->
+
 ## Development Commands
 
 **Prerequisites:**

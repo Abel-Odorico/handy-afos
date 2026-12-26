@@ -71,7 +71,8 @@ Telas: [Painel](docs/fork/painel.png), [Transcrições](docs/fork/transcricoes.p
 [uma transcrição](docs/fork/transcricao-texto.png), [as pessoas dela](docs/fork/transcricao-pessoas.png),
 [Participantes](docs/fork/participantes.png), [iPhone](docs/fork/iphone.png), [texto ao vivo](docs/fork/texto-ao-vivo.png), [vozes de uma gravação](docs/fork/participantes-vozes.png). Plano e situação de cada item em
 [docs/fork/PLANO.md](docs/fork/PLANO.md); o que aprendemos e o que falta conferir em
-[docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md).
+[docs/fork/APRENDIZADOS.md](docs/fork/APRENDIZADOS.md); e as práticas de
+desenvolvimento em teste em [docs/fork/PRATICAS.md](docs/fork/PRATICAS.md).
 
 ## Mês e conversa entre as abas
 
