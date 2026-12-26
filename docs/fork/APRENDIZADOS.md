@@ -166,8 +166,14 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Nada de respostas de exemplo: a Apple devolveu uma delas ("sem convites
   impressos") como decisão da reunião. Pontos no lugar do conteúdo funcionam.
 - Partes menores (3 mil caracteres) pioraram: mais itens inventados.
-- O teste (`scripts/fork-summary-bench`) conta acertos por palavra. Leia também o
-  relatório: datas trocadas e itens sem sentido não aparecem na conta.
+- O primeiro avaliador só procurava palavras: aceitava "o modo escuro entra na
+  primeira versão", "quinta às 14h" e "contrato até segunda" como acertos. De 44
+  respostas erradas escritas para o teste, passavam 32. O de agora (`scoring.py`)
+  confere data, hora, valor, responsável e sentido. As notas quase não mudaram: os
+  modelos medidos não tinham cometido esses erros nos itens contados.
+- Teste o avaliador com respostas escritas depois das regras: duas rodadas acharam
+  16 falhas que os primeiros testes não mostravam. As regras valem só para esta
+  reunião e em português: leia o relatório também.
 
 ## Perguntas às conversas
 

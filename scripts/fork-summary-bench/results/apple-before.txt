@@ -1,0 +1,51 @@
+SUMMARY: Marina inicia o atendimento com chat
+SUMMARY: Renata revisa o telefone em junho
+SUMMARY: Marina envia o contrato assinado para eles até sexta
+SUMMARY: Renata conduz um teste de carga na semana que vem
+SUMMARY: Paulo atualiza a planilha de custos depois do teste e envia para todos
+SUMMARY: Marina define o horário da reunião
+SUMMARY: A reunião será toda quinta às dez
+SUMMARY: A equipe de vendas precisa de treinamento
+SUMMARY: Renata escreve o roteiro do treinamento até dia doze
+SUMMARY: Renata, Marina, Paulo e Tiago compartilham percepções sobre mudanças, erros e interações inesperadas. Nenhum assunto foi resolvido diretamente.
+SUMMARY: O grupo discutiu mudanças, o cadastro, a tela inicial e o lançamento remarcado para 17 de março. Houve menções a clientes de Curitiba, eventos, aplicativos e relatos por e-mail. O preço do plano anual foi fixado em quinze por cento. O problema da tela de pagamento foi resolvido por Tiago até quarta-feira, enquanto Paulo aguardava para testar com seu cartão. Renata reescreve os textos da página de preços com o novo valor e entrega na segunda.
+SUMMARY: A equipe de vendas precisa de treinamento.
+SUMMARY: Nenhum assunto foi resolvido diretamente.
+TASK: Tiago garante a parte de pagamento por dia dezoito de março.
+TASK: Renata finaliza a página de preços.
+TASK: Tiago pega o problema da tela de pagamento e corrige até quarta
+TASK: Paulo avisa quando subir para que ele teste com o seu cartão
+TASK: Renata reescreve os textos da página de preços com quinze por cento de desconto e entrega na segunda.
+TASK: Marina concorda com o valor de quinze por cento para o plano anual.
+TASK: Renata responde para quem perguntar por um detalhe sobre o modo escuro por volta de agora.
+TASK: Marina deixa claro que não fará o modo escuro na primeira versão por enquanto.
+TASK: Tiago oferece fazer o modo escuro em dez dias se necessário.
+TASK: Marina renova o contrato e envia o documento assinado até sexta-feira
+TASK: Paulo confirma o vencimento do contrato
+TASK: Renata analisa a situação do café novo da esquina e o relato por e-mail
+TASK: Tiago reconsidera a hospedagem e avalia a proposta da Vetor
+TASK: Tiago termina a exportação dos relatórios até dia dez
+TASK: Paulo pede um orçamento para a produtora hoje à tarde
+TASK: Paulo ajusta o orçamento para doze mil
+TASK: Marina pergunta se Paulo pede um orçamento
+TASK: Paulo responde que pede um orçamento
+TASK: Marina pergunta sobre a verba dos anúncios
+TASK: Paulo confirma que a verba é de doze mil
+TASK: Marina pergunta se o grupo de usuários mais antigos é um bom exemplo
+TASK: Tiago comenta sobre o grupo de usuários mais antigos
+TASK: Marina menciona detalhes curiosos do grupo de usuários mais antigos
+TASK: Paulo lembra da tela inicial do concorrente
+TASK: Marina menciona o evento de tecnologia de outubro
+TASK: Paulo menciona o relato por e-mail
+TASK: Renata menciona detalhes curiosos da tela inicial do concorrente
+TASK: Marina vai ter telefone por enquanto começa com o chat
+TASK: Paulo abre a vaga de atendimento esta semana
+TASK: Renata revê o telefone em junho
+TASK: Renata faz uma pesquisa com vinte clientes até o fim do mês
+TASK: Marina consegue até o fim do mês
+TASK: Tiago fará um teste de carga na semana que vem
+TASK: Paulo atualizará a planilha de custos depois do teste e enviará para todos
+TASK: Renata não tem nenhuma tarefa
+TASK: Renata escreve o roteiro do treinamento até dia doze
+TASK: Marina organiza a reunião a partir de agora
+TASK: Paulo confirma a reunião quinta às dez
