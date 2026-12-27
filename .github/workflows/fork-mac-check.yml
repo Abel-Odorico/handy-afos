@@ -5,6 +5,8 @@
 name: "Fork Mac Check"
 
 on:
+  push: # TEMP
+    branches: [claude/project-thread-d5z2uh]
   workflow_dispatch:
 
 concurrency:
