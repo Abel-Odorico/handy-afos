@@ -22,6 +22,7 @@ use super::{db, live, speakers};
 use crate::managers::history::HistoryManager;
 use crate::tray::tray_enabled_for;
 
+mod echo;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -31,6 +32,7 @@ mod mute_macos;
 mod recorder;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod tracker;
+pub mod tracks;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod voice;
 mod window;
@@ -749,11 +751,17 @@ fn run_call(app: &AppHandle, title: String, stop: &AtomicBool) {
         let handle = app.clone();
         std::thread::spawn(move || follow_mute(&handle, call, &sender));
         let live = live::call_started(app, &file_name);
-        let recorded = recorder::record(&path, mic.as_deref(), stop, &verdicts, &mut |audio| {
-            if let Some(live) = &live {
-                live.heard(audio);
-            }
-        });
+        let recorded = recorder::record(
+            &path,
+            mic.as_deref(),
+            stop,
+            &verdicts,
+            &mut |mic, computer| {
+                if let Some(live) = &live {
+                    live.heard(mic, computer);
+                }
+            },
+        );
         following = live::call_stopped(app, live);
         let recorded = match recorded {
             Ok(r) => r,

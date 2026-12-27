@@ -329,9 +329,10 @@ pub async fn fork_delete_entry(app: AppHandle, entry_id: i64) -> Result<(), Stri
 /// dashboard, but drop everything that holds what was said.
 pub(super) fn forget_text(conn: &rusqlite::Connection, id: i64) -> anyhow::Result<()> {
     conn.execute(
-        "DELETE FROM live_pieces WHERE file_name =
-         (SELECT file_name FROM dashboard_events WHERE entry_id = ?1)",
-        params![id],
+        "DELETE FROM live_pieces WHERE file_name IN
+         (SELECT file_name FROM dashboard_events WHERE entry_id = ?1
+          UNION SELECT file_name || ?2 FROM dashboard_events WHERE entry_id = ?1)",
+        params![id, super::live::sides::OWN],
     )?;
     conn.execute(
         "UPDATE dashboard_events
@@ -362,8 +363,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let conn = super::super::db::open(&dir.path().join("d.db")).unwrap();
         conn.execute_batch(
-            "INSERT INTO dashboard_events (entry_id, timestamp, kind, words, chars, preview, text)
-               VALUES (5, 1, 'file', 3, 10, 'oi', 'oi tudo bem');
+            "INSERT INTO dashboard_events
+                 (entry_id, timestamp, kind, words, chars, preview, text, file_name)
+               VALUES (5, 1, 'file', 3, 10, 'oi', 'oi tudo bem', 'call-1.wav');
+             INSERT INTO live_pieces VALUES ('call-1.wav', 0, 9, 'm', 'os outros');
+             INSERT INTO live_pieces VALUES ('call-1.wav#mic', 0, 9, 'm', 'eu');
              INSERT INTO speaker_runs VALUES (5, 1, 1, 1000);
              INSERT INTO speaker_segments VALUES (5, 0, 0, 1000, 0, 'oi tudo bem');
              INSERT INTO speaker_names VALUES (5, 0, 'Ana', 0);
@@ -384,6 +388,7 @@ mod tests {
             "speaker_segments",
             "speaker_names",
             "speaker_embeddings",
+            "live_pieces",
         ] {
             let n: i64 = conn
                 .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))

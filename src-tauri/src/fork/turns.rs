@@ -196,12 +196,13 @@ fn speaker_at(turns: &[Turn], ms: i64) -> i32 {
 
 /// The transcript of a chunk from `offset_ms` to `end_ms` as lines, each by one
 /// voice. The transcript's own times count from `offset_ms`. `turns` must be
-/// `tidy`.
+/// `tidy`. A line ends at its next full stop after each of `interruptions`.
 pub fn lines(
     transcript: &Transcript,
     offset_ms: i64,
     end_ms: i64,
     turns: &[Turn],
+    interruptions: &[i64],
 ) -> Vec<SpeakerSegment> {
     let mut words: Vec<Word> = Vec::new();
     if !transcript.words.is_empty() {
@@ -234,7 +235,10 @@ pub fn lines(
     let mut lines: Vec<(SpeakerSegment, Vec<&str>)> = Vec::new();
     for w in &words {
         match lines.last_mut() {
-            Some((line, texts)) if line.speaker == w.speaker && !is_full(line, texts.last()) => {
+            Some((line, texts))
+                if line.speaker == w.speaker
+                    && !is_full(line, texts.last(), w.start_ms, interruptions) =>
+            {
                 line.end_ms = line.end_ms.max(w.end_ms);
                 texts.push(w.text);
             }
@@ -262,16 +266,26 @@ pub fn lines(
 pub fn whole(text: &str, total_ms: i64, turns: &[Turn]) -> Vec<SpeakerSegment> {
     let mut transcript = Transcript::default();
     transcript.text.push_str(text);
-    lines(&transcript, 0, total_ms, turns)
+    lines(&transcript, 0, total_ms, turns, &[])
 }
 
 /// Adds a chunk's lines to the conversation, carrying on its last line when
 /// the same voice does.
-pub fn append(conversation: &mut Vec<SpeakerSegment>, lines: Vec<SpeakerSegment>) {
+pub fn append(
+    conversation: &mut Vec<SpeakerSegment>,
+    lines: Vec<SpeakerSegment>,
+    interruptions: &[i64],
+) {
     for line in lines.into_iter().filter(|l| !l.text.trim().is_empty()) {
         match conversation.last_mut() {
             Some(last)
-                if last.speaker == line.speaker && !is_full(last, Some(&last.text.as_str())) =>
+                if last.speaker == line.speaker
+                    && !is_full(
+                        last,
+                        Some(&last.text.as_str()),
+                        line.start_ms,
+                        interruptions,
+                    ) =>
             {
                 last.text = join_transcripts(&[last.text.as_str(), line.text.as_str()]);
                 last.end_ms = last.end_ms.max(line.end_ms);
@@ -281,8 +295,19 @@ pub fn append(conversation: &mut Vec<SpeakerSegment>, lines: Vec<SpeakerSegment>
     }
 }
 
-fn is_full(line: &SpeakerSegment, last_text: Option<&&str>) -> bool {
-    line.end_ms - line.start_ms >= LONG_LINE_MS && last_text.is_some_and(|t| ends_sentence(t))
+/// Whether what is said at `next_ms` goes in a new line: this one is long, or
+/// the user spoke in the meantime.
+fn is_full(
+    line: &SpeakerSegment,
+    last_text: Option<&&str>,
+    next_ms: i64,
+    interruptions: &[i64],
+) -> bool {
+    let interrupted = interruptions
+        .iter()
+        .any(|at| line.start_ms < *at && *at <= next_ms);
+    (interrupted || line.end_ms - line.start_ms >= LONG_LINE_MS)
+        && last_text.is_some_and(|t| ends_sentence(t))
 }
 
 fn ends_sentence(text: &str) -> bool {
@@ -475,7 +500,7 @@ mod tests {
         let turns = [turn(10_000, 12_100, 0), turn(12_300, 14_000, 1)];
         let t = segments(&[(0, 4000, "Você vem na reunião amanhã? Vou sim, às nove.")]);
         assert_eq!(
-            said(&lines(&t, 10_000, 14_000, &turns)),
+            said(&lines(&t, 10_000, 14_000, &turns, &[])),
             vec![(0, "Você vem na reunião amanhã?"), (1, "Vou sim, às nove.")]
         );
     }
@@ -502,7 +527,7 @@ mod tests {
             (5000, 9000, "Agora a segunda pessoa responde."),
         ]);
         assert_eq!(
-            said(&lines(&t, 0, 9000, &turns)),
+            said(&lines(&t, 0, 9000, &turns, &[])),
             vec![
                 (0, "Primeira pessoa falando."),
                 (1, "Agora a segunda pessoa responde.")
@@ -522,9 +547,36 @@ mod tests {
                 w
             })
             .collect();
-        let got = lines(&t, 0, 9000, &turns);
+        let got = lines(&t, 0, 9000, &turns, &[]);
         assert_eq!(said(&got), vec![(0, "oi Ana"), (1, "olá")]);
         assert_eq!((got[1].start_ms, got[1].end_ms), (1600, 2000));
+    }
+
+    #[test]
+    fn a_line_ends_soon_after_the_user_speaks() {
+        let t = segments(&[
+            (0, 2000, "Vamos fechar."),
+            (2000, 5000, "Então até logo."),
+            (5000, 6000, "Tchau."),
+        ]);
+        let turns = [turn(0, 6000, 0)];
+        let got = |interruptions: &[i64]| -> Vec<String> {
+            let lines = lines(&t, 0, 6000, &turns, interruptions);
+            lines.into_iter().map(|l| l.text).collect()
+        };
+        assert_eq!(got(&[]), ["Vamos fechar. Então até logo. Tchau."]);
+        // In the middle of a sentence, which still ends in its own line.
+        assert_eq!(got(&[2500]), ["Vamos fechar. Então até logo.", "Tchau."]);
+
+        let line = |start_ms, end_ms, text: &str| SpeakerSegment {
+            start_ms,
+            end_ms,
+            speaker: 0,
+            text: text.into(),
+        };
+        let mut all = vec![line(0, 5000, "Sim.")];
+        append(&mut all, vec![line(7000, 8000, "Não.")], &[6000]);
+        assert_eq!(all.len(), 2);
     }
 
     #[test]
@@ -536,11 +588,12 @@ mod tests {
             text: text.into(),
         };
         let mut all = Vec::new();
-        append(&mut all, vec![line(0, 30_000, "Uma frase")]);
-        append(&mut all, vec![line(30_000, 50_000, "que continua.")]);
+        append(&mut all, vec![line(0, 30_000, "Uma frase")], &[]);
+        append(&mut all, vec![line(30_000, 50_000, "que continua.")], &[]);
         append(
             &mut all,
             vec![line(50_000, 60_000, "Outra."), line(0, 0, " ")],
+            &[],
         );
         assert_eq!(
             said(&all),

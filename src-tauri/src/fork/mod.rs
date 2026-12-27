@@ -20,6 +20,7 @@ pub mod minimized;
 mod names;
 pub mod overlay_drag;
 pub mod overlay_stop;
+pub mod own_voice;
 pub mod places;
 pub mod prompts;
 pub mod recall;

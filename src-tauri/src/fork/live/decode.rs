@@ -20,6 +20,7 @@ use crate::audio_toolkit::chunking::Chunker;
 use crate::audio_toolkit::SpeechScorer;
 use crate::engine_supervisor::{CancelMark, EngineError};
 use crate::fork::live::{self, Piece};
+use crate::fork::own_voice::Speech;
 use crate::managers::audio::create_detector;
 use crate::settings::{get_settings, AppSettings};
 
@@ -171,10 +172,17 @@ struct Pieces<'a> {
     speech: Option<Box<dyn SpeechScorer>>,
     context: Option<BatchContext>,
     at: usize,
+    /// Whether to transcribe only the speech (see [`Speech`]).
+    sparse: bool,
 }
 
 impl<'a> Pieces<'a> {
-    fn new(tm: &'a TranscriptionManager, control: &'a dyn ChunkControl, at: usize) -> Self {
+    fn new(
+        tm: &'a TranscriptionManager,
+        control: &'a dyn ChunkControl,
+        at: usize,
+        sparse: bool,
+    ) -> Self {
         let backend = get_settings(&tm.app_handle).vad_backend;
         let app = tm.app_handle.clone();
         Self {
@@ -186,6 +194,7 @@ impl<'a> Pieces<'a> {
                 .ok(),
             context: None,
             at,
+            sparse,
         }
     }
 
@@ -225,15 +234,18 @@ impl<'a> Pieces<'a> {
         Ok(true)
     }
 
-    fn has_speech(&mut self, chunk: &[f32]) -> bool {
-        let Some(scorer) = self.speech.as_mut() else {
-            return true;
-        };
+    /// Whether each frame of `chunk` has speech, and a frame's length.
+    fn speaks(&mut self, chunk: &[f32]) -> Option<(Vec<bool>, usize)> {
+        let scorer = self.speech.as_mut()?;
         let frame = scorer.frame_samples();
-        match scorer.score(&chunk[..chunk.len() / frame * frame]) {
-            Ok(probs) => probs.iter().filter(|p| **p >= 0.5).count() * frame >= MIN_SPEECH,
-            Err(_) => true,
-        }
+        let probs = scorer.score(&chunk[..chunk.len() / frame * frame]).ok()?;
+        Some((probs.iter().map(|p| *p >= 0.5).collect(), frame))
+    }
+
+    fn has_speech(&mut self, chunk: &[f32]) -> bool {
+        self.speaks(chunk).is_none_or(|(speaks, frame)| {
+            speaks.iter().filter(|s| **s).count() * frame >= MIN_SPEECH
+        })
     }
 
     /// One piece, tried again when a dictation's cancel interrupts it.
@@ -270,13 +282,26 @@ impl<'a> Pieces<'a> {
         if self.context.is_none() {
             self.context = Some(self.tm.batch_context(&chunk)?);
         }
+        let speech = match self.sparse {
+            true => self
+                .speaks(&chunk)
+                .map(|(speaks, frame)| Speech::of(&chunk, &speaks, frame))
+                .filter(|speech| !speech.samples.is_empty()),
+            false => None,
+        };
         let context = self.context.as_ref().expect("set above");
-        Ok(self.tm.run_batch(
+        let transcript = self.tm.run_batch(
             mark,
-            chunk,
+            speech.as_ref().map_or(chunk, |s| s.samples.clone()),
             &context.setup.run_options,
             &context.active_model,
-        ))
+        );
+        Ok(transcript.map(|mut transcript| {
+            if let Some(speech) = speech {
+                speech.restore(&mut transcript);
+            }
+            transcript
+        }))
     }
 }
 
@@ -296,15 +321,16 @@ fn unbroken(known: Vec<Piece>, fit: impl Fn(&Piece) -> bool) -> Vec<Piece> {
 
 impl TranscriptionManager {
     /// Transcribes 16 kHz audio as it arrives, until the sender is dropped and
-    /// everything is done.
+    /// everything is done. `sparse` audio is mostly silence.
     pub fn transcribe_live(
         &self,
         audio: &Receiver<Vec<f32>>,
+        sparse: bool,
         control: &dyn ChunkControl,
         on_piece: &mut dyn FnMut(Piece, String),
         on_preview: &mut dyn FnMut(String),
     ) -> Result<()> {
-        let mut pieces = Pieces::new(self, control, 0);
+        let mut pieces = Pieces::new(self, control, 0, sparse);
         let mut preview = Preview::new();
         loop {
             match audio.recv_timeout(IDLE) {
@@ -357,6 +383,7 @@ impl TranscriptionManager {
     pub fn transcribe_rest(
         &self,
         samples: &[f32],
+        sparse: bool,
         known: Vec<Piece>,
         control: &dyn ChunkControl,
         on_piece: &mut dyn FnMut(&Piece, &str),
@@ -377,7 +404,7 @@ impl TranscriptionManager {
             .collect();
         let mut transcripts: Vec<Transcript> = known.into_iter().map(|p| p.transcript).collect();
 
-        let mut pieces = Pieces::new(self, control, at);
+        let mut pieces = Pieces::new(self, control, at, sparse);
         pieces.context = Some(context);
         let mut keep = |piece: Piece, text: String| {
             on_piece(&piece, &text);
