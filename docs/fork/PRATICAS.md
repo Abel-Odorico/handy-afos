@@ -53,8 +53,9 @@ ficam se mostrarem ganho: veja [Resultado](#resultado).
 Cada PR do teste acrescenta uma linha. Os tokens são os que o agente de revisão
 informou; sem esse número, escreva "não medido".
 
-| PR  | Defeitos achados pela sabotagem | Defeitos achados pela revisão | Tokens da revisão |
-| --- | ------------------------------- | ----------------------------- | ----------------- |
+| PR  | Defeitos achados pela sabotagem                                                | Defeitos achados pela revisão | Tokens da revisão |
+| --- | ------------------------------------------------------------------------------ | ----------------------------- | ----------------- |
+| 33  | 0 no app; 1 teste fraco (apagar uma chamada não conferia a faixa do microfone) | 5                             | 175 mil           |
 
 Depois do terceiro, o Abel decide se as práticas ficam e se vale um fork da
 Fábrica. O critério: pelo menos um defeito real que os testes automáticos

@@ -364,8 +364,8 @@ falando.
     tocava são descartadas (`own_voice.rs`). Com fone, nada é alterado.
   - **O arquivo** é estéreo, com você um pouco à esquerda e os outros à direita
     (`calls/tracks.rs`). Guarda o microfone como foi ouvido, com o eco.
-  - Sem som nenhum do Mac, vale o microfone, separado por voz como antes. Com som
-    do Mac, todos os que falam no seu microfone saem como **Você**.
+  - Se ninguém fala no som do Mac, vale só o microfone, separado por voz como
+    antes. Se alguém fala, todos os que estão no seu microfone saem como **Você**.
   - O log diz o volume médio de cada um (`microphone at … dB, computer at … dB`)
     e quantas frases do microfone eram eco (`The user said …`).
 - **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
