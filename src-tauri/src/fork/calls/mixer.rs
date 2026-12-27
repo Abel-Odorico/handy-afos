@@ -9,12 +9,14 @@ use std::collections::VecDeque;
 pub const RATE: usize = 16_000;
 /// Audio a source gathers before it plays, so uneven delivery isn't heard. The
 /// microphone comes in bursts, after checking that the call isn't muted.
-pub const PREBUFFER: usize = RATE * 2;
+pub const PREBUFFER: usize = RATE * 3;
 const RESAMPLER_CHUNK: usize = 1024;
 
 #[derive(Default)]
 struct Source {
     queue: VecDeque<f32>,
+    /// Samples that already arrived but come later, once checked.
+    held: usize,
     primed: bool,
     heard: bool,
     energy: f64,
@@ -30,7 +32,9 @@ impl Source {
     /// The next `len` samples of this source.
     fn take(&mut self, len: usize) -> Vec<f32> {
         let mut out = vec![0.0; len];
-        if !self.primed && self.queue.len() < PREBUFFER {
+        // What is being checked counts too, or this source would play later than
+        // the other by that much.
+        if !self.primed && self.queue.len() + self.held < PREBUFFER {
             return out;
         }
         let n = self.queue.len().min(len);
@@ -63,8 +67,10 @@ pub struct Mixer {
 }
 
 impl Mixer {
-    pub fn push_mic(&mut self, samples: &[f32]) {
+    /// `held` more samples arrived and are still being checked.
+    pub fn push_mic(&mut self, samples: &[f32], held: usize) {
         self.mic.push(samples);
+        self.mic.held = held;
     }
 
     pub fn push_system(&mut self, samples: &[f32]) {
@@ -155,7 +161,7 @@ mod tests {
     #[test]
     fn keeps_both_sources_apart_and_in_time_when_one_is_missing() {
         let mut m = Mixer::default();
-        m.push_mic(&vec![0.25; PREBUFFER]);
+        m.push_mic(&vec![0.25; PREBUFFER], 0);
         m.push_system(&vec![0.5; PREBUFFER]);
         let (mic, system) = m.take_until(500);
         assert_eq!((mic.len(), system.len()), (RATE / 2, RATE / 2));
@@ -170,11 +176,25 @@ mod tests {
     }
 
     #[test]
+    fn checking_the_microphone_does_not_put_it_out_of_step() {
+        // The same second reaches both; the microphone's last 1.5 s of audio
+        // are still being checked when they start to play.
+        let sound: Vec<f32> = (0..PREBUFFER).map(|i| i as f32 / 1e5).collect();
+        let checked = PREBUFFER - RATE * 3 / 2;
+        let mut m = Mixer::default();
+        m.push_mic(&sound[..checked], sound.len() - checked);
+        m.push_system(&sound);
+        let (mic, system) = m.take_until(500);
+        assert_eq!(mic, system);
+        assert!(mic[RATE / 4] > 0.0);
+    }
+
+    #[test]
     fn waits_for_the_prebuffer_and_never_falls_far_behind() {
         let mut m = Mixer::default();
-        m.push_mic(&[0.5; 160]);
+        m.push_mic(&[0.5; 160], 0);
         assert!(m.take_until(100).0.iter().all(|s| *s == 0.0));
-        m.push_mic(&vec![0.5; RATE * 10]);
+        m.push_mic(&vec![0.5; RATE * 10], 0);
         assert!(m.take_until(200).0.iter().all(|s| *s == 0.5));
         assert!(m.mic.queue.len() <= PREBUFFER);
         assert!(!m.system_heard());

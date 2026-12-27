@@ -21,8 +21,14 @@ const PARTITIONS: usize = 12;
 /// Learning speed of the filter, and how much sound that isn't echo slows it.
 const STEP: f32 = 0.5;
 const CAUTION: f32 = 16.0;
-/// How far apart the two tracks can be, either way.
-const MAX_LAG: usize = RATE * 5 / 2;
+/// How long after the computer's sound its echo can come, by Bluetooth too.
+const MAX_LAG: usize = RATE;
+/// How much earlier it can seem to come, as the tracks are only lined up to a
+/// tenth of a second. Any earlier, it is the user's own voice coming back from
+/// someone else's speakers, which has to stay in the microphone.
+const MIN_LAG: isize = -(RATE as isize) * 3 / 20;
+/// How far to look for the same sound, either way, to tell what is usual.
+const LOOK_AROUND: usize = RATE * 5 / 2;
 /// Room left before the echo's first arrival, for what the lag misses.
 const LEAD: isize = 1024;
 /// The echo may wander this much inside the filter before it starts over.
@@ -188,17 +194,20 @@ fn find_lag(
         };
     }
     inverse.process(&mut product);
-    let lags = -(MAX_LAG as isize)..=MAX_LAG as isize;
-    let (mut best, mut peak, mut sum) = (0, 0.0_f32, 0.0_f64);
-    for lag in lags.clone() {
-        let score = product[lag.rem_euclid(size as isize) as usize].re;
+    // The user's own voice may come back later than that, and it leaves weaker
+    // marks all around: next to it, they mean nothing.
+    let around = LOOK_AROUND as isize;
+    let (mut best, mut peak, mut highest, mut sum) = (0, 0.0_f32, 0.0_f32, 0.0_f64);
+    for lag in -around..=around {
+        let score = product[lag.rem_euclid(size as isize) as usize].re.abs();
         sum += f64::from(score) * f64::from(score);
-        if score.abs() > peak {
-            (best, peak) = (lag, score.abs());
+        highest = highest.max(score);
+        if score > peak && (MIN_LAG..=MAX_LAG as isize).contains(&lag) {
+            (best, peak) = (lag, score);
         }
     }
-    let usual = (sum / lags.count() as f64).sqrt() as f32;
-    (peak > CLEAR_ECHO * usual).then_some(best)
+    let usual = (sum / (2 * LOOK_AROUND + 1) as f64).sqrt() as f32;
+    (peak > CLEAR_ECHO * usual && peak > highest / 2.0).then_some(best)
 }
 
 /// A partitioned frequency-domain adaptive filter.
@@ -369,7 +378,7 @@ mod tests {
 
     #[test]
     fn takes_the_echo_out_and_leaves_the_voice() {
-        for late in [900, -1300, 20_000] {
+        for late in [900, -1300, 12_000] {
             let system = voice(1, 40 * SECOND);
             let echo = echo(&system, late, 0.6);
             let mut own = voice(2, 40 * SECOND);
@@ -393,7 +402,14 @@ mod tests {
     fn without_an_echo_the_microphone_stays_as_it_is() {
         let mic = voice(3, 20 * SECOND + 77);
         let system = voice(4, 20 * SECOND + 77);
-        assert_eq!(clean(&mic, &system), mic);
+        assert!(clean(&mic, &system) == mic);
+    }
+
+    #[test]
+    fn the_users_voice_coming_back_stays_in_the_microphone() {
+        let mic = voice(6, 20 * SECOND);
+        let system = echo(&mic, 6000, 0.3);
+        assert!(clean(&mic, &system) == mic);
     }
 
     #[test]

@@ -422,12 +422,11 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
 
     let path = recording_of(app, entry_id)?;
     let model = voice_model(&reporter)?;
-    let sides = Sides::open(&path)?;
-    let samples = &sides.main.samples;
-    if samples.is_empty() {
+    let mut sides = Sides::open(&path)?;
+    if sides.main.samples.is_empty() {
         bail!("The recording has no audio");
     }
-    let total_ms = samples.len() as i64 * 1000 / 16_000;
+    let total_ms = sides.main.samples.len() as i64 * 1000 / 16_000;
 
     let started = reporter.begin();
     let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
@@ -437,15 +436,24 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     let in_the_way = |app: &AppHandle| {
         crate::tray::dictation_in_progress(app) && !(gpu && crate::tray::dictation_recording(app))
     };
-    let raw = diarize(&model, samples, gpu, &mut |done| {
-        reporter.step(SpeakerStage::Separating, started, done, samples.len());
-        reporter.wait_out(in_the_way)
-    })?;
-    let mut turns = turns::tidy(raw, total_ms);
-    // The computer may only have beeped while the user talked.
-    if turns.is_empty() && !sides.is_call() {
+    let find_turns = |samples: &[f32]| -> Result<Vec<Turn>> {
+        let raw = diarize(&model, samples, gpu, &mut |done| {
+            reporter.step(SpeakerStage::Separating, started, done, samples.len());
+            reporter.wait_out(in_the_way)
+        })?;
+        Ok(turns::tidy(raw, total_ms))
+    };
+    let mut turns = find_turns(&sides.main.samples)?;
+    if turns.is_empty() {
+        if let Some(room) = sides.microphone_only()? {
+            sides = room;
+            turns = find_turns(&sides.main.samples)?;
+        }
+    }
+    if turns.is_empty() {
         bail!("No speech was found in the recording");
     }
+    let samples = &sides.main.samples;
     let mut prints = match print_model(app) {
         Some(model) => voice_prints(model, samples, &turns),
         None => Vec::new(),

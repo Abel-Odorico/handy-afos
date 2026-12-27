@@ -237,7 +237,8 @@ pub fn record(
         for verdict in verdicts.try_iter() {
             gate.verdict(verdict);
         }
-        mixer.push_mic(&gate.drain(Instant::now()));
+        let checked = gate.drain(Instant::now());
+        mixer.push_mic(&checked, gate.held());
         let samples = system.read(mixer.system_heard());
         mixer.push_system(&samples);
         let (own, computer) = mixer

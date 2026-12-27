@@ -15,10 +15,14 @@ const LONG_LINE_MS: i64 = 45_000;
 const LOOSE_MS: i64 = 1500;
 /// A phrase with this much of the computer's words, in order, is its echo.
 const ECHO_SHARE: f64 = 0.6;
+/// People do say the same few words at once ("tá bom"), but not this many.
+const TOO_MANY: usize = 6;
 
 /// Silence kept around speech, and shorter silences aren't cut.
 const MARGIN: usize = 16 * 300;
 const SHORT_SILENCE: usize = 16_000;
+/// Two margins: a phrase this little into a stretch isn't in it.
+const GRAZED_MS: i64 = 600;
 
 /// Audio with its long silences cut out. The user is silent through most of a
 /// call, and Whisper fills silence with words nobody said.
@@ -53,26 +57,56 @@ impl Speech {
         speech
     }
 
-    /// When something at `ms` in `samples` really was.
-    fn moment(&self, ms: i64) -> i64 {
-        let at = ms.max(0) as usize * 16;
-        self.stretches
-            .iter()
-            .rev()
-            .find(|(start, ..)| *start <= at)
-            .map_or(ms, |(start, was, len)| {
-                ((was + (at - start).min(*len)) / 16) as i64
-            })
-    }
-
-    /// Puts a transcript of `samples` back in the time of the whole audio.
+    /// Puts a transcript of `samples` back in the time of the whole audio. A
+    /// phrase over a cut becomes one for each stretch: together, they would
+    /// cover the whole silence between them.
     pub fn restore(&self, transcript: &mut Transcript) {
-        for s in &mut transcript.segments {
-            (s.t0_ms, s.t1_ms) = (self.moment(s.t0_ms), self.moment(s.t1_ms));
+        let segments = std::mem::take(&mut transcript.segments);
+        for segment in segments {
+            let parts = self.stretches_of(segment.t0_ms, segment.t1_ms);
+            let spoken: i64 = parts.iter().map(|p| p.1 - p.0).sum();
+            let words: Vec<&str> = segment.text.split_whitespace().collect();
+            let (mut done, mut taken) = (0, 0);
+            for (i, (from, to)) in parts.iter().enumerate() {
+                done += to - from;
+                let until = if i + 1 == parts.len() {
+                    words.len()
+                } else {
+                    (words.len() as i64 * done / spoken.max(1)) as usize
+                };
+                let mut part = segment.clone();
+                (part.t0_ms, part.t1_ms) = (*from, *to);
+                part.text = words[taken..until].join(" ");
+                taken = until;
+                transcript.segments.push(part);
+            }
         }
         for w in &mut transcript.words {
-            (w.t0_ms, w.t1_ms) = (self.moment(w.t0_ms), self.moment(w.t1_ms));
+            if let Some((from, to)) = self.stretches_of(w.t0_ms, w.t1_ms).first() {
+                (w.t0_ms, w.t1_ms) = (*from, *to);
+            }
         }
+    }
+
+    /// Where `from_ms`..`to_ms` in `samples` really was. The model's times are
+    /// loose, so a stretch that is only grazed doesn't count.
+    fn stretches_of(&self, from_ms: i64, to_ms: i64) -> Vec<(i64, i64)> {
+        let mut parts: Vec<(i64, i64)> = self
+            .stretches
+            .iter()
+            .filter_map(|(start, was, len)| {
+                let (start, was) = ((start / 16) as i64, (was / 16) as i64);
+                let from = from_ms.max(start);
+                let to = to_ms.min(start + (len / 16) as i64);
+                (from <= to).then_some((from - start + was, to - start + was))
+            })
+            .collect();
+        let longest = parts.iter().map(|p| p.1 - p.0).max().unwrap_or(0);
+        parts.retain(|p| p.1 - p.0 >= GRAZED_MS.min(longest));
+        if longest == 0 {
+            parts.truncate(1);
+        }
+        parts
     }
 }
 
@@ -157,13 +191,19 @@ fn in_common(a: &[String], b: &[String]) -> usize {
 }
 
 /// The user's phrases without the ones that only repeat what the computer was
-/// saying at that moment: its sound, heard by the microphone.
-pub fn without_echo(own: Vec<SpeakerSegment>, computer: &[SpeakerSegment]) -> Vec<SpeakerSegment> {
+/// saying at that moment: its sound, heard by the microphone. `in_doubt` tells
+/// whether a short one is an echo, from its sound.
+pub fn without_echo(
+    own: Vec<SpeakerSegment>,
+    computer: &[SpeakerSegment],
+    in_doubt: impl Fn(&SpeakerSegment) -> bool,
+) -> Vec<SpeakerSegment> {
     own.into_iter()
         .filter(|phrase| {
             let said = words(&phrase.text);
             let around = words_around(computer, phrase.start_ms, phrase.end_ms);
-            !said.is_empty() && (in_common(&said, &around) as f64) < ECHO_SHARE * said.len() as f64
+            let repeated = in_common(&said, &around) as f64 >= ECHO_SHARE * said.len() as f64;
+            !said.is_empty() && !(repeated && (said.len() >= TOO_MANY || in_doubt(phrase)))
         })
         .collect()
 }
@@ -224,9 +264,17 @@ mod tests {
             line(8000, 12_000, 1, "A alimentação na Roma antiga não incluía mantimentos da América."),
         ];
         assert_eq!(
-            texts(&without_echo(own, &video())),
+            texts(&without_echo(own, &video(), |_| false)),
             ["A alimentação na Roma antiga não incluía mantimentos da América."]
         );
+    }
+
+    #[test]
+    fn a_short_answer_is_an_echo_only_if_it_sounds_like_one() {
+        let computer = [line(0, 3000, 0, "Podemos seguir, tá bom?")];
+        let own = vec![line(3200, 3900, 1, "Tá bom.")];
+        assert_eq!(without_echo(own.clone(), &computer, |_| false).len(), 1);
+        assert!(without_echo(own, &computer, |_| true).is_empty());
     }
 
     #[test]
@@ -237,7 +285,7 @@ mod tests {
             1,
             "Policiais preparados com equipamento antimotim entraram no pátio?",
         )];
-        assert_eq!(without_echo(own, &video()).len(), 1);
+        assert_eq!(without_echo(own, &video(), |_| false).len(), 1);
     }
 
     #[test]
@@ -266,15 +314,33 @@ mod tests {
         assert_eq!(speech.samples.len(), 16 * (2600 + 1600));
         assert_eq!(speech.samples[0], 16.0 * 4700.0);
 
-        let mut t = Transcript::default();
-        for (t0_ms, t1_ms) in [(300, 1300), (2900, 9000)] {
-            let mut segment = transcribe_cpp::Segment::default();
-            (segment.t0_ms, segment.t1_ms) = (t0_ms, t1_ms);
-            t.segments.push(segment);
-        }
-        speech.restore(&mut t);
-        let times: Vec<_> = t.segments.iter().map(|s| (s.t0_ms, s.t1_ms)).collect();
-        assert_eq!(times, [(5000, 6000), (20_000, 21_300)]);
+        let restored = |segments: &[(i64, i64, &str)]| -> Vec<(i64, i64, String)> {
+            let mut t = Transcript::default();
+            for (t0_ms, t1_ms, text) in segments {
+                let mut segment = transcribe_cpp::Segment::default();
+                (segment.t0_ms, segment.t1_ms) = (*t0_ms, *t1_ms);
+                segment.text = text.to_string();
+                t.segments.push(segment);
+            }
+            speech.restore(&mut t);
+            let segments = t.segments.into_iter();
+            segments.map(|s| (s.t0_ms, s.t1_ms, s.text)).collect()
+        };
+        let row = |from, to, text: &str| (from, to, text.to_string());
+        // One ends where the other starts, a little before or after the cut.
+        assert_eq!(
+            restored(&[(300, 2300, "Bom dia."), (2300, 9000, "Sim.")]),
+            [row(5000, 7000, "Bom dia."), row(19_700, 21_300, "Sim.")]
+        );
+        assert_eq!(
+            restored(&[(0, 2900, "Bom dia."), (2900, 4200, "Sim.")]),
+            [row(4700, 7300, "Bom dia."), row(20_000, 21_300, "Sim.")]
+        );
+        // One phrase for both.
+        assert_eq!(
+            restored(&[(1000, 4200, "Bom dia. Sim.")]),
+            [row(5700, 7300, "Bom"), row(19_700, 21_300, "dia. Sim.")]
+        );
     }
 
     #[test]

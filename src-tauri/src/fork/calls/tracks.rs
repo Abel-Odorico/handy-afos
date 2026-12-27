@@ -81,10 +81,11 @@ pub struct Tracks {
 }
 
 impl Tracks {
-    /// `None` for any other recording, such as calls from older versions.
+    /// `None` for any other recording, such as calls from older versions. The
+    /// name doesn't tell, because a synced call has another one; the format
+    /// does, because everything else is kept in one channel.
     pub fn open(path: &Path) -> Result<Option<Self>> {
-        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if !name.starts_with("call-") || hound::WavReader::open(path)?.spec() != SPEC {
+        if hound::WavReader::open(path).map_or(true, |wav| wav.spec() != SPEC) {
             return Ok(None);
         }
         let mut tracks = Self {
@@ -104,14 +105,14 @@ impl Tracks {
     }
 
     pub fn system(&self) -> Result<Vec<f32>> {
-        let mut all = Vec::new();
+        let mut all = Vec::with_capacity(self.len()?);
         self.read(&mut |_, system| all.extend_from_slice(system))?;
         Ok(all)
     }
 
     /// The microphone without the computer's sound that it also heard.
     pub fn mic(&self) -> Result<Mic> {
-        let mut all = Vec::new();
+        let mut all = Vec::with_capacity(self.len()?);
         let mut canceller = EchoCanceller::default();
         let mut before = Vec::new();
         self.read(&mut |mic, system| {
@@ -125,6 +126,10 @@ impl Tracks {
             echo,
             before,
         })
+    }
+
+    fn len(&self) -> Result<usize> {
+        Ok(hound::WavReader::open(&self.path)?.duration() as usize)
     }
 
     /// Goes through the file a second at a time: a long meeting is big.
@@ -207,7 +212,7 @@ mod tests {
         let tracks = Tracks::open(&path).unwrap().unwrap();
         assert!(tracks.mic_heard && !tracks.system_heard);
 
-        // A call from before, in one track, and a stereo file of the user's.
+        // A call from before, in one track, and a file that isn't a WAV.
         let old = dir.path().join("call-3.wav");
         let spec = hound::WavSpec {
             channels: 1,
@@ -217,8 +222,8 @@ mod tests {
         wav.write_sample(5_i16).unwrap();
         wav.finalize().unwrap();
         assert!(Tracks::open(&old).unwrap().is_none());
-        let other = dir.path().join("handy-file-1.wav");
-        write(&other, &[(0.3, 0.1)]);
+        let other = dir.path().join("sync-1.m4a");
+        std::fs::write(&other, "ftyp").unwrap();
         assert!(Tracks::open(&other).unwrap().is_none());
     }
 }

@@ -19,6 +19,8 @@ pub const OWN: &str = "#mic";
 
 /// A phrase whose sound was all but this much the computer's isn't the user's.
 const MOSTLY_ECHO: f32 = 0.08;
+/// One that also repeats the computer's words isn't either, below this.
+const MAYBE_ECHO: f32 = 0.5;
 
 pub struct Side {
     /// What its pieces are kept under.
@@ -72,6 +74,21 @@ impl Sides {
         })
     }
 
+    /// Everything in the microphone, for a call where the computer turned out
+    /// to say nothing: people around it, and a notification.
+    pub fn microphone_only(&self) -> Result<Option<Self>> {
+        let Some((key, tracks)) = &self.own else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            main: Side {
+                key: key.clone(),
+                samples: tracks.mic()?.samples,
+            },
+            own: None,
+        }))
+    }
+
     pub fn is_call(&self) -> bool {
         self.own.is_some()
     }
@@ -111,9 +128,10 @@ impl Sides {
         let said = phrases.len();
         if mic.echo {
             let computer = tm.phrases(&main, &self.main.samples)?;
-            phrases = own_voice::without_echo(phrases, &computer);
+            let share = |p: &SpeakerSegment| mic.share(&side.samples, p.start_ms, p.end_ms);
+            phrases = own_voice::without_echo(phrases, &computer, |p| share(p) < MAYBE_ECHO);
             // What is left of the echo makes the model write other words.
-            phrases.retain(|p| mic.share(&side.samples, p.start_ms, p.end_ms) >= MOSTLY_ECHO);
+            phrases.retain(|p| share(p) >= MOSTLY_ECHO);
         }
         info!(
             "The user said {said} phrases; {} were the computer's sound (echo heard: {})",

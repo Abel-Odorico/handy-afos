@@ -103,7 +103,7 @@ impl Inner {
     /// Puts the user's lines among the others, leaving out the echo known so
     /// far: the computer's words may come after the microphone's.
     fn place_own(&mut self) {
-        let own = own_voice::without_echo(self.own.clone(), &self.computer);
+        let own = own_voice::without_echo(self.own.clone(), &self.computer, |_| false);
         self.shown.lines.retain(|l| !l.own);
         self.shown
             .lines
@@ -784,7 +784,7 @@ mod tests {
             shown,
             computer: Vec::new(),
             own: vec![
-                phrase(1000, "Vamos começar a reunião."),
+                phrase(1000, "Vamos começar a reunião de hoje agora."),
                 phrase(9000, "Podem me ouvir?"),
             ],
         };
@@ -795,19 +795,19 @@ mod tests {
         assert_eq!(
             texts(&inner),
             [
-                "Vamos começar a reunião.",
+                "Vamos começar a reunião de hoje agora.",
                 "Podem me ouvir?",
                 "Combinado então."
             ]
         );
 
         // The computer's words come later and show that the first was an echo.
-        inner.computer = vec![phrase(1200, "Vamos começar a reunião.")];
-        inner.shown.lines = vec![line(1200, "Vamos começar a reunião.", false)];
+        inner.computer = vec![phrase(1200, "Vamos começar a reunião de hoje agora.")];
+        inner.shown.lines = vec![line(1200, "Vamos começar a reunião de hoje agora.", false)];
         inner.place_own();
         assert_eq!(
             texts(&inner),
-            ["Vamos começar a reunião.", "Podem me ouvir?"]
+            ["Vamos começar a reunião de hoje agora.", "Podem me ouvir?"]
         );
     }
 }
