@@ -23,6 +23,8 @@ const MARGIN: usize = 16 * 300;
 const SHORT_SILENCE: usize = 16_000;
 /// Two margins: a phrase this little into a stretch isn't in it.
 const GRAZED_MS: i64 = 600;
+/// How many words a cut inside a phrase may move to meet a full stop.
+const SNAP_WORDS: usize = 4;
 
 /// Audio with its long silences cut out. The user is silent through most of a
 /// call, and Whisper fills silence with words nobody said.
@@ -72,7 +74,8 @@ impl Speech {
                 let until = if i + 1 == parts.len() {
                     words.len()
                 } else {
-                    (words.len() as i64 * done / spoken.max(1)) as usize
+                    let about = words.len() as i64 * done / spoken.max(1);
+                    sentence_end(&words, about as usize).max(taken)
                 };
                 let mut part = segment.clone();
                 (part.t0_ms, part.t1_ms) = (*from, *to);
@@ -108,6 +111,14 @@ impl Speech {
         }
         parts
     }
+}
+
+/// The end of a sentence near the first `at` words, or `at`.
+fn sentence_end(words: &[&str], at: usize) -> usize {
+    (at.saturating_sub(SNAP_WORDS).max(1)..=(at + SNAP_WORDS).min(words.len()))
+        .filter(|i| words[i - 1].ends_with(['.', '!', '?', '…', '。', '！', '？']))
+        .min_by_key(|i| i.abs_diff(at))
+        .unwrap_or(at)
 }
 
 /// A transcript as one line per phrase, by the model's own times.
@@ -339,7 +350,7 @@ mod tests {
         // One phrase for both.
         assert_eq!(
             restored(&[(1000, 4200, "Bom dia. Sim.")]),
-            [row(5700, 7300, "Bom"), row(19_700, 21_300, "dia. Sim.")]
+            [row(5700, 7300, "Bom dia."), row(19_700, 21_300, "Sim.")]
         );
     }
 
