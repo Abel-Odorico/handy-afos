@@ -1,6 +1,6 @@
 //! Records a call to a WAV: the microphone through Handy's recorder library,
 //! in a stream of its own so dictation keeps working, plus the computer's
-//! sound. Either source can fail and come back without ending the recording.
+//! sound, each in its own track. Either source can fail and come back without ending the recording.
 
 #[cfg(not(target_os = "macos"))]
 use anyhow::anyhow;
@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use super::echo::EchoCanceller;
 use super::mixer::{Mixer, PREBUFFER, RATE};
+use super::tracks;
 use super::voice::{Verdict, VoiceGate};
 
 const TICK: Duration = Duration::from_millis(100);
@@ -201,27 +203,21 @@ pub struct Recorded {
 
 /// Records into `path` until `stop`. An error means nothing was recorded.
 /// The microphone is written only where `verdicts` allow it (see `voice.rs`).
-/// `on_audio` gets the same audio as the file, to transcribe it meanwhile.
+/// `on_audio` gets the audio to transcribe meanwhile: the microphone, cleaned
+/// of the computer's sound and so a few seconds behind, and the computer.
 pub fn record(
     path: &Path,
     mic_name: Option<&str>,
     stop: &AtomicBool,
     verdicts: &mpsc::Receiver<Verdict>,
-    on_audio: &mut dyn FnMut(&[f32]),
+    on_audio: &mut dyn FnMut(&[f32], &[f32]),
 ) -> Result<Recorded> {
     let mut mic = Some(Mic::open(mic_name)?);
     let mut system = SystemSource::default();
-    let mut wav = hound::WavWriter::create(
-        path,
-        hound::WavSpec {
-            channels: 1,
-            sample_rate: RATE as u32,
-            bits_per_sample: 16,
-            sample_format: hound::SampleFormat::Int,
-        },
-    )?;
+    let mut wav = hound::WavWriter::create(path, tracks::SPEC)?;
 
     let mut mixer = Mixer::default();
+    let mut echo = EchoCanceller::default();
     let mut gate = VoiceGate::default();
     let started = Instant::now();
     let mut last_open = started;
@@ -241,15 +237,18 @@ pub fn record(
         for verdict in verdicts.try_iter() {
             gate.verdict(verdict);
         }
-        mixer.push_mic(&gate.drain(Instant::now()));
+        let checked = gate.drain(Instant::now());
+        mixer.push_mic(&checked, gate.held());
         let samples = system.read(mixer.system_heard());
         mixer.push_system(&samples);
-        let mixed = mixer
+        let (own, computer) = mixer
             .take_until(started.elapsed().as_millis() as u64 + if stopping { TAIL_MS } else { 0 });
-        on_audio(&mixed);
-        let written = mixed
-            .into_iter()
-            .try_for_each(|s| wav.write_sample((s * i16::MAX as f32) as i16));
+        on_audio(&echo.push(&own, &computer), &computer);
+        let written = own.iter().zip(&computer).try_for_each(|(mic, system)| {
+            let (left, right) = tracks::join(*mic, *system);
+            wav.write_sample(left)?;
+            wav.write_sample(right)
+        });
         if let Err(e) = written {
             // Most likely a full disk: keep what was recorded so far.
             warn!("Call recording stopped early: {e}");
@@ -278,12 +277,15 @@ pub fn record(
         }
         std::thread::sleep(TICK);
     }
+    on_audio(&echo.finish(), &[]);
     let system_heard = mixer.system_heard();
+    let (mic_level, system_level) = mixer.levels();
     if let Err(e) = wav.finalize() {
         warn!("Call recording was not closed cleanly: {e}");
     }
     info!(
-        "Recorded a call of {:?}; computer sound heard: {system_heard}",
+        "Recorded a call of {:?}; computer sound heard: {system_heard}; \
+         microphone at {mic_level:.0} dB, computer at {system_level:.0} dB",
         started.elapsed()
     );
     Ok(Recorded {

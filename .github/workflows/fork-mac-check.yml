@@ -91,9 +91,13 @@ jobs:
               --use-fake-ui-for-media-stream --autoplay-policy=no-user-gesture-required --use-mock-keychain \
               --user-data-dir="$RUNNER_TEMP/chrome-$1" "file://$PWD/scripts/fork-fake-meet.html#$1" >/dev/null 2>&1 &
             CHROME=$!
-            sleep 15
+            # Chrome takes 2 to 15 seconds to open the page here.
+            for _ in $(seq 20); do
+              sleep 2
+              if swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"; then break; fi
+            done
             swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"
-            sleep 28
+            sleep 33
             if swift "$RUNNER_TEMP/windows.swift" | grep "^ONSCREEN .* 340 220$"; then exit 1; fi
             kill $CHROME || true
             sleep 12

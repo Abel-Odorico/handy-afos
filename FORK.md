@@ -354,6 +354,20 @@ falando.
   Participantes). Grava o microfone escolhido no Vozerio e tudo o que o Mac toca,
   inclusive música e notificações. O aviso fica na tela enquanto grava;
   minimizado, a barra de menus mostra **Gravando**.
+- **Você e os outros, separados:** o microfone e o som do Mac são gravados e
+  transcritos cada um por si. Numa faixa só, o Whisper escreve apenas quem está
+  mais alto, e a sua voz sumia. A conversa é montada pelo horário de cada fala, e
+  o que veio do microfone sai com o nome **Você** (ou o seu, depois de renomear
+  uma vez, pela memória de vozes).
+  - **Sem fone:** o microfone também ouve o alto-falante. `calls/echo.rs` acha o
+    atraso desse eco e o subtrai; as frases que mesmo assim só repetem o que o Mac
+    tocava são descartadas (`own_voice.rs`). Com fone, nada é alterado.
+  - **O arquivo** é estéreo, com você um pouco à esquerda e os outros à direita
+    (`calls/tracks.rs`). Guarda o microfone como foi ouvido, com o eco.
+  - Se ninguém fala no som do Mac, vale só o microfone, separado por voz como
+    antes. Se alguém fala, todos os que estão no seu microfone saem como **Você**.
+  - O log diz o volume médio de cada um (`microphone at … dB, computer at … dB`)
+    e quantas frases do microfone eram eco (`The user said …`).
 - **Mudo:** a sua voz só é gravada quando há certeza de que você **não** está no
   mudo. O Vozerio lê, pela permissão de Acessibilidade, o nome do botão de
   microfone do app (nunca aperta nada), 4 vezes por segundo, e só grava os
@@ -374,7 +388,7 @@ muted`.
   microfone. Se o app solta o microfone porque você está no mudo, a gravação
   segue enquanto a janela da chamada estiver à vista e com som; em outra aba,
   por até 5 minutos. A gravação entra no Histórico como arquivo, fica até você apagar
-  (~115 MB por hora) e é separada por voz. Se o Vozerio fechar no meio, o que foi
+  (~230 MB por hora) e é separada por voz. Se o Vozerio fechar no meio, o que foi
   gravado é recuperado na próxima vez que abrir.
 - **Requisitos:** macOS 14.2 ou mais novo. Na primeira gravação o macOS pede a
   permissão de gravar o áudio do sistema; sem ela, só o seu microfone é gravado,
@@ -408,7 +422,7 @@ trocado nem removido.
 - **Só receber:** o computador recebe, mas não envia as próprias conversas. Serve
   para um computador do trabalho cujas conversas não podem sair dele.
 - **Gravações:** a chave **Incluir as gravações** copia o áudio de arquivos e
-  chamadas. Vem desligada porque uma hora de chamada ocupa uns 115 MB. O áudio dos
+  chamadas. Vem desligada porque uma hora de chamada ocupa uns 230 MB. O áudio dos
   ditados não vai, porque o Vozerio apaga os antigos.
 - **Apagar:** apagar uma conversa (botão **Apagar** na transcrição, ou no
   Histórico) apaga nos outros também. O texto sai dos arquivos de sincronia de cada

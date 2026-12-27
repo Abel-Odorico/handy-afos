@@ -306,20 +306,26 @@ impl TranscriptionJobManager {
         let tm = Arc::clone(&self.app.state::<Arc<TranscriptionManager>>());
         let entry = tauri::async_runtime::block_on(hm.get_entry_by_id(entry_id))?
             .ok_or_else(|| anyhow!("History entry {} not found", entry_id))?;
-        let samples = read_wav_samples(hm.get_audio_file_path(&entry.file_name))
-            .map_err(|e| anyhow!("Failed to load audio: {}", e))?;
-        if samples.is_empty() {
-            return Err(anyhow!("Recording has no audio samples"));
-        }
-
         let control = Control {
             manager: self,
             entry_id: entry.id,
             cancelled,
             percent: Cell::new(0),
         };
-        let Some(Transcription { text, language }) = tm.transcribe_in_chunks(samples, &control)?
-        else {
+        // Fork: a call has the user and the computer in separate tracks.
+        let call = crate::fork::live::transcribe_call_again(&self.app, &entry.file_name, &control)?;
+        let transcribed = match call {
+            Some(transcribed) => transcribed,
+            None => {
+                let samples = read_wav_samples(hm.get_audio_file_path(&entry.file_name))
+                    .map_err(|e| anyhow!("Failed to load audio: {}", e))?;
+                if samples.is_empty() {
+                    return Err(anyhow!("Recording has no audio samples"));
+                }
+                tm.transcribe_in_chunks(samples, &control)?
+            }
+        };
+        let Some(Transcription { text, language }) = transcribed else {
             return Ok(JobEnd::Cancelled);
         };
         if text.is_empty() {

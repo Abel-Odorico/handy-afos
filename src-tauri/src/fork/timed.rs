@@ -19,6 +19,7 @@ use super::{
 use crate::audio_toolkit::chunking::Chunker;
 use crate::engine_supervisor::EngineError;
 use crate::fork::live::Piece;
+use crate::fork::own_voice;
 use crate::fork::speakers::SpeakerSegment;
 use crate::fork::turns::{self, Turn};
 use crate::managers::audio::create_detector;
@@ -38,13 +39,15 @@ impl TranscriptionManager {
 
     /// `samples` (16 kHz) as lines by voice. `on_lines` gets the conversation
     /// so far, and how far into the audio it goes, after each chunk. What was
-    /// transcribed while recording (`known`) is reused. `None` if `control`
-    /// stopped it.
+    /// transcribed while recording (`known`) is reused. A line ends at its next
+    /// full stop after each of `interruptions` (ms), when the user spoke.
+    /// `None` if `control` stopped it.
     pub fn transcribe_by_voice(
         &self,
         samples: &[f32],
         turns: &[Turn],
         known: Vec<Piece>,
+        interruptions: &[i64],
         control: &dyn ChunkControl,
         on_lines: &mut dyn FnMut(&[SpeakerSegment], i64),
     ) -> Result<Option<Vec<SpeakerSegment>>> {
@@ -85,10 +88,11 @@ impl TranscriptionManager {
                 .iter()
                 .any(|t| t.start_ms < end_ms && t.end_ms > start_ms)
             {
-                let lines = turns::lines(&piece.transcript, start_ms, end_ms, turns);
+                let lines = turns::lines(&piece.transcript, start_ms, end_ms, turns, interruptions);
                 turns::append(
                     &mut conversation,
                     polish(lines, &context, &piece.transcript),
+                    interruptions,
                 );
             }
         }
@@ -128,7 +132,9 @@ impl TranscriptionManager {
                         };
                         chunks += 1;
                         let lines = match voice {
-                            None => turns::lines(&transcript, start_ms, end_ms, turns),
+                            None => {
+                                turns::lines(&transcript, start_ms, end_ms, turns, interruptions)
+                            }
                             Some(speaker) => vec![SpeakerSegment {
                                 start_ms,
                                 end_ms,
@@ -136,7 +142,11 @@ impl TranscriptionManager {
                                 text: transcript.text.trim().to_string(),
                             }],
                         };
-                        turns::append(&mut conversation, polish(lines, &context, &transcript));
+                        turns::append(
+                            &mut conversation,
+                            polish(lines, &context, &transcript),
+                            interruptions,
+                        );
                     }
                     on_lines(&conversation, end_ms);
                     control.progress(done, total);
@@ -155,6 +165,21 @@ impl TranscriptionManager {
             if timed { "timestamps" } else { "turn by turn" }
         );
         Ok(Some(conversation))
+    }
+
+    /// Pieces of `samples` as one line per phrase, all of voice 0.
+    pub fn phrases(&self, pieces: &[Piece], samples: &[f32]) -> Result<Vec<SpeakerSegment>> {
+        let context = self.batch_context(samples)?;
+        Ok(pieces
+            .iter()
+            .flat_map(|piece| {
+                let start_ms = (piece.from / SAMPLES_PER_MS) as i64;
+                let end_ms = (piece.to / SAMPLES_PER_MS) as i64;
+                let phrases = own_voice::phrases(&piece.transcript, start_ms, end_ms, 0);
+                polish(phrases, &context, &piece.transcript)
+            })
+            .filter(|phrase| !phrase.text.trim().is_empty())
+            .collect())
     }
 
     /// One chunk, tried again when a dictation's cancel interrupts it, as in

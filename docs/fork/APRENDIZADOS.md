@@ -233,6 +233,17 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - Para testar sem microfone no Linux: PulseAudio com um _null sink_, `paplay`
   nele e `kill -USR2` no processo do Handy para começar e parar.
 
+## Chamadas com duas faixas
+
+- O Whisper escreve só quem está mais alto. Com duas vozes ao mesmo tempo numa
+  faixa, a que está 6 dB abaixo some quase toda, e a 12 dB abaixo some inteira.
+  Aumentar o volume dela só troca quem some: transcreva cada faixa por si.
+- Uma faixa com muito silêncio faz o Whisper inventar ou repetir frases. O lado
+  do usuário é cortado para só a fala antes de transcrever, e os horários são
+  devolvidos depois (`own_voice::Speech`).
+- O cancelador de eco não pode aprender nos trechos em que o microfone está no
+  mudo (tudo zero): ele "desaprenderia" a sala.
+
 ## Telas
 
 - A janela do app abre com 720 × 600. Confira cada tela nesse tamanho: a aba
@@ -260,7 +271,11 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   tempo: lia todas as janelas, um elemento por vez, em até 0,9 s. Agora pede ao
   navegador só os botões que falam de microfone (`AXUIElementsForSearchPredicate`).
   Falta confirmar numa reunião real.
-- Chamadas: uma chamada real, com o som dela na gravação, e apps fora do Chrome.
+- Chamadas: a sua voz e o som do Mac em faixas separadas, com e sem fone. A causa
+  foi reproduzida e o conserto medido só com gravações montadas (FLEURS em
+  português, eco simulado). Conferir numa chamada real: a voz aparece no texto ao
+  vivo e no final, nada sai repetido, e o Mac acompanha as duas transcrições.
+- Chamadas: apps fora do Chrome.
   No workflow manual `Fork Mac Check`, com uma página que imita o Meet, o aviso
   apareceu entrando no mudo e com o microfone aberto, e a leitura do mudo
   acompanhou o botão. O `open` do macOS trava nesse Mac: abra o Chrome pelo

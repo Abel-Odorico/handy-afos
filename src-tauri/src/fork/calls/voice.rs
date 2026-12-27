@@ -189,6 +189,11 @@ impl VoiceGate {
         self.verdicts.push_back(verdict);
     }
 
+    /// Samples not decided yet.
+    pub fn held(&self) -> usize {
+        self.pending.iter().map(|(_, samples)| samples.len()).sum()
+    }
+
     /// The microphone decided so far, with silence where it may not be kept.
     pub fn drain(&mut self, now: Instant) -> Vec<f32> {
         let mut out = Vec::new();

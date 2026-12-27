@@ -2353,7 +2353,11 @@ export type LanguageStatus =
  * Auto can't work here; `language` is used instead.
  */
 { kind: "auto_unavailable"; language: string; reason: AutoUnavailableReason }
-export type LiveLine = { start_ms: number; text: string }
+export type LiveLine = { start_ms: number; text: string; 
+/**
+ * Said by the user in a call, into the microphone.
+ */
+own: boolean }
 export type LivePhase = "idle" | "recording" | 
 /**
  * Stopped; the last pieces are being transcribed.
@@ -2376,6 +2380,10 @@ started_at: number | null; lines: LiveLine[];
  * Words not in `lines` yet, which may still change.
  */
 preview: string; 
+/**
+ * The same for the user's side of a call.
+ */
+own_preview: string; 
 /**
  * Audio recorded so far and how much of it is in `lines`. A dictation's
  * silences are left out of both.

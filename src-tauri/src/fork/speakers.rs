@@ -27,6 +27,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Listener, Manager};
 
 use super::db::{self, history_paths, open};
+use super::live::sides::{Own, Sides};
+use super::own_voice;
 use super::turns::{self, Turn};
 use super::voice_worker::diarize;
 use super::voices;
@@ -420,11 +422,11 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
 
     let path = recording_of(app, entry_id)?;
     let model = voice_model(&reporter)?;
-    let samples = crate::audio_toolkit::decode_audio_file(&path)?;
-    if samples.is_empty() {
+    let mut sides = Sides::open(&path)?;
+    if sides.main.samples.is_empty() {
         bail!("The recording has no audio");
     }
-    let total_ms = samples.len() as i64 * 1000 / 16_000;
+    let total_ms = sides.main.samples.len() as i64 * 1000 / 16_000;
 
     let started = reporter.begin();
     let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
@@ -434,23 +436,35 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     let in_the_way = |app: &AppHandle| {
         crate::tray::dictation_in_progress(app) && !(gpu && crate::tray::dictation_recording(app))
     };
-    let raw = diarize(&model, &samples, gpu, &mut |done| {
-        reporter.step(SpeakerStage::Separating, started, done, samples.len());
-        reporter.wait_out(in_the_way)
-    })?;
-    let mut turns = turns::tidy(raw, total_ms);
+    let find_turns = |samples: &[f32]| -> Result<Vec<Turn>> {
+        let raw = diarize(&model, samples, gpu, &mut |done| {
+            reporter.step(SpeakerStage::Separating, started, done, samples.len());
+            reporter.wait_out(in_the_way)
+        })?;
+        Ok(turns::tidy(raw, total_ms))
+    };
+    let mut turns = find_turns(&sides.main.samples)?;
+    if turns.is_empty() {
+        if let Some(room) = sides.microphone_only()? {
+            sides = room;
+            turns = find_turns(&sides.main.samples)?;
+        }
+    }
     if turns.is_empty() {
         bail!("No speech was found in the recording");
     }
+    let samples = &sides.main.samples;
     let mut prints = match print_model(app) {
-        Some(model) => voice_prints(model, &samples, &turns),
+        Some(model) => voice_prints(model, samples, &turns),
         None => Vec::new(),
     };
+    // The user is known apart, so only the others can be joined.
     let max = max_voices
         .and_then(|n| usize::try_from(n).ok())
-        .filter(|n| *n > 0);
+        .filter(|n| *n > 0)
+        .map(|n| if sides.is_call() { n.max(2) - 1 } else { n });
     turns::join_voices(&mut turns, &mut prints, max);
-    let num_speakers = turns.iter().map(|t| t.speaker).max().map_or(0, |m| m + 1);
+    let mut num_speakers = turns.iter().map(|t| t.speaker).max().map_or(0, |m| m + 1);
     info!(
         "Entry {entry_id}: {num_speakers} voices in {} turns, {:.1}s for {:.0}s of audio",
         turns.len(),
@@ -495,7 +509,7 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
     let text = text_of(&db_path, entry_id)?;
     // One voice said it all, so its text is known: transcribing again takes
     // time and can only make it worse.
-    if let (1, Some((text, _))) = (num_speakers, &text) {
+    if let (1, false, Some((text, _))) = (num_speakers, sides.is_call(), &text) {
         let segments = turns::whole(text, total_ms, &turns);
         return keep(
             &db_path,
@@ -504,21 +518,70 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
             num_speakers,
             &segments,
             &prints,
+            None,
         );
     }
 
-    let known = super::live::known_pieces(app, &path);
     tm.set_job_active(true);
     let control = Transcribing {
         reporter: &reporter,
         started: reporter.begin(),
     };
-    let transcribed = tm.transcribe_by_voice(&samples, &turns, known, &control, &mut show);
+    let mut own = None;
+    let mut transcribe = || -> Result<Option<Vec<SpeakerSegment>>> {
+        let known = if sides.is_call() {
+            let both = sides.transcribe(app, &tm, &control, &mut |done, total| {
+                control.progress(done, total)
+            })?;
+            let Some((pieces, _, said)) = both else {
+                return Ok(None);
+            };
+            own = said;
+            pieces
+        } else {
+            super::live::known_pieces(app, &sides.main.key)
+        };
+        let interruptions = own.as_ref().map_or_else(Vec::new, Own::starts);
+        tm.transcribe_by_voice(samples, &turns, known, &interruptions, &control, &mut show)
+    };
+    let transcribed = transcribe();
     tm.set_job_active(false);
     if !crate::tray::dictation_in_progress(app) {
         tm.maybe_unload_immediately("voice separation");
     }
-    let segments = transcribed?.ok_or_else(|| anyhow!(CANCELLED))?;
+    let mut segments = transcribed?.ok_or_else(|| anyhow!(CANCELLED))?;
+    let mut own_name = None;
+    if let Some(mut own) = own {
+        let speaker = num_speakers;
+        num_speakers += 1;
+        if let Some(model) = print_model(app) {
+            let said: Vec<Turn> = own
+                .lines
+                .iter()
+                .map(|l| Turn {
+                    start_ms: l.start_ms,
+                    end_ms: l.end_ms,
+                    speaker: 0,
+                })
+                .collect();
+            let print = voice_prints(model, &own.samples, &said);
+            prints.extend(print.into_iter().map(|(_, print)| (speaker, print)));
+        }
+        for line in &mut own.lines {
+            line.speaker = speaker;
+        }
+        segments = own_voice::together(&segments, &own.lines);
+        let language = crate::settings::get_settings(app).app_language;
+        let name = if language.starts_with("pt") {
+            "Você"
+        } else {
+            "You"
+        };
+        own_name = Some((speaker, name));
+    }
+    if segments.is_empty() {
+        bail!("No speech was found in the recording");
+    }
 
     if text.is_some_and(|(text, rewritten)| loses_text(&text, rewritten, &segments)) {
         bail!(LOST_TEXT);
@@ -530,10 +593,12 @@ fn separate(app: &AppHandle, entry_id: i64, max_voices: Option<i32>) -> Result<S
         num_speakers,
         &segments,
         &prints,
+        own_name,
     )
 }
 
-/// Saves a separation and reads it back as the UI shows it.
+/// Saves a separation and reads it back as the UI shows it. `own_name` names
+/// the user's voice, unless it was recognized.
 fn keep(
     db_path: &Path,
     entry_id: i64,
@@ -541,6 +606,7 @@ fn keep(
     num_speakers: i32,
     segments: &[SpeakerSegment],
     prints: &[(i32, Vec<f32>)],
+    own_name: Option<(i32, &str)>,
 ) -> Result<SpeakerResult> {
     save(
         db_path,
@@ -550,6 +616,13 @@ fn keep(
         segments,
         prints,
     )?;
+    if let Some((speaker, name)) = own_name {
+        open(db_path)?.execute(
+            "INSERT OR IGNORE INTO speaker_names (entry_id, speaker, name, recognized)
+             VALUES (?1, ?2, ?3, 0)",
+            params![entry_id, speaker, name],
+        )?;
+    }
     super::iphone::mark_dirty();
     load(db_path, entry_id)?.ok_or_else(|| anyhow!("Separation was not saved"))
 }

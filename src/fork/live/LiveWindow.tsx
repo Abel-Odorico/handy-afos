@@ -53,8 +53,12 @@ export const LiveWindow: React.FC = () => {
   useEffect(() => setFollowing(true), [state?.started_at]);
 
   if (!state) return null;
-  const { phase, lines, preview } = state;
-  const empty = lines.length === 0 && !preview;
+  const { phase, lines, preview, own_preview: ownPreview } = state;
+  const empty = lines.length === 0 && !preview && !ownPreview;
+  // Alone in the recording, or with people around one computer, there is
+  // nobody to tell the user from.
+  const twoSides = !!preview || lines.some((line) => !line.own);
+  const you = t("fork.live.you");
   const behind = state.recorded_ms - state.done_ms;
 
   const copy = async () => {
@@ -127,14 +131,24 @@ export const LiveWindow: React.FC = () => {
         >
           {empty && <p className="text-sm text-ink-3">{emptyText()}</p>}
           {lines.map((line) => (
-            <p key={line.start_ms} className="select-text cursor-text">
+            <p
+              key={`${line.own}-${line.start_ms}`}
+              className="select-text cursor-text"
+            >
               <span className="block text-xs tabular-nums text-ink-3 select-none">
                 {formatClock(line.start_ms)}
+                {line.own && twoSides && ` · ${you}`}
               </span>
               {line.text}
             </p>
           ))}
           {preview && <p className="text-ink-3 italic">{preview}</p>}
+          {ownPreview && (
+            <p className="text-ink-3 italic">
+              {twoSides && `${you}: `}
+              {ownPreview}
+            </p>
+          )}
         </div>
         {!following && (
           <button

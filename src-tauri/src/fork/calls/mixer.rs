@@ -1,5 +1,5 @@
-//! Joins the microphone and the computer's sound into one 16 kHz track that
-//! keeps real time: a source that goes missing becomes silence, not a gap.
+//! Lines up the microphone and the computer's sound as two 16 kHz tracks that
+//! keep real time: a source that goes missing becomes silence, not a gap.
 
 use anyhow::{anyhow, Result};
 use rubato::audioadapter_buffers::direct::InterleavedSlice;
@@ -9,14 +9,18 @@ use std::collections::VecDeque;
 pub const RATE: usize = 16_000;
 /// Audio a source gathers before it plays, so uneven delivery isn't heard. The
 /// microphone comes in bursts, after checking that the call isn't muted.
-pub const PREBUFFER: usize = RATE * 2;
+pub const PREBUFFER: usize = RATE * 3;
 const RESAMPLER_CHUNK: usize = 1024;
 
 #[derive(Default)]
 struct Source {
     queue: VecDeque<f32>,
+    /// Samples that already arrived but come later, once checked.
+    held: usize,
     primed: bool,
     heard: bool,
+    energy: f64,
+    sounding: usize,
 }
 
 impl Source {
@@ -25,20 +29,33 @@ impl Source {
         self.queue.extend(samples);
     }
 
-    /// Adds this source into `out`.
-    fn mix_into(&mut self, out: &mut [f32]) {
-        if !self.primed && self.queue.len() < PREBUFFER {
-            return;
+    /// The next `len` samples of this source.
+    fn take(&mut self, len: usize) -> Vec<f32> {
+        let mut out = vec![0.0; len];
+        // What is being checked counts too, or this source would play later than
+        // the other by that much.
+        if !self.primed && self.queue.len() + self.held < PREBUFFER {
+            return out;
         }
-        let n = self.queue.len().min(out.len());
+        let n = self.queue.len().min(len);
         for (o, s) in out.iter_mut().zip(self.queue.drain(..n)) {
-            *o += s;
+            *o = s.clamp(-1.0, 1.0);
         }
         self.primed = n == out.len();
         // Its clock runs fast: drop what would become a growing delay.
         if self.queue.len() > PREBUFFER * 3 {
             self.queue.drain(..self.queue.len() - PREBUFFER);
         }
+        self.energy += out.iter().map(|s| f64::from(s * s)).sum::<f64>();
+        self.sounding += out.iter().filter(|s| s.abs() > 1e-4).count();
+        out
+    }
+
+    /// How loud it was while it had any sound, in dBFS.
+    fn level(&self) -> f64 {
+        10.0 * (self.energy / self.sounding.max(1) as f64)
+            .max(1e-12)
+            .log10()
     }
 }
 
@@ -50,8 +67,10 @@ pub struct Mixer {
 }
 
 impl Mixer {
-    pub fn push_mic(&mut self, samples: &[f32]) {
+    /// `held` more samples arrived and are still being checked.
+    pub fn push_mic(&mut self, samples: &[f32], held: usize) {
         self.mic.push(samples);
+        self.mic.held = held;
     }
 
     pub fn push_system(&mut self, samples: &[f32]) {
@@ -68,17 +87,17 @@ impl Mixer {
         self.mic.heard
     }
 
-    /// The samples that bring the track up to `elapsed_ms`.
-    pub fn take_until(&mut self, elapsed_ms: u64) -> Vec<f32> {
+    /// For the log: how loud the microphone and the computer were, in dBFS.
+    pub fn levels(&self) -> (f64, f64) {
+        (self.mic.level(), self.system.level())
+    }
+
+    /// The microphone's and the computer's samples that bring the recording up
+    /// to `elapsed_ms`.
+    pub fn take_until(&mut self, elapsed_ms: u64) -> (Vec<f32>, Vec<f32>) {
         let due = (elapsed_ms as usize * RATE / 1000).saturating_sub(self.written);
-        let mut out = vec![0.0; due];
-        self.mic.mix_into(&mut out);
-        self.system.mix_into(&mut out);
-        for s in &mut out {
-            *s = s.clamp(-1.0, 1.0);
-        }
         self.written += due;
-        out
+        (self.mic.take(due), self.system.take(due))
     }
 }
 
@@ -140,28 +159,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mixes_both_sources_and_keeps_time_when_one_is_missing() {
+    fn keeps_both_sources_apart_and_in_time_when_one_is_missing() {
         let mut m = Mixer::default();
-        m.push_mic(&vec![0.25; PREBUFFER]);
+        m.push_mic(&vec![0.25; PREBUFFER], 0);
         m.push_system(&vec![0.5; PREBUFFER]);
-        let first = m.take_until(500);
-        assert_eq!(first.len(), RATE / 2);
-        assert!(first.iter().all(|s| *s == 0.75));
+        let (mic, system) = m.take_until(500);
+        assert_eq!((mic.len(), system.len()), (RATE / 2, RATE / 2));
+        assert!(mic.iter().all(|s| *s == 0.25));
+        assert!(system.iter().all(|s| *s == 0.5));
         // Three more seconds, with less than that left in each source.
-        let rest = m.take_until(3500);
-        assert_eq!(rest.len(), 3 * RATE);
-        assert_eq!(rest[0], 0.75);
-        assert_eq!(rest[rest.len() - 1], 0.0);
+        let (mic, system) = m.take_until(3500);
+        assert_eq!((mic.len(), system.len()), (3 * RATE, 3 * RATE));
+        assert_eq!((mic[0], system[0]), (0.25, 0.5));
+        assert_eq!((mic[3 * RATE - 1], system[3 * RATE - 1]), (0.0, 0.0));
         assert!(m.system_heard());
+    }
+
+    #[test]
+    fn checking_the_microphone_does_not_put_it_out_of_step() {
+        // The same second reaches both; the microphone's last 1.5 s of audio
+        // are still being checked when they start to play.
+        let sound: Vec<f32> = (0..PREBUFFER).map(|i| i as f32 / 1e5).collect();
+        let checked = PREBUFFER - RATE * 3 / 2;
+        let mut m = Mixer::default();
+        m.push_mic(&sound[..checked], sound.len() - checked);
+        m.push_system(&sound);
+        let (mic, system) = m.take_until(500);
+        assert_eq!(mic, system);
+        assert!(mic[RATE / 4] > 0.0);
     }
 
     #[test]
     fn waits_for_the_prebuffer_and_never_falls_far_behind() {
         let mut m = Mixer::default();
-        m.push_mic(&[0.5; 160]);
-        assert!(m.take_until(100).iter().all(|s| *s == 0.0));
-        m.push_mic(&vec![0.5; RATE * 10]);
-        assert!(m.take_until(200).iter().all(|s| *s == 0.5));
+        m.push_mic(&[0.5; 160], 0);
+        assert!(m.take_until(100).0.iter().all(|s| *s == 0.0));
+        m.push_mic(&vec![0.5; RATE * 10], 0);
+        assert!(m.take_until(200).0.iter().all(|s| *s == 0.5));
         assert!(m.mic.queue.len() <= PREBUFFER);
         assert!(!m.system_heard());
     }

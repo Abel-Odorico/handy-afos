@@ -237,6 +237,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         stop: "Stop",
         close: "Close",
         minimize: "Minimize to the menu bar (the recording goes on)",
+        you: "You",
         waiting:
           "Listening… The text appears here a few seconds after someone speaks.",
         finishing: "Transcribing what was recorded…",
@@ -720,6 +721,7 @@ const bundles: Record<string, Record<string, unknown>> = {
         stop: "Parar",
         close: "Fechar",
         minimize: "Minimizar para a barra de menus (a gravação continua)",
+        you: "Você",
         waiting:
           "Ouvindo… O texto aparece aqui alguns segundos depois da fala.",
         finishing: "Transcrevendo o que foi gravado…",
