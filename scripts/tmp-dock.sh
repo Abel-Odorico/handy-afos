@@ -11,6 +11,10 @@ main() { pgrep -f 'MacOS/handy$' | head -1; }
 fresh; look first; grep -a -i "custom\|moonshine" ~/Library/Logs/com.pais.handy/handy.log | head -5
 osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($(main)).terminate"; sleep 3
 S="$D/settings_store.json"
+SYS="/Library/Application Support/com.apple.TCC/TCC.db"; USR="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
+sudo sqlite3 "$SYS" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES('kTCCServiceAccessibility','com.pais.handy',0,2,4,1,0),('kTCCServiceListenEvent','com.pais.handy',0,2,4,1,0),('kTCCServicePostEvent','com.pais.handy',0,2,4,1,0);" && echo sysok
+sqlite3 "$USR" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES('kTCCServiceMicrophone','com.pais.handy',0,2,2,1,0);" && echo userok
+sudo pkill tccd; sleep 2
 python3 - "$S" <<'P'
 import json,sys
 p=sys.argv[1]; d=json.load(open(p)); s=d["settings"]
@@ -23,7 +27,7 @@ round() {
   ./press $P "Update and restart"
   for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do sleep 2; [ "$(pgrep -f 'MacOS/handy$' | wc -l)" -gt 1 ] && break; [ "$(main)" != "$P" ] && break; done
   look "switch"; sleep 10; look "10 s later"
-  if kill -0 $P 2>/dev/null; then echo "OLD STILL ALIVE"; sample $P 1 -file s.txt >/dev/null 2>&1; sed -n 1,90p s.txt; fi
+  if kill -0 $P 2>/dev/null; then echo "OLD STILL ALIVE"; sample $P 1 -file s.txt >/dev/null 2>&1; sed -n 20,75p s.txt; fi
   ls -l /tmp/com_pais_handy_si.sock
   tail -n 12 ~/Library/Logs/com.pais.handy/handy.log
 }

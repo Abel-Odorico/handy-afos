@@ -11,5 +11,5 @@ func walk(_ e: AXUIElement, _ d: Int) -> Bool {
   return false
 }
 print("trusted", AXIsProcessTrusted())
-for i in 0..<25 { seen = []; if walk(app, 0) { exit(0) }; sleep(1) }
+for i in 0..<12 { seen = []; if walk(app, 0) { exit(0) }; sleep(1) }
 print("not found; buttons:", seen); exit(1)
