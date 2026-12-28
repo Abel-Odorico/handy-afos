@@ -41,6 +41,7 @@ de um participante e um painel com volumes, histórico e tempos.
 | Barra de gravação: animação que parou num Mac na 0.10.3007                                    | Aberto: não se repetiu nos testes                      |
 | Prompts por finalidade, troca pelo ícone e campo de teste                                     | Pronto (0.10.3009); falta testar o Swift novo num Mac  |
 | Texto ao vivo: clicar na barra, final rápido, recuperar a gravação                            | Pronto; falta testar num Mac com o Whisper Large v3    |
+| Ocultar as janelas flutuantes no compartilhamento de tela                                     | Pronto; falta testar numa reunião real                 |
 | Pós-processamento: as duas etapas explicadas e textos longos                                  | Pronto no código; falta testar num Mac                 |
 | Identidade própria: Vozerio (nome, ícones, cores, letras e README)                            | Pronto no código; falta conferir num Mac               |
 | Nuvem e contas: onde cada tarefa roda, entrar com ChatGPT ou OpenRouter                       | Pronto no código; falta entrar com uma conta real      |
