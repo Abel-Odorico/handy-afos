@@ -48,6 +48,10 @@ quiser. Veja [Mover a barra de gravação](#mover-a-barra-de-gravação).
 texto fica pronto logo depois de parar, mesmo numa reunião longa. Veja
 [Texto ao vivo](#texto-ao-vivo).
 
+**Ocultar no compartilhamento de tela**: o texto ao vivo, o cartão da chamada e a
+barra de gravação só aparecem para você. Veja
+[Ocultar no compartilhamento de tela](#ocultar-no-compartilhamento-de-tela).
+
 **Prompts por finalidade**, em Pós-Processamento: ditado limpo, e-mail,
 WhatsApp, ata, tarefas e tradução, com troca pelo ícone do Vozerio e um campo para
 testar. Veja [Prompts do pós-processamento](#prompts-do-pós-processamento).
@@ -152,6 +156,7 @@ handy-afos/
             ├── tasks.rs            lista única de tarefas e decisões
             ├── due.rs              "sexta", "dia 15": de palavras para data
             ├── overlay_drag.rs     posição da barra de gravação
+            ├── screen_privacy.rs   janelas flutuantes fora do compartilhamento de tela
             ├── prompts.rs          prompts no ícone do Vozerio e campo de teste
             ├── files.rs            salvar exportação, achar a gravação
             ├── sync/               sincronia: o que muda (items.rs), pasta (folder.rs)
@@ -163,6 +168,8 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
 - `src-tauri/src/lib.rs`: `mod fork;`, `fork::dashboard::init(...)`,
   `fork::calls::init(...)`, `fork::iphone::init(...)`,
   `fork::summaries::init(...)`, `fork::sync::init(...)` e os comandos `fork::...` na lista de comandos.
+- `src-tauri/src/lib.rs` (`fork::screen_privacy`): lê a opção antes de criar as janelas e
+  a aplica à barra de gravação.
 - `src-tauri/src/main.rs`: abre o processo que separa vozes.
 - `src-tauri/src/lib.rs` (`fork::live::init`), `actions.rs`, `utils.rs`,
   `managers/audio.rs`, `managers/transcription.rs`,
@@ -180,7 +187,7 @@ Linhas acrescentadas em arquivos do upstream (todas marcadas com `Fork`):
   a barra cresce (`forkOverlayEdge`), a animação escolhida, o clique que abre o
   texto ao vivo e os textos do fork.
 - `src/components/settings/advanced/AdvancedSettings.tsx`: a escolha da animação e
-  a opção Transcrever Durante a Gravação.
+  as opções Transcrever Durante a Gravação e Ocultar no Compartilhamento de Tela.
 - O mesmo arquivo mostra as sugestões de palavras abaixo das Palavras Personalizadas.
 - `src/components/settings/post-processing/PostProcessingSettings.tsx`: os
   prompts prontos e o campo de teste, abaixo do editor de prompts.
@@ -570,6 +577,20 @@ gravação. O botão fica cinza até o microfone começar a captar.
   bateria enquanto grava.
 - Os pedaços ficam na tabela `live_pieces` do `dashboard.db`, e a separação de
   vozes os aproveita em vez de transcrever de novo.
+
+## Ocultar no compartilhamento de tela
+
+- O texto ao vivo, o cartão da chamada e a barra de gravação continuam na sua tela,
+  mas ficam fora do compartilhamento, da gravação de tela e das capturas. Vem
+  ligado.
+- **Desligar:** o olho no topo da janela do texto ao vivo, ou Avançado >
+  **Ocultar no Compartilhamento de Tela**. Vale na hora, mesmo no meio de um
+  compartilhamento. Desligue também para tirar uma captura dessas janelas.
+- A **janela principal** do Vozerio não é ocultada.
+- Quem esconde é o sistema (`sharingType` no macOS, `SetWindowDisplayAffinity` no
+  Windows). O Linux não tem isso, e a opção não aparece nele. Antes de uma reunião
+  importante, confira com um compartilhamento de teste: um app pode capturar a tela
+  de outro jeito.
 
 ## Animação da barra de gravação
 

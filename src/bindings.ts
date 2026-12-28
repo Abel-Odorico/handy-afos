@@ -1284,6 +1284,24 @@ async forkOverlayStop() : Promise<void> {
     await TAURI_INVOKE("fork_overlay_stop");
 },
 /**
+ * Whether the floating windows stay out of screen sharing.
+ */
+async forkScreenPrivacy() : Promise<boolean> {
+    return await TAURI_INVOKE("fork_screen_privacy");
+},
+/**
+ * Hide the floating windows from screen sharing, or let them show. Applies at
+ * once, also in the middle of a share.
+ */
+async forkSetScreenPrivacy(hidden: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("fork_set_screen_privacy", { hidden }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * How summaries are set up, and what's missing for them to run.
  */
 async forkAiStatus() : Promise<Result<AiStatus, string>> {

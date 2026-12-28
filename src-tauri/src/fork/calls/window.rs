@@ -144,6 +144,7 @@ fn create(app: &AppHandle, height: f64) {
     if let Err(e) = built {
         log::error!("Failed to create the call card: {e}");
     }
+    crate::fork::screen_privacy::apply(app, LABEL);
 }
 
 /// Calls are only detected on macOS; this keeps the card working in
@@ -167,4 +168,5 @@ fn create(app: &AppHandle, height: f64) {
     if let Err(e) = built {
         log::error!("Failed to create the call card: {e}");
     }
+    crate::fork::screen_privacy::apply(app, LABEL);
 }

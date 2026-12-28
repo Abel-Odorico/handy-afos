@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ShowOverlay } from "../ShowOverlay";
 import { LiveToggle } from "@/fork/live/LiveToggle"; // Fork
 import { AnimationPicker } from "@/fork/overlay/AnimationPicker"; // Fork
+import { ScreenPrivacyToggle } from "@/fork/overlay/ScreenPrivacyToggle"; // Fork
 import { WordSuggestions } from "@/fork/suggest/Suggestion"; // Fork
 import { ModelUnloadTimeoutSetting } from "../ModelUnloadTimeout";
 import { CustomWords } from "../CustomWords";
@@ -43,6 +44,7 @@ export const AdvancedSettings: React.FC = () => {
         <ShowTrayIcon descriptionMode="tooltip" grouped={true} />
         <ShowOverlay descriptionMode="tooltip" grouped={true} />
         <AnimationPicker /> {/* Fork */}
+        <ScreenPrivacyToggle /> {/* Fork */}
         <ModelUnloadTimeoutSetting descriptionMode="tooltip" grouped={true} />
         <ExperimentalToggle descriptionMode="tooltip" grouped={true} />
       </SettingsGroup>

@@ -24,6 +24,7 @@ pub mod own_voice;
 pub mod places;
 pub mod prompts;
 pub mod recall;
+pub mod screen_privacy;
 pub mod send;
 pub mod speakers;
 pub mod suggest;

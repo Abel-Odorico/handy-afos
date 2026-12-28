@@ -132,6 +132,7 @@ fn create(app: &AppHandle) {
     if let Err(e) = built {
         log::error!("Failed to create the live text window: {e}");
     }
+    crate::fork::screen_privacy::apply(app, LABEL);
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -156,4 +157,5 @@ fn create(app: &AppHandle) {
     if let Err(e) = builder.build() {
         log::error!("Failed to create the live text window: {e}");
     }
+    crate::fork::screen_privacy::apply(app, LABEL);
 }
