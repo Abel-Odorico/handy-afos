@@ -1,32 +1,33 @@
-set -x; A=x64; [ "$(uname -m)" = arm64 ] && A=aarch64
+A=x64; [ "$(uname -m)" = arm64 ] && A=aarch64
 sw_vers
-cd "$RUNNER_TEMP"
-base=https://github.com/Abel-Odorico/handy-afos/releases/download
-get() { mkdir -p $1; curl -fsSL -o $1.tgz $base/abel-v$1/Vozerio_$A.app.tar.gz && tar xzf $1.tgz -C $1; ls $1; }
-get 0.10.3019; get 0.10.3020
-rm -rf /Applications/Handy.app; cp -R 0.10.3019/*.app /Applications/Handy.app
-xattr -dr com.apple.quarantine /Applications/Handy.app
-plutil -p /Applications/Handy.app/Contents/Info.plist
-look() { set +x; echo "=== $1"; pgrep -lf 'Contents/MacOS/handy' ; lsappinfo list | grep -iA6 -E '"(vozerio|handy)"' ; echo "--- dock"; lsappinfo visibleProcessList; set -x; }
-BIN=/Applications/Handy.app/Contents/MacOS/handy
-open -g /Applications/Handy.app & sleep 20; look "app opened"
-tail -30 ~/Library/Logs/com.pais.handy/handy.log
-# workers by hand, stdin held open
-( sleep 100 | $BIN --transcribe-worker >/dev/null 2>w.log ) &
-sleep 15; look "plus a transcription worker"
-curl -fsSL -o voice.gguf https://huggingface.co/handy-computer/diar_streaming_sortformer_4spk-v2.1-gguf/resolve/main/diar_streaming_sortformer_4spk-v2.1-Q8_0.gguf
-( sleep 80 | $BIN --fork-voice-worker "$PWD/voice.gguf" > v.out 2>v.log ) &
-sleep 25; look "plus a voice worker"; cat v.out; tail -5 v.log
-# a launch by path, a copy with another name
-$BIN & sleep 8; look "second launch by path"
-cp -R 0.10.3020/*.app /Applications/Vozerio.app
-open /Applications/Vozerio.app & sleep 10; look "a second copy opened with open"
-# as the updater does: move the bundle away, new one in place, then start it
-mkdir old; mv /Applications/Handy.app old/current_app; cp -R 0.10.3020/*.app /Applications/Handy.app; rm -rf old
-$BIN & sleep 8; look "started after replacing, old one still open"
-rm -f /tmp/com_pais_handy_si.sock
-$BIN & sleep 12; look "started with the socket gone"
-open /Applications/Vozerio.app & sleep 10; look "open, socket gone"
-for p in $(pgrep -f 'Contents/MacOS/handy$'); do osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($p).terminate" ; done
-sleep 6; look "after asking all to quit"
-ls ~/Library/Logs/DiagnosticReports | tail
+REPO=$PWD; cd "$RUNNER_TEMP"
+swiftc -o press $REPO/scripts/press.swift
+curl -fsSL -o old.tgz https://github.com/Abel-Odorico/handy-afos/releases/download/abel-v0.10.3018/Vozerio_$A.app.tar.gz && mkdir o && tar xzf old.tgz -C o
+D="$HOME/Library/Application Support/com.pais.handy"; mkdir -p "$D/models"
+curl -fsSL -o "$D/models/moonshine-tiny-Q8_0.gguf" https://huggingface.co/handy-computer/moonshine-tiny-gguf/resolve/main/moonshine-tiny-Q8_0.gguf
+look() { echo "=== $1 $(date +%T)"; ps -axo pid,ppid,stat,etime,command | grep 'MacOS/handy' | grep -v grep; lsappinfo visibleProcessList; }
+fresh() { pkill -9 -f MacOS/handy; sleep 1; rm -rf /Applications/Handy.app; cp -R o/Vozerio.app /Applications/Handy.app; open /Applications/Handy.app & sleep 14; }
+main() { pgrep -f 'MacOS/handy$' | head -1; }
+fresh; look first; grep -a -i "custom\|moonshine" ~/Library/Logs/com.pais.handy/handy.log | head -5
+osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($(main)).terminate"; sleep 3
+S="$D/settings_store.json"
+python3 - "$S" <<'P'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p)); s=d["settings"]
+s.update(onboarding_completed=True, selected_model="moonshine-tiny-Q8_0", spoken_languages=["en"], update_checks_enabled=True, app_language="en")
+json.dump(d,open(p,"w")); print({k:v for k,v in s.items() if k in("selected_model","tray_icon_enabled","show_tray_icon","start_hidden")})
+P
+round() {
+  fresh; P=$(main); look "round $1 before"
+  [ "$2" = dictate ] && { /Applications/Handy.app/Contents/MacOS/handy --toggle-transcription; (say "hello this is a test of the dictation" || true) ; sleep 4; /Applications/Handy.app/Contents/MacOS/handy --toggle-transcription; sleep 8; look dictated; }
+  ./press $P "Update and restart"
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do sleep 2; [ "$(pgrep -f 'MacOS/handy$' | wc -l)" -gt 1 ] && break; [ "$(main)" != "$P" ] && break; done
+  look "switch"; sleep 10; look "10 s later"
+  if kill -0 $P 2>/dev/null; then echo "OLD STILL ALIVE"; sample $P 1 -file s.txt >/dev/null 2>&1; sed -n 1,90p s.txt; fi
+  ls -l /tmp/com_pais_handy_si.sock
+  tail -n 12 ~/Library/Logs/com.pais.handy/handy.log
+}
+round 1 plain
+round 2 dictate
+screencapture -x c.png && sips -s format jpeg -s formatOptions 40 -Z 1000 c.png --out c.jpg >/dev/null; echo SHOT; base64 -i c.jpg | fold -w 200; echo ENDSHOT
+round 3 dictate
