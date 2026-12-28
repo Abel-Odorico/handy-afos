@@ -1,0 +1,16 @@
+name: tmp dock experiment
+on:
+  push:
+    branches: [claude/project-thread-a0p39u]
+permissions:
+  contents: read
+jobs:
+  look:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-26, macos-15] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash scripts/tmp-dock.sh
