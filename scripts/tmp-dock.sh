@@ -1,8 +1,8 @@
-set -x
+set -x; A=x64; [ "$(uname -m)" = arm64 ] && A=aarch64
 sw_vers
 cd "$RUNNER_TEMP"
 base=https://github.com/Abel-Odorico/handy-afos/releases/download
-get() { mkdir -p $1; curl -fsSL -o $1.tgz $base/abel-v$1/Vozerio_aarch64.app.tar.gz && tar xzf $1.tgz -C $1; ls $1; }
+get() { mkdir -p $1; curl -fsSL -o $1.tgz $base/abel-v$1/Vozerio_$A.app.tar.gz && tar xzf $1.tgz -C $1; ls $1; }
 get 0.10.3019; get 0.10.3020
 rm -rf /Applications/Handy.app; cp -R 0.10.3019/*.app /Applications/Handy.app
 xattr -dr com.apple.quarantine /Applications/Handy.app
