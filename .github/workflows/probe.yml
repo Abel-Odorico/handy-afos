@@ -1,0 +1,41 @@
+name: "Probe"
+on:
+  push:
+    branches: [claude/project-thread-l6l2fa]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: |
+          sw_vers; csrutil status || true
+          cd "$RUNNER_TEMP"
+          swiftc -O -o win "$GITHUB_WORKSPACE/scripts/probe/win.swift"
+          swiftc -O -parse-as-library -o sck "$GITHUB_WORKSPACE/scripts/probe/sck.swift"
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+          sudo sqlite3 "$DB" "select service,client,client_type,auth_value from access" || true
+          for c in com.google.Chrome /bin/bash "$RUNNER_TEMP/sck" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
+            case "$c" in /*) t=1;; *) t=0;; esac
+            sudo sqlite3 "$DB" "create temp table t as select * from access limit 1; update t set service='kTCCServiceScreenCapture',client='$c',client_type=$t,auth_value=2,auth_reason=4,csreq=NULL,indirect_object_identifier='UNUSED'; insert or replace into access select * from t;" || true
+          done
+          sudo killall tccd || true
+          sleep 2
+          ./win > win.log 2>&1 &
+          sleep 4
+          screencapture -x -t png shot.png && sips -g pixelWidth shot.png || true
+          perl -e 'alarm 40; exec @ARGV' ./sck || true
+          sleep 3
+          perl -e 'alarm 150; exec @ARGV' bun "$GITHUB_WORKSPACE/scripts/probe/chrome.ts" || tail -20 chrome.err
+          sleep 3
+          echo ---- ; cat win.log
+          screencapture -x -t jpg after.jpg; sips -Z 1000 after.jpg >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.os }}", path: "${{ runner.temp }}/*.??g" }
