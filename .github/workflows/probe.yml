@@ -5,37 +5,41 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-15, macos-26] }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
       - uses: oven-sh/setup-bun@v2
       - run: |
-          sw_vers; csrutil status || true
-          cd "$RUNNER_TEMP"
-          swiftc -O -o win "$GITHUB_WORKSPACE/scripts/probe/win.swift"
-          swiftc -O -parse-as-library -o sck "$GITHUB_WORKSPACE/scripts/probe/sck.swift"
+          sw_vers
+          bun install --frozen-lockfile; mkdir -p dist
+          (cd src-tauri && cargo build 2>&1 | tail -3)
+          mkdir -p src-tauri/target/debug/resources
+          cp -R src-tauri/resources/ src-tauri/target/debug/resources/
+          ln -s debug src-tauri/target/Resources
           DB="/Library/Application Support/com.apple.TCC/TCC.db"
-          sudo sqlite3 "$DB" "select service,client,client_type,auth_value from access" || true
-          for c in com.google.Chrome /bin/bash "$RUNNER_TEMP/sck" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
-            case "$c" in /*) t=1;; *) t=0;; esac
-            sudo sqlite3 "$DB" "create temp table t as select * from access limit 1; update t set service='kTCCServiceScreenCapture',client='$c',client_type=$t,auth_value=2,auth_reason=4,csreq=NULL,indirect_object_identifier='UNUSED'; insert or replace into access select * from t;" || true
-          done
+          sudo sqlite3 "$DB" "create temp table t as select * from access where service='kTCCServiceScreenCapture' limit 1; update t set client='com.google.Chrome',client_type=0,csreq=NULL; insert or replace into access select * from t;"
           sudo killall tccd || true
-          sleep 2
-          ./win > win.log 2>&1 &
-          sleep 4
-          screencapture -x -t png shot.png && sips -g pixelWidth shot.png || true
-          perl -e 'alarm 40; exec @ARGV' ./sck || true
-          sleep 3
-          perl -e 'alarm 150; exec @ARGV' bun "$GITHUB_WORKSPACE/scripts/probe/chrome.ts" || tail -20 chrome.err
-          sleep 3
-          echo ---- ; cat win.log
-          screencapture -x -t jpg after.jpg; sips -Z 1000 after.jpg >/dev/null
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "shots-${{ matrix.os }}", path: "${{ runner.temp }}/*.??g" }
+          bunx vite > "$RUNNER_TEMP/vite.log" 2>&1 &
+          sleep 5
+          cat > "$RUNNER_TEMP/w.swift" <<'S'
+          import CoreGraphics
+          for w in CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as! [[String: Any]] {
+            let b = w["kCGWindowBounds"] as! [String: Any]
+            if (w["kCGWindowOwnerName"] as? String ?? "").lowercased().contains("handy") || (w["kCGWindowOwnerName"] as? String ?? "").contains("Vozerio") { print("WIN on=\(w["kCGWindowIsOnscreen"] ?? 0) sharing=\(w["kCGWindowSharingState"]!)", b["X"]!, b["Y"]!, b["Width"]!, b["Height"]!) }
+          }
+          S
+          D="$HOME/Library/Application Support/com.pais.handy"
+          for value in 1 0; do
+            echo "##### hidden=$value"
+            [ $value = 0 ] && sqlite3 "$(find "$D" -name dashboard.db)" "insert or replace into fork_settings values ('hide_from_screen_sharing','0')"
+            RUST_LOG=info,handy_app_lib::fork=debug HANDY_FORK_FAKE_CALL=zoom HANDY_FORK_SHOW_LIVE=1 ./src-tauri/target/debug/handy > "$RUNNER_TEMP/handy.log" 2>&1 &
+            APP=$!
+            sleep 15
+            perl -e 'alarm 90; exec @ARGV' bun scripts/probe/chrome.ts || true
+            swift "$RUNNER_TEMP/w.swift"
+            grep "screen sharing" "$RUNNER_TEMP/handy.log" || true
+            kill $APP; sleep 2
+          done

@@ -3,10 +3,20 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowDown, Check, Copy, Minus, Square, X } from "lucide-react";
+import {
+  ArrowDown,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  Minus,
+  Square,
+  X,
+} from "lucide-react";
 import { commands, type LiveState } from "@/bindings";
 import { Button } from "@/components/ui/Button";
 import { useElapsed } from "../calls/useCallState";
+import { useScreenPrivacy } from "../overlay/useScreenPrivacy";
 import { formatClock, formatDuration } from "../shared/format";
 
 /** Within this many pixels of the end, the text keeps scrolling by itself. */
@@ -38,6 +48,7 @@ function useLiveState(): LiveState | null {
 export const LiveWindow: React.FC = () => {
   const { t } = useTranslation();
   const state = useLiveState();
+  const privacy = useScreenPrivacy();
   const recording = state?.phase === "recording";
   const elapsed = useElapsed(recording ? state.started_at : null);
   const [copied, setCopied] = useState(false);
@@ -70,6 +81,10 @@ export const LiveWindow: React.FC = () => {
   // Out of the way while there's more to come: the menu bar brings it back.
   const inProgress = recording || phase === "finishing";
   const closeLabel = t(inProgress ? "fork.live.minimize" : "fork.live.close");
+
+  const privacyLabel = t(
+    privacy.hidden ? "fork.screenPrivacy.hidden" : "fork.screenPrivacy.shown",
+  );
 
   const emptyText = () => {
     if (!state.enabled) return t("fork.live.off");
@@ -107,6 +122,18 @@ export const LiveWindow: React.FC = () => {
               {t("fork.live.stop")}
             </Button>
           </>
+        )}
+        {privacy.supported && privacy.hidden !== null && (
+          <button
+            onClick={() => privacy.change(!privacy.hidden)}
+            aria-label={privacyLabel}
+            title={privacyLabel}
+            className={`p-1 rounded hover:bg-line cursor-pointer ${
+              privacy.hidden ? "text-ink-3 hover:text-ink" : "text-error"
+            }`}
+          >
+            {privacy.hidden ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
         )}
         <button
           onClick={() => commands.forkLiveShow(false)}

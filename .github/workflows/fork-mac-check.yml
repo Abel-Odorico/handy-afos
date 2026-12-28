@@ -52,7 +52,7 @@ jobs:
           func list(_ label: String, _ option: CGWindowListOption) {
             for w in CGWindowListCopyWindowInfo(option, kCGNullWindowID) as! [[String: Any]] {
               let b = w["kCGWindowBounds"] as! [String: Any]
-              print(label, w["kCGWindowOwnerName"] ?? "?", w["kCGWindowOwnerPID"]!, w["kCGWindowLayer"]!, b["X"]!, b["Y"]!, b["Width"]!, b["Height"]!)
+              print(label, w["kCGWindowOwnerName"] ?? "?", w["kCGWindowOwnerPID"]!, w["kCGWindowLayer"]!, "sharing=\(w["kCGWindowSharingState"]!)", b["X"]!, b["Y"]!, b["Width"]!, b["Height"]!)
             }
           }
           list("ONSCREEN", .optionOnScreenOnly)
@@ -65,6 +65,10 @@ jobs:
           kill -0 $APP
           # The live text window is a panel of its own.
           grep "^ONSCREEN .* 420 480$" "$RUNNER_TEMP/windows.txt"
+          # 0 is NSWindowSharingNone: screen sharing leaves these out.
+          for size in "420 480" "340 [0-9]*"; do
+            grep "^ONSCREEN .* sharing=0 .* $size$" "$RUNNER_TEMP/windows.txt"
+          done
           kill $APP
           sips -s format jpeg -s formatOptions 50 -Z 1200 "$RUNNER_TEMP/card.png" --out "$RUNNER_TEMP/card.jpg" >/dev/null
           echo "CARD-BEGIN"; base64 -i "$RUNNER_TEMP/card.jpg" | fold -w 200; echo "CARD-END"
