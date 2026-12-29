@@ -3,10 +3,9 @@
 //! An update replaces what is inside the app and keeps the file's name, so
 //! apps installed before the new name still show up as "Handy" in Finder and
 //! Spotlight. The first start after an update renames the file, tries whether
-//! macOS runs it from there, and puts the old name back if not.
-//!
-//! A Mac managed by a company is left as it is: its rules may know the app by
-//! its file, and a new name could leave the user without it.
+//! macOS runs it from there, and puts the old name back if not. On a company's
+//! Mac its app control may ask about the new name: that notice shows as usual,
+//! and a refusal is not tried again.
 
 use std::path::{Path, PathBuf};
 
@@ -69,13 +68,12 @@ pub use macos::rename_and_restart;
 #[cfg(target_os = "macos")]
 mod macos {
     use super::*;
-    use std::process::{Command, Output, Stdio};
+    use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
     use tauri::AppHandle;
 
     /// The first run of a renamed app may be checked by macOS first.
     const PROBE_LIMIT: Duration = Duration::from_secs(15);
-    const ASK_LIMIT: Duration = Duration::from_secs(3);
     /// Kept beside the settings after a try that failed, which isn't repeated.
     const FAILED_MARK: &str = "fork-rename-failed";
 
@@ -115,10 +113,6 @@ mod macos {
         if mark.exists() {
             return;
         }
-        if is_managed() {
-            log::info!("Keeping the name {OLD_NAME}: this Mac is managed, or it could not be told");
-            return;
-        }
         log::info!("Trying the name {NEW_NAME} for the app's file");
         match rename(&exe, runs) {
             Ok(new_exe) => {
@@ -147,46 +141,26 @@ mod macos {
         }
     }
 
-    /// Whether a company manages this Mac. Not knowing counts as yes.
-    fn is_managed() -> bool {
-        let mut command = Command::new("/usr/bin/profiles");
-        command.args(["status", "-type", "enrollment"]);
-        let answer = finish(command.stdout(Stdio::piped()), ASK_LIMIT);
-        !answer.is_some_and(|out| says_unmanaged(&String::from_utf8_lossy(&out.stdout)))
-    }
-
     fn runs(exe: &Path) -> bool {
-        finish(Command::new(exe).arg(PROBE_FLAG), PROBE_LIMIT)
-            .is_some_and(|out| out.status.success())
-    }
-
-    /// Runs a command that says little, for at most `limit`.
-    fn finish(command: &mut Command, limit: Duration) -> Option<Output> {
-        let mut child = command.stdin(Stdio::null()).spawn().ok()?;
+        let Ok(mut child) = Command::new(exe)
+            .arg(PROBE_FLAG)
+            .stdin(Stdio::null())
+            .spawn()
+        else {
+            return false;
+        };
         let started = Instant::now();
-        while started.elapsed() < limit {
+        while started.elapsed() < PROBE_LIMIT {
             match child.try_wait() {
-                Ok(Some(_)) => return child.wait_with_output().ok(),
+                Ok(Some(status)) => return status.success(),
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
                 Err(_) => break,
             }
         }
         let _ = child.kill();
         let _ = child.wait();
-        None
+        false
     }
-}
-
-/// Reads `profiles status -type enrollment`.
-fn says_unmanaged(answer: &str) -> bool {
-    let says_no = |what: &str| {
-        answer.lines().any(|line| {
-            line.trim()
-                .strip_prefix(what)
-                .is_some_and(|rest| rest.trim() == "No")
-        })
-    };
-    says_no("Enrolled via DEP:") && says_no("MDM enrollment:")
 }
 
 #[cfg(test)]
@@ -244,18 +218,5 @@ mod tests {
         }
         assert!(old_bundle(Path::new("/Handy.app/target/debug/handy")).is_none());
         assert!(old_bundle(Path::new("/usr/bin/handy")).is_none());
-    }
-
-    #[test]
-    fn only_a_clear_no_means_unmanaged() {
-        assert!(says_unmanaged("Enrolled via DEP: No\nMDM enrollment: No\n"));
-        for managed in [
-            "Enrolled via DEP: No\nMDM enrollment: Yes (User Approved)\nMDM server: https://x\n",
-            "Enrolled via DEP: Yes\nMDM enrollment: No\n",
-            "MDM enrollment: No\n",
-            "",
-        ] {
-            assert!(!says_unmanaged(managed), "{managed}");
-        }
     }
 }
