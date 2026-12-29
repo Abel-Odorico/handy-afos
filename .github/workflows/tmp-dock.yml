@@ -5,12 +5,24 @@ on:
 permissions:
   contents: read
 jobs:
-  look:
-    strategy:
-      fail-fast: false
-      matrix: { os: [macos-26, macos-26-intel, macos-15-intel] }
+  published:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: bash scripts/tmp-dock.sh
+      - run: bash scripts/tmp-dock.sh published
+  fixed:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: scripts/fork-fetch-diarization-models.sh
+      - run: jq '.version="0.10.3999"' src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/c.json" && bun run tauri build --debug --bundles app --config "$RUNNER_TEMP/c.json"
+      - run: bash scripts/tmp-dock.sh fixed
+      - if: always()
+        run: cd src-tauri && cargo test --lib -- fork::instance fork::app_file

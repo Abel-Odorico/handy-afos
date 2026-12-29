@@ -11,6 +11,8 @@ mod clipboard;
 mod commands;
 pub mod engine_supervisor;
 mod fork; // Fork-only features (see FORK.md)
+#[cfg(target_os = "macos")]
+pub use fork::app_file::is_probe as is_run_probe; // Fork
 pub use fork::voice_worker::run_if_worker as run_voice_worker; // Fork
 mod helpers;
 mod input;
@@ -1066,6 +1068,13 @@ pub fn run(cli_args: CliArgs) {
             );
             system_languages::log_system_languages();
 
+            // Fork: earlier copies still open, and the file named Handy.app
+            #[cfg(target_os = "macos")]
+            if !headless_mode {
+                fork::instance::end_older_copies();
+                fork::app_file::rename_and_restart(app.handle());
+            }
+
             specta_builder.mount_events(app);
 
             // Headless one-shot path (`--transcribe-file` / `--list-devices` /
@@ -1307,6 +1316,9 @@ pub fn run(cli_args: CliArgs) {
             }
             show_main_window(app);
         }
+        // Fork: closing never leaves a copy behind (fork/instance.rs)
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Exit => fork::instance::limit_closing(),
         // No transcription teardown on exit: transcribe.cpp runs only in the
         // worker process, which exits by itself as soon as this process's end
         // of its stdin closes, even if it is hung. Waiting on an unload here

@@ -41,6 +41,14 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) {
     }
 }
 
+/// Fork: before the app's file changes its name (fork/app_file.rs).
+#[cfg(target_os = "macos")]
+pub fn forget_login_item() {
+    if macos::login_item_api_available() {
+        macos::set_login_item(false);
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod macos {
     use std::path::{Path, PathBuf};
