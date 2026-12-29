@@ -405,10 +405,16 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
-    autostart::apply_autostart(
-        app_handle,
-        settings::get_settings(app_handle).autostart_enabled,
-    );
+    // Fork: macOS can take most of a minute to answer after the app's file
+    // changed, and the window must not wait for it.
+    let autostart_enabled = settings::get_settings(app_handle).autostart_enabled;
+    #[cfg(target_os = "macos")]
+    {
+        let app = app_handle.clone();
+        std::thread::spawn(move || autostart::apply_autostart(&app, autostart_enabled));
+    }
+    #[cfg(not(target_os = "macos"))]
+    autostart::apply_autostart(app_handle, autostart_enabled);
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);

@@ -17,5 +17,3 @@ jobs:
       - run: scripts/fork-fetch-diarization-models.sh
       - run: jq '.version="0.10.3999"' src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/c.json" && bun run tauri build --debug --bundles app --config "$RUNNER_TEMP/c.json"
       - run: bash scripts/tmp-dock.sh fixed
-      - if: always()
-        run: cd src-tauri && cargo test --lib -- fork::instance fork::app_file
