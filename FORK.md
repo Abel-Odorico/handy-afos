@@ -266,8 +266,22 @@ procuram por isso:
   ainda gera `Handy.app`.
 
 **Quem já tem o app no Mac:** a atualização troca o conteúdo no mesmo lugar, então o
-arquivo em Aplicativos segue se chamando `Handy.app` até ser renomeado à mão ou
-reinstalado pelo `.dmg`. No Windows, o instalador novo cria uma pasta `Vozerio` ao
+arquivo em Aplicativos continuaria `Handy.app`. Na primeira abertura depois de
+atualizar, o app troca o próprio nome para `Vozerio.app` e reinicia
+(`src-tauri/src/fork/app_file.rs`). O nome antigo fica quando:
+
+- o Mac é administrado por uma empresa (`profiles status -type enrollment`), porque as
+  regras dela podem reconhecer o app pelo arquivo;
+- já existe um `Vozerio.app` na mesma pasta. Apague um dos dois;
+- o macOS não abre o app com o nome novo. Ele volta ao antigo e não tenta mais (o
+  arquivo `fork-rename-failed`, na pasta de dados, guarda o motivo).
+
+**Uma cópia aberta por vez:** a trava do Handy acha o app aberto por um arquivo em
+`/tmp`, e qualquer cópia que fecha apaga esse arquivo. Com duas abertas, cada
+atualização reiniciava uma e deixava as outras. No Mac, a cópia mais nova encerra as
+mais antigas ao abrir (`src-tauri/src/fork/instance.rs`).
+
+No Windows, o instalador novo cria uma pasta `Vozerio` ao
 lado da antiga; desinstale o Handy depois, sem marcar a opção de
 apagar os dados, que são os mesmos.
 
