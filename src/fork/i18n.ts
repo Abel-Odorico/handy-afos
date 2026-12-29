@@ -253,6 +253,13 @@ const bundles: Record<string, Record<string, unknown>> = {
         settingDescription:
           "Long recordings are transcribed as you go, so the text is ready soon after you stop. It uses more battery while recording. Off, everything is transcribed at the end.",
       },
+      screenPrivacy: {
+        setting: "Hide from Screen Sharing",
+        description:
+          "The live text, the call card and the recording overlay show only to you: they stay out of screen sharing, recordings and screenshots. The main window always shows.",
+        hidden: "Only you see this window. Click to show it in screen sharing.",
+        shown: "Shows in screen sharing. Click so that only you see it.",
+      },
       animation: {
         title: "Recording Animation",
         description:
@@ -736,6 +743,14 @@ const bundles: Record<string, Record<string, unknown>> = {
         setting: "Transcrever Durante a Gravação",
         settingDescription:
           "Gravações longas são transcritas aos poucos, e o texto fica pronto logo depois de parar. Gasta mais bateria enquanto grava. Desligado, tudo é transcrito no fim.",
+      },
+      screenPrivacy: {
+        setting: "Ocultar no Compartilhamento de Tela",
+        description:
+          "O texto ao vivo, o cartão da chamada e a barra de gravação aparecem só para você: ficam fora do compartilhamento, da gravação de tela e das capturas. A janela principal sempre aparece.",
+        hidden:
+          "Só você vê esta janela. Clique para mostrar no compartilhamento de tela.",
+        shown: "Aparece no compartilhamento de tela. Clique para só você ver.",
       },
       animation: {
         title: "Animação da Gravação",

@@ -224,6 +224,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(tray::TrayState::new());
     app_handle.manage(TranscriptionJobManager::new(app_handle));
     fork::dashboard::init(app_handle); // Fork: Dashboard usage log
+    fork::screen_privacy::init(app_handle); // Fork: before any floating window
     fork::calls::init(app_handle); // Fork: call detection
     fork::connect::init(app_handle); // Fork: connected accounts
     fork::live::init(app_handle); // Fork: transcription while recording
@@ -409,6 +410,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
+    fork::screen_privacy::apply(app_handle, "recording_overlay"); // Fork: out of screen sharing
 }
 
 #[tauri::command]
@@ -863,6 +865,8 @@ pub fn run(cli_args: CliArgs) {
             fork::overlay_drag::fork_overlay_drag_end, // Fork: overlay drag
             fork::overlay_drag::fork_overlay_reset, // Fork: overlay drag
             fork::overlay_stop::fork_overlay_stop, // Fork: overlay stop button
+            fork::screen_privacy::fork_screen_privacy, // Fork: out of screen sharing
+            fork::screen_privacy::fork_set_screen_privacy, // Fork: out of screen sharing
             fork::ai::fork_ai_status,              // Fork: summaries
             fork::ai::fork_ai_set_provider,        // Fork: summaries
             fork::ai::fork_ai_allow_host,          // Fork: summaries

@@ -257,8 +257,23 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
 - `web content process terminated` no log não é queda: o `tauri-runtime-wry` 2.11
   escreve isso sempre que cria uma janela.
 
+## Compartilhamento de tela
+
+- No macOS 26, uma janela com `sharingType = .none` fica fora do que o Chrome e o
+  ScreenCaptureKit capturam (medido em 28/12/2026 num Mac do GitHub, com o
+  `getDisplayMedia` da tela inteira). Há relatos na internet de que a marca é ignorada
+  desde o macOS 15.4: meça antes de acreditar em qualquer um dos lados.
+- Para medir sem ninguém clicando, abra o Chrome com `--auto-select-desktop-capture-source`,
+  chame `getDisplayMedia` pela porta de depuração e libere a gravação de tela no
+  `TCC.db` do sistema, copiando uma linha que já está lá.
+- Sinais de que a tela está sendo capturada, vistos no mesmo teste:
+  `CGSIsScreenWatcherPresent` (função privada) e `hasActiveWindowSharingSession`.
+  Servem para esconder a janela por conta própria onde a marca não funcionar.
+
 ## Ainda não conferido num Mac de verdade
 
+- Janelas fora do compartilhamento de tela: Zoom, Teams, Safari, uma reunião real, o
+  macOS 15 e o Windows.
 - Transcrições: a página de leitura só foi testada no Chromium, com dados de
   exemplo.
 - Filtro por mês e "Ver em" (Histórico, Transcrições e Participantes): só testado
