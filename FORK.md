@@ -270,11 +270,13 @@ arquivo em Aplicativos continuaria `Handy.app`. Na primeira abertura depois de
 atualizar, o app troca o próprio nome para `Vozerio.app` e reinicia
 (`src-tauri/src/fork/app_file.rs`). O nome antigo fica quando:
 
-- o Mac é administrado por uma empresa (`profiles status -type enrollment`), porque as
-  regras dela podem reconhecer o app pelo arquivo;
 - já existe um `Vozerio.app` na mesma pasta. Apague um dos dois;
 - o macOS não abre o app com o nome novo. Ele volta ao antigo e não tenta mais (o
   arquivo `fork-rename-failed`, na pasta de dados, guarda o motivo).
+
+Num Mac com controle de aplicativos da empresa, o aviso dela pode aparecer para o nome
+novo. Se ela recusar, o app segue como `Handy.app`. Depois de liberado, feche o app e
+renomeie o arquivo no Finder.
 
 **Uma cópia aberta por vez:** a trava do Handy acha o app aberto por um arquivo em
 `/tmp`, e qualquer cópia que fecha apaga esse arquivo. Com duas abertas, cada

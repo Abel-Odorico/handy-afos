@@ -323,7 +323,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   se Microfone e Acessibilidade continuam liberados depois da atualização que troca o
   nome (o identificador e o certificado são os mesmos). As telas em `docs/fork/*.png`
   e a prévia ainda são do visual antigo.
-- Nome do arquivo: a troca de `Handy.app` para `Vozerio.app` num Mac de verdade: ícone
+- Nome do arquivo: a troca de `Handy.app` para `Vozerio.app` num Mac de verdade, também no
+  administrado pela empresa: o aviso do controle de aplicativos, ícone
   fixado no Dock, abertura no login e as permissões de Microfone e Acessibilidade.
 - Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que
   demoram a chegar ou só existem na nuvem). Foi testado com dois Handys no Linux
