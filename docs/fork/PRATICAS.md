@@ -56,6 +56,7 @@ informou; sem esse número, escreva "não medido".
 | PR  | Defeitos achados pela sabotagem                                                | Defeitos achados pela revisão          | Tokens da revisão |
 | --- | ------------------------------------------------------------------------------ | -------------------------------------- | ----------------- |
 | 33  | 0 no app; 1 teste fraco (apagar uma chamada não conferia a faixa do microfone) | 5                                      | 175 mil           |
+| 35  | 0                                                                              | 4                                      | 105 mil           |
 | 34  | 0 (o teste novo falhou como previsto com o padrão invertido)                   | não houve: não muda gravação nem dados | não medido        |
 
 Depois do terceiro, o Abel decide se as práticas ficam e se vale um fork da

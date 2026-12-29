@@ -279,7 +279,8 @@ atualizar, o app troca o próprio nome para `Vozerio.app` e reinicia
 **Uma cópia aberta por vez:** a trava do Handy acha o app aberto por um arquivo em
 `/tmp`, e qualquer cópia que fecha apaga esse arquivo. Com duas abertas, cada
 atualização reiniciava uma e deixava as outras. No Mac, a cópia mais nova encerra as
-mais antigas ao abrir (`src-tauri/src/fork/instance.rs`).
+mais antigas ao abrir (`src-tauri/src/fork/instance.rs`). Uma gravação em andamento
+numa cópia antiga é interrompida.
 
 No Windows, o instalador novo cria uma pasta `Vozerio` ao
 lado da antiga; desinstale o Handy depois, sem marcar a opção de

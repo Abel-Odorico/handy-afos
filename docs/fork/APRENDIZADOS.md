@@ -59,6 +59,8 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   GitHub, com a 0.10.3018). Partindo de uma cópia, sobrava uma só. Não se sabe o que
   abriu a segunda pela primeira vez nos Macs do Abel. O log diz `Older copies of the app
 were open` quando a versão nova encerra alguma.
+- `SMAppService` (abrir no login) pode levar perto de um minuto para responder logo
+  depois que o arquivo do app muda. Na thread principal, a janela ficava 46 s sem abrir.
 - Para testar a atualização num Mac do GitHub: a permissão de Acessibilidade entra pelo
   `TCC.db`, e um pequeno programa em Swift aperta o botão pela Acessibilidade.
 - A primeira versão assinada (0.10.3006) foi instalada à mão. As seguintes
