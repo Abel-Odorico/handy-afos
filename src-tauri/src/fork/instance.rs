@@ -64,9 +64,11 @@ mod macos {
     use super::*;
     use objc2_app_kit::NSRunningApplication;
     use objc2_foundation::NSBundle;
+    use std::path::{Path, PathBuf};
 
-    /// How long closing may take after the event loop ended.
-    const CLOSING_LIMIT: Duration = Duration::from_secs(5);
+    /// How long closing may take after the event loop ended. Long enough for an
+    /// update to start the next copy, which ends this one sooner if it hangs.
+    const CLOSING_LIMIT: Duration = Duration::from_secs(20);
     /// A copy that restarts starts the next one just before it ends.
     const LEAVING: Duration = Duration::from_secs(3);
     /// How long a copy asked to quit has before it is ended.
@@ -87,15 +89,18 @@ mod macos {
     /// Ends the copies of this app opened before this one. Call after the
     /// single-instance plugin: a working copy that it finds makes this process
     /// exit there instead.
-    pub fn end_older_copies() {
-        end_older();
-        std::thread::spawn(|| {
+    pub fn end_older_copies(app: &tauri::AppHandle) {
+        // Where the single-instance plugin puts it.
+        let id = app.config().identifier.replace(['.', '-'], "_");
+        let socket = PathBuf::from(format!("/tmp/{id}_si.sock"));
+        end_older(&socket);
+        std::thread::spawn(move || {
             std::thread::sleep(LOOK_AGAIN);
-            end_older();
+            end_older(&socket);
         });
     }
 
-    fn end_older() {
+    fn end_older(socket: &Path) {
         let Some(id) = NSBundle::mainBundle().bundleIdentifier() else {
             return; // Not run from an app bundle, as in `tauri dev`.
         };
@@ -109,10 +114,15 @@ mod macos {
             .map(|app| app.processIdentifier())
             .filter(|&pid| pid > 0 && pid != me)
             .filter(|&pid| started_at(pid).is_some_and(|at| (at, pid) < (mine, me)))
+            .filter(|&pid| !is_transcribing_a_file(pid))
             .collect();
         if older.is_empty() {
             return;
         }
+        // A copy that quits removes the socket by its path, and by now that is
+        // this one's. Out of its way until they are gone.
+        let aside = socket.with_extension("aside");
+        let moved = std::fs::rename(socket, &aside).is_ok();
         let app = NSRunningApplication::runningApplicationWithProcessIdentifier;
         let ended = end(
             &older,
@@ -128,7 +138,24 @@ mod macos {
                 }
             },
         );
+        if moved {
+            if let Err(e) = std::fs::rename(&aside, socket) {
+                log::warn!("The single-instance socket did not come back: {e}");
+            }
+        }
         log::info!("Older copies of the app were open: {ended:?}");
+    }
+
+    /// `--transcribe-file` from a terminal runs beside the app on purpose.
+    fn is_transcribing_a_file(pid: i32) -> bool {
+        std::process::Command::new("/bin/ps")
+            .args(["-o", "args=", "-p", &pid.to_string()])
+            .output()
+            .is_ok_and(|out| {
+                String::from_utf8_lossy(&out.stdout)
+                    .split_whitespace()
+                    .any(|arg| arg == "-f" || arg.starts_with("--transcribe-file"))
+            })
     }
 
     /// When a process started: seconds and microseconds.

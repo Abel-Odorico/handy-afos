@@ -32,11 +32,23 @@ NEW=$REPO/src-tauri/target/debug/bundle/macos/Vozerio.app
 FAIL=0
 check() { sleep 1; look "$1"; [ "$(count)" = 1 ] && [ ! -d /Applications/Handy.app ] && [ -d /Applications/Vozerio.app ] && echo "PASS $1" || { echo "FAIL $1"; FAIL=1; }; grep -a "Older copies\|Renamed\|Keeping the name\|login item" $LOG | tail -4; }
 update() { quit $1; sleep 1; rm -rf /Applications/Handy.app; cp -R $NEW /Applications/Handy.app; $H >/dev/null 2>&1 & }
-three; update $(pgrep -f 'MacOS/handy$' | tail -1); sleep 32; check "update from three healthy copies"
+cat > dock.swift <<'S'
+import AppKit
+func get(_ e: AXUIElement, _ a: String) -> AnyObject? { var v: AnyObject?; AXUIElementCopyAttributeValue(e, a as CFString, &v); return v }
+let d = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")[0]
+for l in get(AXUIElementCreateApplication(d.processIdentifier), "AXChildren") as? [AXUIElement] ?? [] { for i in get(l, "AXChildren") as? [AXUIElement] ?? [] { let t = get(i, "AXTitle") as? String ?? ""; if t.contains("andy") || t.contains("ozerio") { print("DOCK", t, get(i, "AXURL") ?? "", get(i, "AXIsApplicationRunning") ?? "") } } }
+S
+swiftc -suppress-warnings -o dock dock.swift
+old; defaults write com.apple.dock persistent-apps -array "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file:///Applications/Handy.app/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"; killall Dock; sleep 5; ./dock
+three; ./dock; update $(pgrep -f 'MacOS/handy$' | tail -1); sleep 32; check "update from three healthy copies"; ./dock
 three; P=$(pgrep -f 'MacOS/handy$'); set -- $P; kill -STOP $1 $2; update $3; sleep 38; check "update with two hung copies"
 N=/Applications/Vozerio.app/Contents/MacOS/handy
 P=$(pgrep -f 'MacOS/handy$'); $N >/dev/null 2>&1; sleep 4; check "opened again"; [ "$(pgrep -f 'MacOS/handy$')" = "$P" ] || { echo "FAIL not the same process"; FAIL=1; }
 open /Applications/Vozerio.app; sleep 4; check "opened from Finder"
 kill -9 $(pgrep -f 'MacOS/handy$'); sleep 1; $N >/dev/null 2>&1 & $N >/dev/null 2>&1 & $N >/dev/null 2>&1 & sleep 30; check "three started at once"
 quit $(pgrep -f 'MacOS/handy$'); sleep 7; echo "after quitting: $(count)"
+# Beside a Vozerio.app the name stays, and the app must still be found.
+three; cp -R $NEW /Applications/Vozerio.app; update $(pgrep -f 'MacOS/handy$' | tail -1); sleep 28; look "no new name"
+P=$(pgrep -f 'MacOS/handy$'); $H >/dev/null 2>&1; sleep 4; look "no new name, opened again"
+[ "$(count)" = 1 ] && [ "$(pgrep -f 'MacOS/handy$')" = "$P" ] && [ ! -e "$D/fork-rename-failed" ] && echo "PASS no new name" || { echo "FAIL no new name"; FAIL=1; }
 exit $FAIL

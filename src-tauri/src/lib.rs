@@ -1071,7 +1071,7 @@ pub fn run(cli_args: CliArgs) {
             // Fork: earlier copies still open, and the file named Handy.app
             #[cfg(target_os = "macos")]
             if !headless_mode {
-                fork::instance::end_older_copies();
+                fork::instance::end_older_copies(app.handle());
                 fork::app_file::rename_and_restart(app.handle());
             }
 

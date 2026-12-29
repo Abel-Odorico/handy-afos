@@ -13,9 +13,11 @@ use std::path::{Path, PathBuf};
 const OLD_NAME: &str = "Handy.app";
 const NEW_NAME: &str = "Vozerio.app";
 /// Hidden first argument: the app only says that it can run.
+#[cfg(target_os = "macos")]
 const PROBE_FLAG: &str = "--fork-can-run";
 
 /// Whether this process was only started to see if the app runs.
+#[cfg(target_os = "macos")]
 pub fn is_probe() -> bool {
     std::env::args_os()
         .nth(1)
@@ -30,23 +32,35 @@ fn old_bundle(exe: &Path) -> Option<&Path> {
         .then_some(bundle)
 }
 
+#[derive(Debug, PartialEq)]
+enum NotRenamed {
+    /// Nothing was tried, or the file could not be moved: worth trying again.
+    Now(String),
+    /// macOS did not run the app with its new name.
+    Refused(String),
+}
+
 /// Renames the bundle of `exe` and returns the executable's new path. The old
 /// name is back if `runs` says no to the new one.
-fn rename(exe: &Path, runs: impl FnOnce(&Path) -> bool) -> Result<PathBuf, String> {
-    let bundle = old_bundle(exe).ok_or("not named Handy.app")?;
+fn rename(exe: &Path, runs: impl FnOnce(&Path) -> bool) -> Result<PathBuf, NotRenamed> {
+    let now = |why: String| NotRenamed::Now(why);
+    let bundle = old_bundle(exe).ok_or_else(|| now(format!("not named {OLD_NAME}")))?;
     let renamed = bundle.with_file_name(NEW_NAME);
     if renamed.symlink_metadata().is_ok() {
-        return Err(format!("{} already exists", renamed.display()));
+        return Err(now(format!("{} already exists", renamed.display())));
     }
-    let inside = exe.strip_prefix(bundle).map_err(|e| e.to_string())?;
+    let inside = exe.strip_prefix(bundle).map_err(|e| now(e.to_string()))?;
     let new_exe = renamed.join(inside);
-    std::fs::rename(bundle, &renamed).map_err(|e| e.to_string())?;
+    std::fs::rename(bundle, &renamed).map_err(|e| now(e.to_string()))?;
     if runs(&new_exe) {
         return Ok(new_exe);
     }
-    std::fs::rename(&renamed, bundle)
-        .map_err(|e| format!("it did not run, and the old name did not come back: {e}"))?;
-    Err("it did not run with the new name".into())
+    std::fs::rename(&renamed, bundle).map_err(|e| {
+        NotRenamed::Refused(format!("it did not run, and the old name is not back: {e}"))
+    })?;
+    Err(NotRenamed::Refused(
+        "it did not run with the new name".into(),
+    ))
 }
 
 #[cfg(target_os = "macos")]
@@ -55,12 +69,13 @@ pub use macos::rename_and_restart;
 #[cfg(target_os = "macos")]
 mod macos {
     use super::*;
-    use std::process::{Command, Stdio};
+    use std::process::{Command, Output, Stdio};
     use std::time::{Duration, Instant};
     use tauri::AppHandle;
 
     /// The first run of a renamed app may be checked by macOS first.
     const PROBE_LIMIT: Duration = Duration::from_secs(15);
+    const ASK_LIMIT: Duration = Duration::from_secs(3);
     /// Kept beside the settings after a try that failed, which isn't repeated.
     const FAILED_MARK: &str = "fork-rename-failed";
 
@@ -69,7 +84,11 @@ mod macos {
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
-        if old_bundle(&exe).is_none() {
+        let Some(bundle) = old_bundle(&exe) else {
+            return;
+        };
+        if bundle.with_file_name(NEW_NAME).exists() {
+            log::info!("Keeping the name {OLD_NAME}: there is a {NEW_NAME} beside it");
             return;
         }
         let Ok(data) = crate::portable::app_data_dir(app) else {
@@ -95,10 +114,14 @@ mod macos {
                     .spawn()
                 {
                     Ok(_) => std::process::exit(0),
-                    Err(e) => log::error!("Could not restart after the new name: {e}"),
+                    Err(e) => {
+                        log::error!("Could not restart after the new name: {e}");
+                        let _ = std::fs::rename(bundle.with_file_name(NEW_NAME), bundle);
+                    }
                 }
             }
-            Err(e) => {
+            Err(NotRenamed::Now(e)) => log::warn!("Keeping the name {OLD_NAME} for now: {e}"),
+            Err(NotRenamed::Refused(e)) => {
                 log::warn!("Keeping the name {OLD_NAME}: {e}");
                 if let Err(e) = std::fs::write(&mark, e) {
                     log::warn!("Could not note that the new name failed: {e}");
@@ -109,34 +132,31 @@ mod macos {
 
     /// Whether a company manages this Mac. Not knowing counts as yes.
     fn is_managed() -> bool {
-        let answer = Command::new("/usr/bin/profiles")
-            .args(["status", "-type", "enrollment"])
-            .output();
-        match answer {
-            Ok(out) => !says_unmanaged(&String::from_utf8_lossy(&out.stdout)),
-            Err(_) => true,
-        }
+        let mut command = Command::new("/usr/bin/profiles");
+        command.args(["status", "-type", "enrollment"]);
+        let answer = finish(command.stdout(Stdio::piped()), ASK_LIMIT);
+        !answer.is_some_and(|out| says_unmanaged(&String::from_utf8_lossy(&out.stdout)))
     }
 
     fn runs(exe: &Path) -> bool {
-        let Ok(mut child) = Command::new(exe)
-            .arg(PROBE_FLAG)
-            .stdin(Stdio::null())
-            .spawn()
-        else {
-            return false;
-        };
+        finish(Command::new(exe).arg(PROBE_FLAG), PROBE_LIMIT)
+            .is_some_and(|out| out.status.success())
+    }
+
+    /// Runs a command that says little, for at most `limit`.
+    fn finish(command: &mut Command, limit: Duration) -> Option<Output> {
+        let mut child = command.stdin(Stdio::null()).spawn().ok()?;
         let started = Instant::now();
-        while started.elapsed() < PROBE_LIMIT {
+        while started.elapsed() < limit {
             match child.try_wait() {
-                Ok(Some(status)) => return status.success(),
+                Ok(Some(_)) => return child.wait_with_output().ok(),
                 Ok(None) => std::thread::sleep(Duration::from_millis(50)),
                 Err(_) => break,
             }
         }
         let _ = child.kill();
         let _ = child.wait();
-        false
+        None
     }
 }
 
@@ -179,7 +199,10 @@ mod tests {
     #[test]
     fn the_old_name_comes_back_if_the_new_one_does_not_run() {
         let (dir, exe) = installed(OLD_NAME);
-        assert!(rename(&exe, |_| false).is_err());
+        assert!(matches!(
+            rename(&exe, |_| false),
+            Err(NotRenamed::Refused(_))
+        ));
         assert!(exe.exists());
         assert!(!dir.path().join(NEW_NAME).exists());
     }
@@ -188,7 +211,10 @@ mod tests {
     fn another_vozerio_is_never_replaced() {
         let (dir, exe) = installed(OLD_NAME);
         fs::create_dir(dir.path().join(NEW_NAME)).unwrap();
-        assert!(rename(&exe, |_| panic!("nothing to try")).is_err());
+        assert!(matches!(
+            rename(&exe, |_| panic!("nothing to try")),
+            Err(NotRenamed::Now(_))
+        ));
         assert!(exe.exists());
     }
 
