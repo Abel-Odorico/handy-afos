@@ -11,6 +11,8 @@ mod clipboard;
 mod commands;
 pub mod engine_supervisor;
 mod fork; // Fork-only features (see FORK.md)
+#[cfg(target_os = "macos")]
+pub use fork::app_file::is_probe as is_run_probe; // Fork
 pub use fork::voice_worker::run_if_worker as run_voice_worker; // Fork
 mod helpers;
 mod input;
@@ -403,10 +405,16 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
-    autostart::apply_autostart(
-        app_handle,
-        settings::get_settings(app_handle).autostart_enabled,
-    );
+    // Fork: macOS can take most of a minute to answer after the app's file
+    // changed, and the window must not wait for it.
+    let autostart_enabled = settings::get_settings(app_handle).autostart_enabled;
+    #[cfg(target_os = "macos")]
+    {
+        let app = app_handle.clone();
+        std::thread::spawn(move || autostart::apply_autostart(&app, autostart_enabled));
+    }
+    #[cfg(not(target_os = "macos"))]
+    autostart::apply_autostart(app_handle, autostart_enabled);
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
@@ -1066,6 +1074,13 @@ pub fn run(cli_args: CliArgs) {
             );
             system_languages::log_system_languages();
 
+            // Fork: earlier copies still open, and the file named Handy.app
+            #[cfg(target_os = "macos")]
+            if !headless_mode {
+                fork::instance::end_older_copies(app.handle());
+                fork::app_file::rename_and_restart(app.handle());
+            }
+
             specta_builder.mount_events(app);
 
             // Headless one-shot path (`--transcribe-file` / `--list-devices` /
@@ -1307,6 +1322,9 @@ pub fn run(cli_args: CliArgs) {
             }
             show_main_window(app);
         }
+        // Fork: closing never leaves a copy behind (fork/instance.rs)
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Exit => fork::instance::limit_closing(),
         // No transcription teardown on exit: transcribe.cpp runs only in the
         // worker process, which exits by itself as soon as this process's end
         // of its stdin closes, even if it is hung. Waiting on an unload here

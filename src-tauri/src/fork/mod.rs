@@ -3,6 +3,8 @@
 //! that register what lives here (see `FORK.md` at the repository root).
 
 pub mod ai;
+#[cfg(any(target_os = "macos", all(test, unix)))]
+pub mod app_file;
 pub mod ask;
 pub mod backup;
 pub mod brand;
@@ -12,6 +14,8 @@ pub mod dashboard;
 pub mod db;
 mod due;
 pub mod files;
+#[cfg(any(target_os = "macos", all(test, unix)))]
+pub mod instance;
 pub mod iphone;
 mod iphone_export;
 pub mod live;

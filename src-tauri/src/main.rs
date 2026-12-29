@@ -5,6 +5,12 @@ use clap::Parser;
 use handy_app_lib::CliArgs;
 
 fn main() {
+    // Fork: started only to see if the renamed app runs (fork/app_file.rs)
+    #[cfg(target_os = "macos")]
+    if handy_app_lib::is_run_probe() {
+        return;
+    }
+
     // Let users pick GTK's display backend even inside the AppImage, whose
     // launch hook forces GDK_BACKEND=x11 over the user's own value (#1729,
     // #2034; hook workaround for tauri-apps/tauri#8541). Runs first so GTK

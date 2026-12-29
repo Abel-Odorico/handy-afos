@@ -55,6 +55,14 @@ situação de cada recurso no [PLANO.md](PLANO.md).
   anterior.
 - Para procurar na hora: **Verificar atualizações** no rodapé ou no menu do
   ícone (recurso do Handy oficial, que usa o mesmo endereço).
+- Com três cópias abertas, atualizar uma deixava as três (visto em dois Macs do
+  GitHub, com a 0.10.3018). Partindo de uma cópia, sobrava uma só. Não se sabe o que
+  abriu a segunda pela primeira vez nos Macs do Abel. O log diz `Older copies of the app
+were open` quando a versão nova encerra alguma.
+- `SMAppService` (abrir no login) pode levar perto de um minuto para responder logo
+  depois que o arquivo do app muda. Na thread principal, a janela ficava 46 s sem abrir.
+- Para testar a atualização num Mac do GitHub: a permissão de Acessibilidade entra pelo
+  `TCC.db`, e um pequeno programa em Swift aperta o botão pela Acessibilidade.
 - A primeira versão assinada (0.10.3006) foi instalada à mão. As seguintes
   chegam pelo aviso.
 
@@ -315,6 +323,8 @@ libvulkan-dev glslc libgtk-layer-shell-dev spirv-headers`.
   se Microfone e Acessibilidade continuam liberados depois da atualização que troca o
   nome (o identificador e o certificado são os mesmos). As telas em `docs/fork/*.png`
   e a prévia ainda são do visual antigo.
+- Nome do arquivo: a troca de `Handy.app` para `Vozerio.app` num Mac de verdade: ícone
+  fixado no Dock, abertura no login e as permissões de Microfone e Acessibilidade.
 - Backup e sincronia: iCloud Drive de verdade entre dois Macs (arquivos que
   demoram a chegar ou só existem na nuvem). Foi testado com dois Handys no Linux
   e uma pasta comum.
