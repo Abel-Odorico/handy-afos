@@ -79,8 +79,25 @@ mod macos {
     /// Kept beside the settings after a try that failed, which isn't repeated.
     const FAILED_MARK: &str = "fork-rename-failed";
 
+    /// Set for the start that follows the new name.
+    const RENAMED_ENV: &str = "VOZERIO_FORK_RENAMED";
+
+    /// Opening at login is registered for the app's file, so it is registered
+    /// again after the new name. macOS can take half a minute to answer, so not
+    /// on the main thread.
+    fn follow_with_login_item(app: &AppHandle) {
+        if std::env::var_os(RENAMED_ENV).is_none() {
+            return;
+        }
+        std::env::remove_var(RENAMED_ENV);
+        if crate::settings::get_settings(app).autostart_enabled {
+            std::thread::spawn(crate::autostart::renew_login_item);
+        }
+    }
+
     /// Call at startup, before any window. Restarts the app if it was renamed.
     pub fn rename_and_restart(app: &AppHandle) {
+        follow_with_login_item(app);
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
@@ -102,8 +119,7 @@ mod macos {
             log::info!("Keeping the name {OLD_NAME}: this Mac is managed, or it could not be told");
             return;
         }
-        // The login item points at the file; the new start registers it again.
-        crate::autostart::forget_login_item();
+        log::info!("Trying the name {NEW_NAME} for the app's file");
         match rename(&exe, runs) {
             Ok(new_exe) => {
                 log::info!("Renamed the app to {}", new_exe.display());
@@ -111,6 +127,7 @@ mod macos {
                 tauri_plugin_single_instance::destroy(app);
                 match Command::new(&new_exe)
                     .args(std::env::args_os().skip(1))
+                    .env(RENAMED_ENV, "1")
                     .spawn()
                 {
                     Ok(_) => std::process::exit(0),

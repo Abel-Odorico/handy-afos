@@ -30,7 +30,7 @@ if [ "$1" = published ]; then
 fi
 NEW=$REPO/src-tauri/target/debug/bundle/macos/Vozerio.app
 FAIL=0
-check() { sleep 1; look "$1"; [ "$(count)" = 1 ] && [ ! -d /Applications/Handy.app ] && [ -d /Applications/Vozerio.app ] && echo "PASS $1" || { echo "FAIL $1"; FAIL=1; }; grep -a "Older copies\|Renamed\|Keeping the name\|login item" $LOG | tail -4; }
+check() { sleep 1; look "$1"; [ "$(count)" = 1 ] && [ ! -d /Applications/Handy.app ] && [ -d /Applications/Vozerio.app ] && echo "PASS $1" || { echo "FAIL $1"; FAIL=1; }; grep -a "Older copies\|Renamed\|Trying the name\|Keeping the name\|login item\|System languages\|secure-input mon" $LOG | tail -9; }
 update() { quit $1; sleep 1; rm -rf /Applications/Handy.app; cp -R $NEW /Applications/Handy.app; $H >/dev/null 2>&1 & }
 cat > dock.swift <<'S'
 import AppKit
@@ -40,13 +40,13 @@ for l in get(AXUIElementCreateApplication(d.processIdentifier), "AXChildren") as
 S
 swiftc -suppress-warnings -o dock dock.swift
 old; defaults write com.apple.dock persistent-apps -array "<dict><key>tile-data</key><dict><key>file-data</key><dict><key>_CFURLString</key><string>file:///Applications/Handy.app/</string><key>_CFURLStringType</key><integer>15</integer></dict></dict></dict>"; killall Dock; sleep 5; ./dock
-three; ./dock; update $(pgrep -f 'MacOS/handy$' | tail -1); sleep 32; check "update from three healthy copies"; ./dock
-three; P=$(pgrep -f 'MacOS/handy$'); set -- $P; kill -STOP $1 $2; update $3; sleep 38; check "update with two hung copies"
+three; ./dock; update $(pgrep -f 'MacOS/handy$' | tail -1); sleep 32; sleep 25; check "update from three healthy copies"; ./dock; sudo sfltool dumpbtm | grep -iE -B3 -A12 "pais.handy" | head -60
+three; P=$(pgrep -f 'MacOS/handy$'); set -- $P; kill -STOP $1 $2; update $3; sleep 60; check "update with two hung copies"
 N=/Applications/Vozerio.app/Contents/MacOS/handy
 P=$(pgrep -f 'MacOS/handy$'); $N >/dev/null 2>&1; sleep 4; check "opened again"; [ "$(pgrep -f 'MacOS/handy$')" = "$P" ] || { echo "FAIL not the same process"; FAIL=1; }
 open /Applications/Vozerio.app; sleep 4; check "opened from Finder"
 kill -9 $(pgrep -f 'MacOS/handy$'); sleep 1; $N >/dev/null 2>&1 & $N >/dev/null 2>&1 & $N >/dev/null 2>&1 & sleep 30; check "three started at once"
-quit $(pgrep -f 'MacOS/handy$'); sleep 7; echo "after quitting: $(count)"
+quit $(pgrep -f 'MacOS/handy$'); sleep 7; echo "after quitting: $(count)"; P=$(pgrep -f 'MacOS/handy$') && { sample $P 1 -file s.txt >/dev/null 2>&1; sed -n 20,60p s.txt; sleep 18; echo "after quitting, later: $(count)"; }
 # Beside a Vozerio.app the name stays, and the app must still be found.
 three; cp -R $NEW /Applications/Vozerio.app; update $(pgrep -f 'MacOS/handy$' | tail -1); sleep 28; look "no new name"
 P=$(pgrep -f 'MacOS/handy$'); $H >/dev/null 2>&1; sleep 4; look "no new name, opened again"

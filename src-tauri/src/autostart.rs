@@ -41,11 +41,12 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) {
     }
 }
 
-/// Fork: before the app's file changes its name (fork/app_file.rs).
+/// Fork: after the app's file changed its name (fork/app_file.rs).
 #[cfg(target_os = "macos")]
-pub fn forget_login_item() {
+pub fn renew_login_item() {
     if macos::login_item_api_available() {
         macos::set_login_item(false);
+        macos::set_login_item(true);
     }
 }
 
