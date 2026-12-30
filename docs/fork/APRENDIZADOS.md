@@ -64,6 +64,9 @@ were open` quando a versão nova encerra alguma. Não era o caso do Abel: veja o
   criada, e o Vozerio cria três ao abrir. No macOS 26 não sobra nada, e o GitHub ainda não
   tem Mac com o 27. Antes de corrigir, conte os processos (`ps`) e veja o que o Dock fez:
   `log show --predicate 'process == "Dock"'`, linhas `Inserting tile`.
+- Um build `--debug` não abre pelo Finder nem pelo `open`: ele grava `bindings.ts` pelo
+  caminho relativo e sai. Num teste de Mac, use o build normal. `lsappinfo listen +all
+forever` mostra cada saída do Dock (`TypeChanged`).
 - `SMAppService` (abrir no login) pode levar perto de um minuto para responder logo
   depois que o arquivo do app muda. Na thread principal, a janela ficava 46 s sem abrir.
 - Para testar a atualização num Mac do GitHub: a permissão de Acessibilidade entra pelo
