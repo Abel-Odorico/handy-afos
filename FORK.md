@@ -284,6 +284,11 @@ atualização reiniciava uma e deixava as outras. No Mac, a cópia mais nova enc
 mais antigas ao abrir (`src-tauri/src/fork/instance.rs`). Uma gravação em andamento
 numa cópia antiga é interrompida.
 
+**Um ícone no Dock:** no macOS 27, sair do Dock com o app aberto deixa um ícone morto.
+Por isso o app não sai dele ao criar as janelas flutuantes e, do macOS 27 em diante,
+também fica no Dock quando a janela fecha, até você sair do app. Aberto escondido, ele
+só ganha o ícone quando a janela aparece (`src-tauri/src/fork/dock.rs`).
+
 No Windows, o instalador novo cria uma pasta `Vozerio` ao
 lado da antiga; desinstale o Handy depois, sem marcar a opção de
 apagar os dados, que são os mesmos.
