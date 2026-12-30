@@ -119,12 +119,8 @@ mod macos {
                 log::info!("Renamed the app to {}", new_exe.display());
                 // Or the new start would find this one and leave.
                 tauri_plugin_single_instance::destroy(app);
-                match Command::new(&new_exe)
-                    .args(std::env::args_os().skip(1))
-                    .env(RENAMED_ENV, "1")
-                    .spawn()
-                {
-                    Ok(_) => std::process::exit(0),
+                match crate::fork::dock::open(&bundle.with_file_name(NEW_NAME), RENAMED_ENV) {
+                    Ok(()) => std::process::exit(0),
                     Err(e) => {
                         log::error!("Could not restart after the new name: {e}");
                         let _ = std::fs::rename(bundle.with_file_name(NEW_NAME), bundle);

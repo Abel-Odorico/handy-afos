@@ -1079,6 +1079,7 @@ pub fn run(cli_args: CliArgs) {
             if !headless_mode {
                 fork::instance::end_older_copies(app.handle());
                 fork::app_file::rename_and_restart(app.handle());
+                fork::dock::reopen_by_macos(app.handle()); // Fork: one Dock icon
             }
 
             specta_builder.mount_events(app);
@@ -1277,8 +1278,9 @@ pub fn run(cli_args: CliArgs) {
                 let _res = window.hide();
 
                 // macOS: menu bar only (tray on) or stay in the Dock (tray off).
+                // Fork: macOS 27 leaves a dead icon behind, so there it stays.
                 #[cfg(target_os = "macos")]
-                if tray_enabled {
+                if tray_enabled && !fork::dock::stays_in_dock() {
                     let res = window
                         .app_handle()
                         .set_activation_policy(tauri::ActivationPolicy::Accessory);
