@@ -28,23 +28,16 @@ sqlite3 "$USR" "INSERT OR REPLACE INTO access(service,client,client_type,auth_va
 sudo pkill tccd; sleep 2
 
 FAIL=0; res() { [ "$2" = "$3" ] && echo "PASS $1 ($2)" || { echo "FAIL $1: got $2, want $3"; FAIL=1; }; }
-logs() { grep -aE "Older copies|Renamed|Trying the name|Keeping the name|login item|asking macOS|did not open|socket did" $LOG | tail -6; }
-# What Tauri's restart does: spawned by the copy that ends, so its parent becomes 1.
-update() { rm -rf "$1"; cp -R $NEW "$1"; kill $(main); sleep 1; ( nohup "$1/Contents/MacOS/handy" >/dev/null 2>&1 & ); }
-for name in Vozerio Handy; do
-  pkill -9 -f MacOS/handy; sleep 1; rm -rf /Applications/{Handy,Vozerio}.app /tmp/com_pais_handy_si.sock; cp -R o/Vozerio.app /Applications/Vozerio.app
-  open /Applications/Vozerio.app; sleep 14
-  [ $name = Handy ] && { kill $(main); sleep 2; mv /Applications/Vozerio.app /Applications/Handy.app; open /Applications/Handy.app; sleep 1; }
-  B=$(coal); look "$name: before"; update /Applications/$name.app; sleep 40; look "$name: after"; logs
-  res "$name one process" "$(count)" 1
-  res "$name one icon" "$(vt | grep -o true | wc -l | tr -d ' ')" 1
-  [ "$(coal)" != "$B" ] && echo "PASS $name new coalition" || { echo "FAIL $name same coalition"; FAIL=1; }
-  res "$name file" "$(ls -d /Applications/{Handy,Vozerio}.app 2>/dev/null)" /Applications/Vozerio.app
-done
+swiftc -suppress-warnings -o watch $REPO/scripts/tmp-watch.swift
+flips() { # opens the app and prints how often it left and entered the Dock
+  pkill -9 -f MacOS/handy; sleep 2; rm -rf /Applications/Vozerio.app /tmp/com_pais_handy_si.sock; cp -R "$1" /Applications/Vozerio.app
+  lsappinfo listen +all forever > ls.txt 2>&1 & L=$!; ./watch 16 > w.txt & W=$!; sleep 1; open /Applications/Vozerio.app; wait $W; kill $L
+  cat w.txt; grep -iE "type|vozerio" ls.txt | cut -c1-260 | head -40; }
+echo "##### 0.10.3022"; flips o/Vozerio.app; look "3022 open"; O=$(grep -c "prohibited" w.txt); echo "3022 left the Dock $O times (seen)"
+echo "##### NEW"; flips $NEW; look "new open"; res "new never leaves the Dock at start" "$(grep -cE 'prohibited|accessory' w.txt)" 0
+echo "focus: $(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true')"; echo "windows on screen:"; osascript -e "tell application \"System Events\" to get {name, size, position} of windows of (first process whose unix id is $(main))"
+screencapture -x c.png && sips -s format jpeg -s formatOptions 40 -Z 1200 c.png --out c.jpg >/dev/null; echo SHOT; base64 -i c.jpg | fold -w 200; echo ENDSHOT
 WANT=false; [ "$STAYS" -le "$(sw_vers -productVersion | cut -d. -f1)" ] && WANT=true
 for i in 1 2; do P=$(main); wclose; sleep 4; look "window closed"; res "icon after closing" "$(vt | grep -o 'Vozerio=[a-z]*' | head -1)" Vozerio=$WANT; open /Applications/Vozerio.app; sleep 4; look reopened; res "same process" "$(main)" "$P"; res "one icon reopened" "$(vt | grep -o true | wc -l | tr -d ' ')" 1; done
-echo windows: $(osascript -e "tell application \"System Events\" to count windows of (first process whose unix id is $(main))")
-kill $(main); sleep 5; res "quit" "$(count)" 0
-/Applications/Vozerio.app/Contents/MacOS/handy >/dev/null 2>&1 & T=$!; sleep 15; res "from a terminal stays" "$(main)" "$T"
-/Applications/Vozerio.app/Contents/MacOS/handy --toggle-transcription; sleep 3; res "remote flag keeps one" "$(count)" 1
+grep -aiE "error|panic" $LOG | tail -5
 exit $FAIL

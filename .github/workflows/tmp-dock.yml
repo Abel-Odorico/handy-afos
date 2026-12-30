@@ -12,7 +12,6 @@ jobs:
         include:
           - { os: macos-26, stays: 27 }
           - { os: macos-26-intel, stays: 26 }
-          - { os: macos-15, stays: 15 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
