@@ -12,6 +12,8 @@ pub mod calls;
 pub mod connect;
 pub mod dashboard;
 pub mod db;
+#[cfg(target_os = "macos")]
+pub mod dock;
 mod due;
 pub mod files;
 #[cfg(any(target_os = "macos", all(test, unix)))]

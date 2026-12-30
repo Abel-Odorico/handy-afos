@@ -114,7 +114,7 @@ fn create(app: &AppHandle) {
         .size(tauri::Size::Logical(tauri::LogicalSize::new(WIDTH, HEIGHT)))
         .has_shadow(true)
         .transparent(true)
-        .no_activate(true)
+        .no_activate(crate::fork::dock::no_activate())
         .corner_radius(12.0)
         .style_mask(StyleMask::empty().borderless().nonactivating_panel())
         .with_window(|w| {

@@ -56,9 +56,17 @@ situação de cada recurso no [PLANO.md](PLANO.md).
 - Para procurar na hora: **Verificar atualizações** no rodapé ou no menu do
   ícone (recurso do Handy oficial, que usa o mesmo endereço).
 - Com três cópias abertas, atualizar uma deixava as três (visto em dois Macs do
-  GitHub, com a 0.10.3018). Partindo de uma cópia, sobrava uma só. Não se sabe o que
-  abriu a segunda pela primeira vez nos Macs do Abel. O log diz `Older copies of the app
-were open` quando a versão nova encerra alguma.
+  GitHub, com a 0.10.3018). Partindo de uma cópia, sobrava uma só. O log diz `Older copies of the app
+were open` quando a versão nova encerra alguma. Não era o caso do Abel: veja o próximo.
+- Três ícones no Dock não eram três apps. No macOS 27, um app que sai do Dock enquanto
+  roda deixa o ícone lá e ganha outro ao voltar, e o ícone morto fica até o Dock
+  reiniciar. O `no_activate(true)` do `PanelBuilder` faz isso a cada janela flutuante
+  criada, e o Vozerio cria três ao abrir. No macOS 26 não sobra nada, e o GitHub ainda não
+  tem Mac com o 27. Antes de corrigir, conte os processos (`ps`) e veja o que o Dock fez:
+  `log show --predicate 'process == "Dock"'`, linhas `Inserting tile`.
+- Um build `--debug` não abre pelo Finder nem pelo `open`: ele grava `bindings.ts` pelo
+  caminho relativo e sai. Num teste de Mac, use o build normal. `lsappinfo listen +all
+forever` mostra cada saída do Dock (`TypeChanged`).
 - `SMAppService` (abrir no login) pode levar perto de um minuto para responder logo
   depois que o arquivo do app muda. Na thread principal, a janela ficava 46 s sem abrir.
 - Para testar a atualização num Mac do GitHub: a permissão de Acessibilidade entra pelo

@@ -1277,8 +1277,9 @@ pub fn run(cli_args: CliArgs) {
                 let _res = window.hide();
 
                 // macOS: menu bar only (tray on) or stay in the Dock (tray off).
+                // Fork: macOS 27 would leave a dead icon in the Dock.
                 #[cfg(target_os = "macos")]
-                if tray_enabled {
+                if tray_enabled && fork::dock::can_leave() {
                     let res = window
                         .app_handle()
                         .set_activation_policy(tauri::ActivationPolicy::Accessory);
