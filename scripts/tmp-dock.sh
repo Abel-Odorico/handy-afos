@@ -43,10 +43,17 @@ sudo sqlite3 "$SYS" "INSERT OR REPLACE INTO access(service,client,client_type,au
 sqlite3 "$USR" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,flags) VALUES('kTCCServiceMicrophone','com.pais.handy',0,2,2,1,0);"
 sudo pkill tccd; sleep 2
 open /Applications/Vozerio.app; sleep 14; look "real before" handy Vozerio
+vt() { tiles | tr ',' '\n' | grep -E "Vozerio|Handy|Mini" | tr '\n' ' '; echo; }
+wclose() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $(main)) to click (first button of window 1 whose subrole is \"AXCloseButton\")" >/dev/null 2>&1 || echo "close failed"; }
+for i in 1 2 3 4; do wclose; sleep 3; echo "cycle $i closed: $(vt)"; open /Applications/Vozerio.app; sleep 4; echo "cycle $i reopened: $(vt)"; done
+for i in 1 2 3; do wclose; sleep 0.3; open /Applications/Vozerio.app; sleep 4; echo "fast cycle $i: $(vt)"; done
+wclose; sleep 3; open /Applications/Vozerio.app; sleep 5
 P=$(main); ./press $P "Update and restart"
 for i in $(seq 1 40); do sleep 2; [ "$(main)" != "$P" ] && break; done; sleep 15
 look "real updated" handy Vozerio
 lsappinfo list | grep -B2 -A8 -i "exited"
-sleep 45; look "real updated, a minute later" handy Vozerio
+look "after update" handy Vozerio
+for i in 1 2 3; do wclose; sleep 3; echo "upd cycle $i closed: $(vt)"; open /Applications/Vozerio.app; sleep 4; echo "upd cycle $i reopened: $(vt)"; done
+kill $(main); sleep 5; echo "after quit: $(vt)"; ps -axo pid,command | grep MacOS/handy | grep -v grep
 defaults read /Applications/Vozerio.app/Contents/Info.plist CFBundleShortVersionString
 screencapture -x c.png && sips -s format jpeg -s formatOptions 40 -Z 1200 c.png --out c.jpg >/dev/null; echo SHOT; base64 -i c.jpg | fold -w 200; echo ENDSHOT
