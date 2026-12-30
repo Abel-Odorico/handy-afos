@@ -1,6 +1,6 @@
 STAYS=$1; A=x64; [ "$(uname -m)" = arm64 ] && A=aarch64
 sw_vers; REPO=$PWD; cd "$RUNNER_TEMP"; LOG=~/Library/Logs/com.pais.handy/handy.log
-NEW=$REPO/src-tauri/target/debug/bundle/macos/Vozerio.app
+NEW=$REPO/src-tauri/target/release/bundle/macos/Vozerio.app
 tiles() { osascript -e 'tell application "System Events" to tell process "Dock"
 set r to {}
 repeat with l in lists

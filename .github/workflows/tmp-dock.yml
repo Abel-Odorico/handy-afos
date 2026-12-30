@@ -11,9 +11,10 @@ jobs:
       matrix:
         include:
           - { os: macos-26, stays: 27 }
+          - { os: macos-15, stays: 15 }
           - { os: macos-26-intel, stays: 26 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -23,5 +24,5 @@ jobs:
       - run: |
           sed -i '' 's/isize = 27/isize = ${{ matrix.stays }}/' src-tauri/src/fork/dock.rs
           grep "isize = " src-tauri/src/fork/dock.rs
-      - run: jq '.version="0.10.3999"' src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/c.json" && bun run tauri build --debug --bundles app --config "$RUNNER_TEMP/c.json"
+      - run: jq '.version="0.10.3999"' src-tauri/tauri.fork.conf.json > "$RUNNER_TEMP/c.json" && bun run tauri build --bundles app --config "$RUNNER_TEMP/c.json"
       - run: bash scripts/tmp-dock.sh ${{ matrix.stays }}
